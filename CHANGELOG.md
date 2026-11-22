@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.68** — 2026-11-22T04:17:50Z — `b0361debd746` — 300% UI/UX polish: zero sub-48px tap targets, compact sticky header, elevated panels, unified v2 tokens and non-truncating status badges
+
 - **v0.31.67** — 2026-11-20T20:54:28Z — `c3a0acee64f4` — Eight merchant upgrades: leaner bundle, readiness, payment exceptions, offline guidance, validated recovery, receipt sharing, busy counter and export preview
 
 - **v0.31.66** — 2026-11-20T07:43:46Z — `535b4c66750e` — Three focused upgrades: faster sale entry, clearer payment progress and easier Books day navigation
