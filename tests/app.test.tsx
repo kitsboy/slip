@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import App, { BUILD_STAGE } from '../src/App';
 import { DEFAULT_SETTINGS, SETTINGS_KEY } from '../src/core/settings';
@@ -51,6 +52,13 @@ describe('app shell — the plain page', () => {
   it('does not put the Fedi card on a page while the switch is off', () => {
     expect(render()).not.toContain('Pay to my Fedi account');
     expect(render()).not.toContain('data-fedi-card');
+  });
+
+  it('keeps the sale-complete line off until a real sale exists', () => {
+    expect(render()).toContain('data-sale-complete="off"');
+    expect(readFileSync('src/index.css', 'utf8')).toMatch(
+      /\.v2-head\[data-sale-complete='on'\]::after\s*\{[^}]*background:\s*var\(--v2-acc\)/,
+    );
   });
 
   it('keeps the technical vocabulary out of the first screen', () => {

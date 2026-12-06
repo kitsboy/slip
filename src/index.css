@@ -2441,9 +2441,6 @@ html[data-skin='v2'] .bg-white {
     animation: none;
     transform: none;
   }
-  html[data-skin='v2'] .v2-head::before {
-    animation: none;
-  }
 }
 
 @media (max-width: 400px) {
@@ -2499,8 +2496,20 @@ html[data-skin='v2'] .v2-head {
   top: 0;
   max-width: 100%;
   overflow: hidden;
-  background: var(--v2-bg);
+  /* Study C: one still wash at every width. No second loop. */
+  background: linear-gradient(180deg, var(--v2-sunk) 0%, var(--v2-bg) 72%);
   border-bottom: 1px solid var(--v2-line);
+}
+/* The line is proof a real sale completed. Demo stays off: a rehearsal is not a sale. */
+html[data-skin='v2'] .v2-head[data-sale-complete='on']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--v2-acc);
+  pointer-events: none;
 }
 html[data-skin='v2'] #root {
   position: relative;
@@ -2524,46 +2533,6 @@ html[data-skin='v2'] body::before {
   to {
     opacity: 0.07;
     transform: scale(1.06) translateY(-12px);
-  }
-}
-/* The header's backdrop: a brass stencil, a fifth of the way up, drifting one tile every two
-   minutes. Composited (transform only) so the motion costs no repaint, and one exact tile wide so
-   the loop has no seam. The mark itself is the tiled SVG, not a typed character. */
-html[data-skin='v2'] .v2-head::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: calc(100% + 1600px);
-  height: 100%;
-  background: url('./header-tex.svg') left center / 1600px 96px repeat-x;
-  opacity: 0.2;
-  pointer-events: none;
-  will-change: transform;
-  animation: v2-head-drift 120s linear infinite;
-  /* Fades anchored to the element's own edges in pixels: the element is a whole tile wider than
-     the screen, so a percentage fade would eat most of a phone's header. */
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent 0,
-    #000 120px,
-    #000 calc(100% - 120px),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent 0,
-    #000 120px,
-    #000 calc(100% - 120px),
-    transparent 100%
-  );
-}
-@keyframes v2-head-drift {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-1600px, 0, 0);
   }
 }
 html[data-skin='v2'] .v2-head-row {

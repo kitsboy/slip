@@ -326,7 +326,10 @@ export default function App() {
     <div className="flex min-h-full flex-col" data-section={activeSection}>
       <Watcher />
       <SaveWarning />
-      <header className="v2-head sticky top-0 z-20">
+      <header
+        className="v2-head sticky top-0 z-20"
+        data-sale-complete={!isDemo && shellCounts.sold ? 'on' : 'off'}
+      >
         {isDemo && <DemoBanner />}
         {
           <div className="v2-head-row">

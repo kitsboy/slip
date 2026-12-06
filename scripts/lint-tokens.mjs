@@ -22,7 +22,7 @@ const INTERACTIVE =
  * Where brass is allowed. The action set (primary button, prose link, focus ring), plus the few
  * marks the design deliberately draws in brass and that were agreed with the owner:
  * the drawn tile art, the current step marker, the "jump to me" ring, the faint mark behind
- * the header word, and the brass rule — the 2px line under the one number a screen exists for.
+ * the header word, the sale-complete hairline, and the brass rule — the 2px line under the one number a screen exists for.
  * Those are decoration on purpose; every one of them is listed here by name so a new brass use
  * still fails the gate until someone decides it belongs.
  *
@@ -31,7 +31,7 @@ const INTERACTIVE =
  * it, which is the proof the gate reads tokens rather than colours.
  */
 const ALLOW =
-  /\.(btn-primary|link)\b|\bprose a\b|:focus-visible|\.v2-tile svg|\.v2-on\b|\.v2-jump\b|body::before|\bv2-rule\b|\bv2-figure\b/;
+  /\.(btn-primary|link)\b|\bprose a\b|:focus-visible|\.v2-tile svg|\.v2-on\b|\.v2-jump\b|body::before|\bv2-rule\b|\bv2-figure\b|\[data-sale-complete='on'\]/;
 
 /** @type {{ selector: string, body: string, line: number }[]} */
 const rules = [];
