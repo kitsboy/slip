@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.69** — 2026-12-06T23:32:48Z — `8906e24acefc` — Header study C: still wash on phone and desktop, brass hairline only after a real sale
+
 - **v0.31.68** — 2026-11-22T04:17:50Z — `b0361debd746` — 300% UI/UX polish: zero sub-48px tap targets, compact sticky header, elevated panels, unified v2 tokens and non-truncating status badges
 
 - **v0.31.67** — 2026-11-20T20:54:28Z — `c3a0acee64f4` — Eight merchant upgrades: leaner bundle, readiness, payment exceptions, offline guidance, validated recovery, receipt sharing, busy counter and export preview
