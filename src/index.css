@@ -2500,6 +2500,23 @@ html[data-skin='v2'] .v2-head {
   background: linear-gradient(180deg, var(--v2-sunk) 0%, var(--v2-bg) 72%);
   border-bottom: 1px solid var(--v2-line);
 }
+/* The faded stencil. Inlined so the one-file page actually has the image. 20% brass, still, both widths. */
+html[data-skin='v2'] .v2-head::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--v2-acc);
+  opacity: 0.2;
+  pointer-events: none;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='96' viewBox='0 0 480 96'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Cpath d='M-40 96 L40 0 M8 96 L88 0 M56 96 L136 0 M104 96 L184 0 M152 96 L232 0 M200 96 L280 0 M248 96 L328 0 M296 96 L376 0 M344 96 L424 0 M392 96 L472 0 M440 96 L520 0'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.8'%3E%3Ccircle cx='360' cy='48' r='18'/%3E%3Ccircle cx='360' cy='48' r='32' stroke-dasharray='2 7'/%3E%3Ccircle cx='86' cy='48' r='14'/%3E%3Ccircle cx='86' cy='48' r='26' stroke-dasharray='1 8'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='150' cy='22' r='2.2'/%3E%3Ccircle cx='214' cy='70' r='1.8'/%3E%3Ccircle cx='268' cy='18' r='1.6'/%3E%3C/g%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='96' viewBox='0 0 480 96'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Cpath d='M-40 96 L40 0 M8 96 L88 0 M56 96 L136 0 M104 96 L184 0 M152 96 L232 0 M200 96 L280 0 M248 96 L328 0 M296 96 L376 0 M344 96 L424 0 M392 96 L472 0 M440 96 L520 0'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.8'%3E%3Ccircle cx='360' cy='48' r='18'/%3E%3Ccircle cx='360' cy='48' r='32' stroke-dasharray='2 7'/%3E%3Ccircle cx='86' cy='48' r='14'/%3E%3Ccircle cx='86' cy='48' r='26' stroke-dasharray='1 8'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='150' cy='22' r='2.2'/%3E%3Ccircle cx='214' cy='70' r='1.8'/%3E%3Ccircle cx='268' cy='18' r='1.6'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-size: 480px 100%;
+  mask-size: 480px 100%;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+}
 /* The line is proof a real sale completed. Demo stays off: a rehearsal is not a sale. */
 html[data-skin='v2'] .v2-head[data-sale-complete='on']::after {
   content: '';

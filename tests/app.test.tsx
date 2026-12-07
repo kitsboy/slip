@@ -59,6 +59,9 @@ describe('app shell — the plain page', () => {
     expect(readFileSync('src/index.css', 'utf8')).toMatch(
       /\.v2-head\[data-sale-complete='on'\]::after\s*\{[^}]*background:\s*var\(--v2-acc\)/,
     );
+    expect(readFileSync('src/index.css', 'utf8')).toMatch(
+      /\.v2-head::before\s*\{[^}]*opacity:\s*0\.2;[^}]*data:image\/svg\+xml/,
+    );
   });
 
   it('keeps the technical vocabulary out of the first screen', () => {

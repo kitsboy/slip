@@ -31,7 +31,7 @@ const INTERACTIVE =
  * it, which is the proof the gate reads tokens rather than colours.
  */
 const ALLOW =
-  /\.(btn-primary|link)\b|\bprose a\b|:focus-visible|\.v2-tile svg|\.v2-on\b|\.v2-jump\b|body::before|\bv2-rule\b|\bv2-figure\b|\[data-sale-complete='on'\]/;
+  /\.(btn-primary|link)\b|\bprose a\b|:focus-visible|\.v2-tile svg|\.v2-on\b|\.v2-jump\b|body::before|\.v2-head::before|\bv2-rule\b|\bv2-figure\b|\[data-sale-complete='on'\]/;
 
 /** @type {{ selector: string, body: string, line: number }[]} */
 const rules = [];
