@@ -1641,23 +1641,14 @@ export default function Till() {
     <section className="mt-6 panel" data-panel="till" data-busy-counter={busyCounter ? "on" : "off"}>
       <button className="btn btn-secondary" aria-pressed={busyCounter} onClick={toggleBusyCounter}>{busyCounter ? "Exit busy counter mode" : "Busy counter mode"}</button>
       <div
-        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1${wallets.length === 0 ? ' v2-open-status' : ''}`}
+        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 v2-till-status${wallets.length === 0 ? ' v2-open-status' : ''}`}
       >
-        <p className="eyebrow">Till</p>
         <span className={`badge ${online ? 'badge-pending' : 'badge-bad'} v2-watch`}>
           {online ? 'Browser online — provider checks not guaranteed' : 'Offline — not watching'}
-          {(wallet?.source === 'xpub' || wallet?.source === 'descriptor') &&
-            ` · next address #${ledger.book(wallet.id).next}`}
         </span>
       </div>
-      <div className="mt-1 flex items-center gap-2">
+      <div className="mt-1 flex items-center gap-2 v2-till-title">
         <h2 className="panel-title">Take a payment</h2>
-        <InfoVideo
-          src="videos/02-take-a-payment.mp4"
-          poster="videos/02-take-a-payment.jpg"
-          title="Taking a payment"
-          seconds={11}
-        />
       </div>
 
       <AwaitingStrip
@@ -1684,10 +1675,16 @@ export default function Till() {
       )}
 
       {wallets.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-warn p-3 text-xs text-warn">
-          Tell slip where to send the money first — under{' '}
-          <span className="font-semibold">Setup → Wallets</span>.
-        </p>
+        <div className="mt-3 v2-empty-shop">
+          <p className="text-base text-ink">Tell slip where to send the money first.</p>
+          <button
+            type="button"
+            className="btn btn-primary mt-3"
+            onClick={() => window.dispatchEvent(new Event('slip:open-wizard'))}
+          >
+            Start setup
+          </button>
+        </div>
       ) : (
         <>
           {/* On a shop laptop the counter is two panes: choose and ring up on the left, the money
@@ -1696,7 +1693,7 @@ export default function Till() {
             className={`lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6 v2-two`}
           >
             <div className={`min-w-0 v2-sale`}>
-              <div className={`mt-3 grid gap-2 sm:grid-cols-2 v2-wallet-row`}>
+              <div className={`mt-3 grid gap-2 sm:grid-cols-2 v2-wallet-row${wallets.length === 1 ? ' v2-one-wallet' : ''}`}>
                 <label className="block" htmlFor="tl-wallet">
                   <span className="eyebrow">Which wallet gets the money</span>
                   <select
@@ -1895,6 +1892,15 @@ export default function Till() {
 
               <details className="v2-tools" key={String(busyCounter)} open={!busyCounter}>
                 {<summary>Tools</summary>}
+                <InfoVideo
+                  src="videos/02-take-a-payment.mp4"
+                  poster="videos/02-take-a-payment.jpg"
+                  title="Taking a payment"
+                  seconds={11}
+                />
+                {(wallet?.source === 'xpub' || wallet?.source === 'descriptor') && (
+                  <p className="text-xs text-muted">Next address #{ledger.book(wallet.id).next}</p>
+                )}
                 {
                   <label className="v2-price mt-2 block" htmlFor="tl-rate">
                     <span className="eyebrow">

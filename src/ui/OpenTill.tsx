@@ -51,7 +51,7 @@ export default function OpenTill({ staff, shift, counter = '', currency, busy = 
     const since = shift.since.slice(11, 16);
     return (
       <div
-        className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2"
+        className="v2-shift mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2"
         data-shift="open"
       >
         <p className="text-[11px] text-muted">
@@ -124,7 +124,7 @@ export default function OpenTill({ staff, shift, counter = '', currency, busy = 
     parsed !== null && Number.isFinite(parsed) && parsed >= 0 ? BigInt(Math.round(parsed * 100)) : null;
 
   return (
-    <div className="mt-3 rounded-xl border border-line bg-surface-2 p-4" data-shift="closed">
+    <div className="v2-shift mt-3 rounded-xl border border-line bg-surface-2 p-4" data-shift="closed">
       <p className="eyebrow">Before the first customer</p>
       <h3 className="mt-1 text-sm text-ink">Open the till</h3>
       <p className={c39}>

@@ -33,7 +33,12 @@ const page = await context.newPage();
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e)));
 
-await page.goto(`${BASE}#sell`, { waitUntil: 'domcontentloaded' });
+// The till clip lives inside Tools, which only renders when the shop has a wallet, so the
+// suite runs in demo mode (a pretend shop with wallets). Nothing else about the checks changes.
+const url = new URL(BASE);
+url.searchParams.set('demo', '1');
+url.hash = 'sell';
+await page.goto(url.toString(), { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('[data-panel="till"]', { timeout: 20_000 });
 
 // --- nothing downloads until asked ------------------------------------------
@@ -80,7 +85,7 @@ check('the licence names the composer', /Kevin MacLeod/.test(await dialog.innerT
 const src = await player.getAttribute('src');
 check('the clip is served from this app', src !== null && !/^https?:/i.test(src), String(src));
 
-await page.getByRole('button', { name: 'Close' }).click();
+await page.getByRole('button', { name: 'Close', exact: true }).click();
 await page.waitForTimeout(200);
 check('Close removes the pop-up', (await page.locator('[role="dialog"]').count()) === 0);
 check('closing stops the player', (await page.locator('video').count()) === 0);
@@ -100,6 +105,11 @@ check('Escape closes the pop-up', (await page.locator('[role="dialog"]').count()
 const opens = async (panel, clip) => {
   await showPanel(page, panel);
   const button = page.locator(`[data-info-video$="${clip}.mp4"]`);
+  // The till clip lives inside Tools, which starts closed; open it before the click.
+  const details = button.locator('xpath=ancestor::details');
+  if ((await details.count()) > 0 && (await details.getAttribute('open')) === null) {
+    await details.locator('summary').click();
+  }
   await button.click();
   const open = await page
     .locator(`[data-info-player$="${clip}.mp4"]`)

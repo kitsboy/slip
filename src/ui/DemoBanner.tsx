@@ -15,7 +15,7 @@ export default function DemoBanner() {
     >
       <span>
         <strong className="text-[11px] uppercase tracking-[0.08em]">Demo</strong> — a pretend shop. Nothing leaves
-        this device, no money is involved, and the explorer is simulated.
+        this device, no money involved, simulated explorer.
       </span>
       <button
         type="button"

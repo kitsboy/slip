@@ -162,6 +162,11 @@ export default function App() {
   // visitor evaluating slip still sees what it is. Never force a stranger through five
   // screens before they can read the page.
   const [wizardOpen, setWizardOpen] = useState(false);
+  useEffect(() => {
+    const open = () => setWizardOpen(true);
+    window.addEventListener('slip:open-wizard', open);
+    return () => window.removeEventListener('slip:open-wizard', open);
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   // Live, device-read counts for the tab bar. Not decoration: each one is something to do.
   const [shellCounts, setShellCounts] = useState<{

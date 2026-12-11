@@ -3744,3 +3744,79 @@ html[data-skin='v2'] .v2-sale-status {
     padding-top: 20px;
   }
 }
+
+/* The sale leads. Admin, the pitch, and a second heading sit out of the first screen.
+   The honest online line and the tools stay in the page. */
+html[data-skin='v2'] #sell.v2-section {
+  margin-top: 8px;
+}
+html[data-skin='v2'] #sell > .v2-section-heading,
+html[data-skin='v2'] [data-next-step='sell'],
+html[data-skin='v2'] .v2-one-wallet {
+  display: none;
+}
+html[data-skin='v2'] .v2-demo {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+html[data-skin='v2'] .v2-demo > span {
+  min-width: 0;
+  flex: 1;
+}
+html[data-skin='v2'] .v2-demo button {
+  flex: none;
+  min-height: 44px;
+}
+html[data-skin='v2'] .v2-till-status {
+  margin-top: 12px;
+}
+@media (max-width: 639px) {
+  html[data-skin='v2'] [data-panel='till'] {
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-skin='v2'] [data-panel='till'] > * {
+    order: 5;
+  }
+  html[data-skin='v2'] [data-panel='till'] > .v2-till-title,
+  html[data-skin='v2'] [data-panel='till'] > .v2-await {
+    order: 0;
+  }
+  html[data-skin='v2'] [data-panel='till'] > .v2-two,
+  html[data-skin='v2'] [data-panel='till'] > .v2-empty-shop {
+    order: 1;
+  }
+  html[data-skin='v2'] .v2-two {
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-skin='v2'] .v2-two > .v2-sale {
+    display: contents;
+  }
+  html[data-skin='v2'] .v2-two > .v2-sale > * {
+    order: 6;
+  }
+  html[data-skin='v2'] .v2-catalog {
+    order: 1;
+  }
+  html[data-skin='v2'] .v2-cats {
+    order: 2;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  html[data-skin='v2'] .v2-find {
+    order: 3;
+  }
+  html[data-skin='v2'] .v2-held {
+    order: 4;
+  }
+  html[data-skin='v2'] .v2-tools {
+    order: 8;
+  }
+  html[data-skin='v2'] .v2-wallet-row {
+    order: 9;
+  }
+}
