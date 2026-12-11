@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.71** — 2026-12-11T20:34:38Z — `795851ca10fc` — Sell screen leads: one heading, sale first, admin and how-tos in Tools
+
 - **v0.31.70** — 2026-12-07T01:46:03Z — `ef46a4d5a587` — Faded header stencil is in the page at 20%, still, on phone and desktop
 
 - **v0.31.69** — 2026-12-06T23:32:48Z — `8906e24acefc` — Header study C: still wash on phone and desktop, brass hairline only after a real sale
