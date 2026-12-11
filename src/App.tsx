@@ -361,14 +361,10 @@ export default function App() {
               </button>
             </div>
             <div className="v2-head-title">
-              {onboarded && shellCounts.sold ? (
-                <h1 className="v2-head-word">slip</h1>
-              ) : (
-                <span className="v2-head-word">slip</span>
-              )}
+              <h1 className="sr-only">slip</h1>
+              <img className="v2-head-logo" src="./slip-mark.png" alt="" />
               <span className="v2-head-sub">point of sale</span>
             </div>
-            <img className="v2-head-logo" src="./slip-mark.png" alt="" />
           </div>
         }
         {menuOpen && (
@@ -473,9 +469,9 @@ export default function App() {
                       {/* No eyebrow here: a shop that is already trading does not need to be told
                         again what it is looking at. */}
                       {!shellCounts.sold && (
-                        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
+                        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
                           A till that pays you, not a bank.
-                        </h1>
+                        </h2>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -501,7 +497,7 @@ export default function App() {
                 </>
               ) : (
                 <div className="v2-start">
-                  <h1 className="v2-start-title">A till that pays you, not a bank.</h1>
+                  <h2 className="v2-start-title">A till that pays you, not a bank.</h2>
                   <p className="v2-start-line">
                     Your customer pays with Bitcoin. Every sale lands in your own wallet. slip
                     cannot hold or move a penny.
@@ -670,7 +666,6 @@ export default function App() {
       )}
 
       {/* Bottom tab bar on phones — five equal targets inside thumb reach. */}
-
 
       <nav
         aria-label="Primary sections (phone)"

@@ -63,9 +63,7 @@ export default function Footer() {
       </div>
 
       <div className="v2-foot-base">
-        <span className="v2-foot-word" aria-hidden>
-          slip
-        </span>
+        <img className="v2-foot-word" src="./slip-mark.png" alt="" aria-hidden />
         <p className="v2-foot-promise">
           Free and open source under MIT
           {signature && (

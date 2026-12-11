@@ -30,19 +30,24 @@ page.on('console', (m) => {
   if (m.type() === 'error' && !/cdn-cgi|challenge-platform/.test(m.text())) errs.push(m.text());
 });
 
-await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+// The settings and counter forms live in Setup, which the five-tab shell keeps hidden
+// until its hash opens it.
+await page.goto(`${BASE}#setup`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('h1');
 
 // --- theme -----------------------------------------------------------------
-// The default follows the OS preference, and a headless browser can report either, so
-// assert the MECHANISM (a valid theme, a change, and persistence) rather than a colour.
-const themeBtn = page.getByRole('button', { name: /^Theme:/ });
-await themeBtn.waitFor({ state: 'visible' });
+// The theme control lives behind the ⋯ menu. Assert the MECHANISM (a valid theme,
+// a change, and persistence) rather than a colour.
+const moreBtn = page.getByRole('button', { name: 'More: appearance, demo, version' });
+const themeRow = (name) => page.getByRole('menuitemradio', { name: new RegExp(name) });
+await moreBtn.click();
+await themeRow('Dark|Light|High contrast').first().waitFor({ state: 'visible' });
 const first = await page.locator('html').getAttribute('data-theme');
 check('a valid theme is applied on first load', ['dark', 'light', 'contrast'].includes(String(first)), String(first));
 const bgBefore = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-await themeBtn.click();
+const other = first === 'dark' ? 'Light' : 'Dark';
+await themeRow(other).click();
 const second = await page.locator('html').getAttribute('data-theme');
 check('clicking switches theme', second !== first, `${first} -> ${second}`);
 const bgAfter = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -53,7 +58,8 @@ await page.waitForSelector('h1');
 check('theme choice survives a reload', (await page.locator('html').getAttribute('data-theme')) === second);
 
 // return to the theme we started on, so screenshots stay consistent
-await page.getByRole('button', { name: /^Theme:/ }).click();
+await moreBtn.click();
+await themeRow(other).click();
 await page.waitForTimeout(100);
 
 // --- settings --------------------------------------------------------------
@@ -62,7 +68,12 @@ await page.locator('#st-currency').selectOption('CAD');
 await page.locator('#st-tax').fill('7.5');
 await page.getByRole('button', { name: 'Save settings' }).click();
 await page.waitForTimeout(200);
-const saved = await page.locator('[data-testid="settings-note"], [role="status"]').first().innerText();
+const saved = await page
+  .locator('[role="status"]')
+  .filter({ hasText: /saved/i })
+  .first()
+  .innerText()
+  .catch(() => '');
 check('settings save', /saved/i.test(saved), saved);
 
 await page.reload({ waitUntil: 'domcontentloaded' });

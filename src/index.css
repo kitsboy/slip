@@ -2569,7 +2569,7 @@ html[data-skin='v2'] .v2-head-title {
   order: 1;
   z-index: 1;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   text-align: left;
   max-width: 100%;
@@ -2585,16 +2585,6 @@ html[data-skin='v2'] .v2-head-tools {
   margin-top: 0;
   z-index: 1;
 }
-html[data-skin='v2'] .v2-head-word {
-  display: inline-block;
-  margin: 0;
-  font-family: Palatino, 'Palatino Linotype', 'Iowan Old Style', Georgia, serif;
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  line-height: 1;
-  color: var(--v2-ink);
-}
 html[data-skin='v2'] .v2-head-sub {
   display: inline-block;
   margin-top: 0;
@@ -2604,19 +2594,15 @@ html[data-skin='v2'] .v2-head-sub {
   color: var(--v2-ink-2);
 }
 html[data-skin='v2'] .v2-head-logo {
-  display: none;
+  display: block;
+  height: 28px;
+  width: auto;
 }
 @media (min-width: 640px) {
   html[data-skin='v2'] .v2-head-row {
     padding: 12px 20px;
   }
-  html[data-skin='v2'] .v2-head-word {
-    font-size: 32px;
-  }
   html[data-skin='v2'] .v2-head-logo {
-    display: block;
-    position: static;
-    order: 3;
     height: 32px;
     width: auto;
   }
@@ -3145,18 +3131,17 @@ html[data-skin='v2'] .v2-foot [data-install='installed'] {
 html[data-skin='v2'] .v2-foot-base {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 6px 16px;
   margin-top: 28px;
   padding-top: 16px;
   border-top: 1px solid var(--v2-line);
 }
 html[data-skin='v2'] .v2-foot-word {
-  font-family: Palatino, 'Palatino Linotype', 'Iowan Old Style', Georgia, serif;
-  font-size: 26px;
-  line-height: 1;
-  color: var(--v2-ink);
-  letter-spacing: 0.01em;
+  display: inline-block;
+  height: 26px;
+  width: auto;
+  vertical-align: middle;
 }
 html[data-skin='v2'] .v2-foot-promise {
   flex: 1 1 24ch;

@@ -45,7 +45,8 @@ await page.route('https://mempool.space/**', async (route) => {
   });
 });
 
-await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+// The counter form lives in Setup, which the five-tab shell keeps hidden until its hash opens it.
+await page.goto(`${BASE}#setup`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('h1');
 
 // --- a wallet for someone else: single pubkey, family colour, note -------------
@@ -66,15 +67,15 @@ await page.getByLabel(/I opened my wallet/).check();
 await page.getByRole('button', { name: 'Save counter' }).click();
 await page.waitForTimeout(300);
 
-const card = await page.locator('li:has-text("Mum\'s savings")').first().innerText();
+const card = await page.locator('[data-panel="wallets"] li:has-text("Mum\'s savings")').first().innerText();
 check('wallet shows its purpose', /Family/i.test(card), card.slice(0, 80));
 check('wallet shows its note', /rent account/.test(card));
-check('wallet shows a colour swatch', (await page.locator('li:has-text("Mum\'s savings") span[style*="background-color"]').count()) > 0);
+check('wallet shows a colour swatch', (await page.locator('[data-panel="wallets"] li:has-text("Mum\'s savings") span[style*="background-color"]').count()) > 0);
 
 // --- live balance from the configured explorer --------------------------------
 await page.getByRole('button', { name: 'check balance' }).first().click();
 await page.waitForTimeout(600);
-const balanceText = await page.locator('li:has-text("Mum\'s savings")').first().innerText();
+const balanceText = await page.locator('[data-panel="wallets"] li:has-text("Mum\'s savings")').first().innerText();
 check('balance reads the explorer and formats atoms', /0\.0025 BTC/.test(balanceText), balanceText.slice(0, 160));
 check('balance names its source', /mempool\.space/.test(balanceText));
 check('balance names a fetch time', /\d{2}:\d{2}/.test(balanceText));

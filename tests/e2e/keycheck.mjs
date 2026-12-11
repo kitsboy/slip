@@ -39,10 +39,15 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures++;
 };
 
-await page.goto(`file://${dist}`);
+// The KeyCheck panel lives in Setup, which the five-tab shell keeps hidden until its hash opens it.
+await page.goto(`file://${dist}#setup`);
 
 // 1. It renders, offline, from disk.
 check('renders from file://', (await page.locator('h1').innerText()).length > 0);
+
+// The KeyCheck panel is behind the "For developers" fold until revealed.
+const reveal = page.getByRole('button', { name: 'Show the technical tools' });
+if (await reveal.count()) await reveal.click();
 
 // 2. Official vector through the real UI.
 await page.fill('#xpub', ZPUB);

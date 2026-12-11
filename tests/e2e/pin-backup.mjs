@@ -27,7 +27,8 @@ const check = (n, ok, d = '') => {
   if (!ok) failures++;
 };
 
-await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+// The counter form lives in Setup, which the five-tab shell keeps hidden until its hash opens it.
+await page.goto(`${BASE}#setup`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('h1');
 
 // 1. a counter and a PIN
@@ -73,6 +74,9 @@ await page.waitForTimeout(400);
 check('restore asks for confirmation first', (await page.getByRole('button', { name: /Confirm restore/ }).count()) === 1);
 
 await page.fill('#bk-pass', 'correct horse battery staple');
+// Restore is a two-gate flow: test the file with the passphrase first, then confirm.
+await page.getByRole('button', { name: /Test my backup/ }).click();
+await page.waitForTimeout(400);
 // Two taps: the first press arms it, the second actually replaces the device.
 await page.getByRole('button', { name: /Confirm restore/ }).click();
 await page.waitForTimeout(200);

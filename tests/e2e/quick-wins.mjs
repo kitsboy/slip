@@ -118,7 +118,7 @@ check('wpkh() descriptor derives the same address 0/0', descPreview.includes(FIR
 // 8. The receive QR renders (and is our own SVG, not an image fetch).
 await page.getByRole('button', { name: /address 0\/0 QR/ }).first().click();
 await page.waitForTimeout(200);
-const svgCount = await page.locator('div.h-32.w-32 svg').count();
+const svgCount = await page.locator('div.v2-pair-qr svg').count();
 check('counter QR renders as inline SVG', svgCount > 0, String(svgCount));
 
 // 9. Shift log is written and verifies.
