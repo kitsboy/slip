@@ -1,20 +1,20 @@
-# Latest update — 2026-12-11
+# Latest update — 2026-12-12
 
-Live release: **v0.31.71**, release commit `7a15944` (feature `b740f75`).
-The sell screen leads: one heading, the sale first, admin and how-tos moved into Tools.
+Live release: **v0.31.72**, release commit `83bdb5a` (feature `f06a48d`).
+The brand mark now leads: the slip logo sits top-left in the header and bottom-left in the footer,
+replacing the wordmark in both places.
 
-What changed in v0.31.71:
+What changed in v0.31.72:
 
-- The duplicate Sell heading, the "You're ready" pitch and the Till eyebrow are gone from the
-  first screen; the honest online/offline line stays.
-- On a phone the till reorders to: title → sale (catalog, categories, search, held) → Tools →
-  wallet row. Busy counter and Open the till sink below; Charge stays above the fold.
-- Categories scroll on one line instead of wrapping.
-- The demo banner is one compact line; the exit button keeps a 44px target.
-- With a single wallet the "Which wallet gets the money" picker hides (the element stays in the
-  DOM, so nothing is deleted).
-- Next address and the 11s how-to video moved into Tools.
-- An empty shop shows one "Start setup" button that opens the wizard.
+- Header: `slip-mark.png` replaces the "slip" word in the title (top-left), with "point of sale"
+  beside it. The old top-right mark is gone.
+- Footer: the same logo replaces the word in the closing line (bottom-left).
+- The brand name stays as a visually-hidden `h1`, and the hero "A till that pays you" headings
+  were demoted to `h2` — the page keeps exactly one heading for screen readers.
+- Five e2e suites that had been red since the five-tab shell (keycheck, refine, quick-wins,
+  pin-backup, wallets) now pass: they navigate to `#setup`, open the theme menu, scope wallet
+  cards to `[data-panel=wallets]`, run the restore preflight, and match the `v2-pair-qr` box.
+  All 32 suites pass.
 
 Start with [resume](docs/RESUME-2026-11-16.md), [Kimi handoff](docs/KIMI-HANDOFF.md),
 [full tree](docs/STRUCTURE-MAP.md), [runbook](DEV-RUNBOOK.md) and
