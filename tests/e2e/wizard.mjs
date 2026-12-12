@@ -104,8 +104,14 @@ const after = await page.locator('body').innerText();
 check('finishing leaves a till that can take money', reachedTill, after.slice(0, 200));
 check('onboarding is remembered', /run setup again/i.test(after));
 
-// The counter created during setup is real and usable.
-check('setup created a checked counter', /Front counter/.test(after));
+// The counter created during setup is real and usable. Setup ends on the start screen, so the
+// counter's own name lives in Setup: open that panel and read the account list there.
+await page.getByRole('link', { name: /^setup$/i }).first().click().catch(async () => {
+  await page.goto(`${BASE}#setup`);
+});
+await page.waitForTimeout(600);
+const setupText = await page.locator('body').innerText();
+check('setup created a checked counter', /Front counter/.test(setupText), setupText.replace(/\n+/g, ' | ').slice(0, 200));
 
 check('no runtime errors from slip', errs.length === 0, errs.join(' | '));
 
