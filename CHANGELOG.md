@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.73** — 2026-12-12T01:39:59Z — `69447d6104a9` — Paper Till: lamplight, tagged QR, paper tickets, physical keys, paid seal
+
 - **v0.31.72** — 2026-12-11T23:57:32Z — `005c75137251` — Logo top-left in header and footer; five stale e2e suites repaired
 
 - **v0.31.71** — 2026-12-11T20:34:38Z — `795851ca10fc` — Sell screen leads: one heading, sale first, admin and how-tos in Tools
