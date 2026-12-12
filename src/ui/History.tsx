@@ -15,6 +15,7 @@ import { resolveInvoice, sameInvoice, type Invoice } from '../core/orders';
 import ConfirmButton from './ConfirmButton';
 import { readReceipt } from '../core/digital-receipt';
 import { sequenceDay } from '../core/day-sequence';
+import { adoptDay, describeAdopt, exportDay, readDayBundle } from '../core/handoff';
 import { closeDay, dayFingerprint, unresolved, unclosedDays } from '../core/day-close';
 import { createLedger, fromWire } from '../core/ledger';
 import { createRepository } from '../core/accounts';
@@ -61,6 +62,8 @@ export default function History() {
   const [version, setVersion] = useState(0);
   const todayIso = today();
   const [date, setDate] = useState(todayIso);
+  /** What the last handoff did, in the merchant's words. Empty until they use it. */
+  const [handoffNote, setHandoffNote] = useState('');
   const [find, setFind] = useState('');
   const [exported, setExported] = useState('');
   const [reviewed, setReviewed] = useState('');
@@ -265,6 +268,38 @@ export default function History() {
         overpaidAtoms: 0n,
       })),
     ]);
+  /** Hand this day's sales to another phone as a file a human carries. Not a sync: one direction. */
+  function handOffDay() {
+    const bundle = exportDay(data, date, settings.businessName || 'this counter');
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `slip-day-${date}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setHandoffNote(
+      `Handed off ${bundle.wire.invoices.length} sale${bundle.wire.invoices.length === 1 ? '' : 's'} for ${date}. The other phone adopts it, and both then number the day the same.`,
+    );
+  }
+
+  async function adoptDayFile(file: File) {
+    try {
+      const bundle = readDayBundle(await file.text());
+      let said = '';
+      await ledger.transaction((draft) => {
+        const result = adoptDay(draft.load(), bundle);
+        draft.save(result.ledger);
+        said = describeAdopt(result, bundle.device);
+      });
+      setVersion((v) => v + 1);
+      window.dispatchEvent(new Event('slip:data-changed'));
+      setHandoffNote(`${said} Nothing from this phone was overwritten.`);
+    } catch (e) {
+      setHandoffNote(e instanceof Error ? e.message : 'that file could not be read');
+    }
+  }
+
   function downloadCsv() {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -704,7 +739,35 @@ export default function History() {
         >
           Print on A4
         </button>
+        <button
+          type="button"
+          onClick={handOffDay}
+          aria-disabled={close.count === 0 || undefined}
+          className={`rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink${close.count === 0 ? ' v2-blocked' : ''}`}
+        >
+          Hand this day to another phone
+        </button>
+        <label className="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink">
+          Adopt a day file
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            data-adopt-day
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              void adoptDayFile(file);
+            }}
+          />
+        </label>
       </fieldset>
+      {handoffNote ? (
+        <p className="mt-2 text-[11px] text-muted" role="status" data-handoff-note>
+          {handoffNote}
+        </p>
+      ) : null}
       <Blocker show={close.count === 0}>
         Nothing sold on this day yet, so there is no sheet to close and no CSV to download.
       </Blocker>

@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const BASE = process.argv[2] ?? 'http://[::1]:4181/';
-const SUITES = ['till', 'features', 'ops', 'guide', 'assist', 'demo', 'polish', 'onboarding', 'states', 'watcher', 'workflow', 'info', 'offline', 'a11y', 'wizard', 'installable', 'lock', 'overpaid', 'storefail', 'shifts', 'ledger', 'upgrades', 'review-blockers', 'payment-qr', 'site-polish', 'round2-polish', 'next8', 'print-a4', 'console-check', 'scan-camera', 'customer-copy'];
+const SUITES = ['till', 'features', 'ops', 'guide', 'assist', 'demo', 'polish', 'onboarding', 'states', 'watcher', 'workflow', 'info', 'offline', 'a11y', 'wizard', 'installable', 'lock', 'overpaid', 'storefail', 'shifts', 'ledger', 'upgrades', 'review-blockers', 'payment-qr', 'site-polish', 'round2-polish', 'next8', 'print-a4', 'console-check', 'scan-camera', 'customer-copy', 'handoff'];
 
 const failed = [];
 for (const s of SUITES) {

@@ -16,3 +16,4 @@ docs/matrix-shots/
 
 # regtest funded-sale harness: datadir, chain and screenshots are per-run artefacts
 scripts/regtest/.run/
+scripts/regtest-ltc/.run/

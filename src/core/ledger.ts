@@ -75,7 +75,7 @@ interface WireInvoice
 interface WireRequest extends Omit<StandingRequest, 'amountMinor'> {
   amountMinor: string;
 }
-interface WireLedger {
+export interface WireLedger {
   closures?: DayClosure[];
   version: 1;
   watches?: Watch[];
