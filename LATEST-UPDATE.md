@@ -1,58 +1,80 @@
 # Latest update — 2026-12-12
 
-Live release: **v0.31.75**, release commit `bbe53ae` (diet `f36cb93`) on top of v0.31.74.
-Same paper till, 38 KB lighter, and CI green again — the first green run in this stretch of releases.
+Live release: **v0.31.76** — the proofs batch. Build: 791,636 bytes raw, 773 KB / 236 KB gzip;
+budget WARN at 6 KB over the 230 KB wire target and 27 KB under the 800 KB ceiling.
 
-## v0.31.75 — the first real bundle diet
+## Six things that can fail loudly
 
-The page crossed its 800 KB raw ceiling at v0.31.73 (810 KB) while the gzip figure went from 229 to
-248 KB. CI's `Bundle budget` step went red on every push and stayed red, because that gate is not part
-of the release loop I had been running. That miss is recorded here rather than quietly fixed.
+Chosen for what they would catch, not what they would add. Nothing new for the merchant to learn.
 
-`npm ls @noble/curves` showed the cause: **two copies of the curve library** — 1.7.0 at the top and
-1.4.2 nested under `@scure/btc-signer`, each dragging its own `@noble/hashes`. `package.json` now
-overrides both to a single version.
-
-| | before | after |
+| | what it proves | where |
 | --- | --- | --- |
-| raw page | 810 KB | **772 KB** (791,019 bytes served live) |
-| gzip | 248 KB | **235 KB** (240,210 bytes served live) |
-| raw headroom under the 800 KB ceiling | −10 KB | **+28 KB** |
+| CSP drift gate | the shipped policy matches the inline script, and the head carries the version | `scripts/check-csp.mjs` (runs in `npm run build`) |
+| key hygiene | every private format is refused by name, at every door, with no echo | `tests/key-hygiene.test.ts` (8) |
+| money maths | inclusive tax, discounts, rate round-trips across 3 decimal shapes | `tests/money-fuzz.test.ts` (17, seeded PRNG, no new dependency) |
+| restore drill | export → wipe → restore gives back the same shop, addresses re-derived | `tests/backup-drill.test.ts` (10) |
+| A4 print | the day close is one real PDF page, readable ink, no fixed bar on the sheet | `tests/e2e/print-a4.mjs` (17 checks) |
+| gate parity | CI runs what I had been running by hand | `.github/workflows/ci.yml`, `npm run gates` |
 
-No feature was removed and no address moved: every golden vector in `tests/derive.test.ts`
-(`bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu` and the rest) still matches, and the full suite passes.
+Tests: **745 passed | 1 skipped** in 66 files (was 710). Browser suites: **29 passed**, including the
+new `print-a4` and a `console-check` that had been checking nothing.
 
-Still 5 KB over the 230 KB *target* — a warning, not a failure. The cheapest remaining cut is the
-`?gallery=1` parts bench at about 3 KB gzipped, which ships on purpose; that one needs the owner's word.
+## The finding that mattered: the page had no CSP
 
-`scripts/measure-modules.mjs` now prints every module by rendered size, so the next diet is aimed
-rather than guessed: React's renderer is 130 KB of the page on its own, `Till.tsx` is the largest app
-module, and a duplicate in the dependency tree is invisible in the source until you measure it.
+`vite.config.ts` injected the CSP and the `slip-version` metas with `html.replace('</head>', …)` — the
+**first** match. The app builds its A4 print document as a JS template string, and that string contains
+its own `</head>`, so both metas landed inside the bundle. Until today:
 
-## The wizard suite tells the truth again
+- the live page's real `<head>` carried **no Content-Security-Policy** — the hash-pinned policy existed
+  as a string inside the script, where it protects nothing;
+- it carried **no `slip-version` meta** either, so "both origins report the new version" was proved by
+  grepping the bundle, not by reading the page.
 
-`tests/e2e/wizard.mjs` had been failing its last check since the start screen changed: it looked for the
-new counter's name on the page straight after setup, but setup now finishes on the start screen ("Open
-the till"), where no counter name is printed. The suite opens Setup and reads the counter there instead.
-All 12 wizard checks pass, so CI's e2e job — which runs every suite including wizard — is green.
+Insertion now uses the last `</head>`. `scripts/check-csp.mjs` blanks script bodies, reads the head, and
+fails on: a missing policy, a script whose SHA-256 the policy does not allow, a policy hash that matches
+nothing, or a head version that disagrees with `package.json`. Proven able to fail both ways — a mutated
+script and a removed meta each turn it red. `scripts/head-meta.mjs` is what `deploy.sh` calls now.
 
-## Still true from v0.31.74
+`console-check.mjs` had been throwing a `TimeoutError` for months: it pointed at `/root/slip/dist` and
+filled `#xpub`, a field the wizard renamed. It takes a URL like every other suite now, walks setup to the
+wallet step, and asserts the freshly-enforced policy blocks nothing the app needs.
 
-The ten Paper Till moves are unchanged and live: serif tabular money, cream ruled receipt with a
-perforated edge, the 260ms odometer roll, struck tile plates, letterpress signboard with a 6px wood
-counter edge, paper empty states, the rose-into-brass rule, and the drawn landing scene.
+## The finding that cost a merchant their settings
 
-On cream, 30 text nodes were painting light-page inks after the receipt went to paper; all 30 now read
-ink or paper-muted, and the paid status is a darkened green (`#2f6b3a`, 5.59:1 on paper, a
-contrast-audit pair). High contrast stays a plain page.
+`Backup.tsx` assembled the `.slip` file by hand and the list left out `slip.settings.v1` — while the page
+above it promised "your wallets, settings and staff log, in one file". Currency, tax rate, receipt
+wording, text size and sound would have vanished on a restore to a new phone, silently, and no test could
+see it: the envelope round-tripped whatever it was handed.
 
-Gates at this release: `tsc`, `eslint`, `lint-tokens`, `contrast-audit` (33/33 AA), `vitest`
-(710 passed | 1 skipped), build scan clean, budget gate green, all 33 local browser suites pass, and
-GitHub CI green on both jobs.
+The list lives in `src/core/backup-state.ts` (`assembleBackupState`, pure), the restore applies settings
+and says when a file predates them, and `tests/backup-drill.test.ts` fails if a field is dropped —
+verified by deleting the settings line and watching two tests go red.
 
-Still unproven, unchanged: a real phone camera scan, a funded sale, a stranger running the trial
-unaided, install to a home screen, and the A4 day close off a real printer. `docs/NEXT-TEN.md` carries
-these as Part 1; items 2.9 (bundle diet) and 2.10 (tap targets) are closed there with measurements.
+## What the money fuzz found (and did not change)
+
+- Inclusive tax rounds the net half-up and takes tax as the remainder, so at an exact net tie the tax
+  lands one minor unit below `roundHalfUp(total × rate ÷ (1 + rate))`. Pinned as the implemented rule;
+  3,333 such cases in an exhaustive sweep of totals 0–5000 × 11 rates.
+- A >100% percent discount is capped at 100% when the excess is under half a minor unit.
+- `roundToIncrement` is asymmetric for negative amounts (BigInt truncation toward zero). Cash totals are
+  non-negative; the test covers 0–1,000,000 only, and says so.
+
+None of these is a live bug for a till. They are written down now instead of assumed.
+
+## Key material inside a descriptor
+
+`assertNotSecret` now checks token by token, so `wpkh(xprv…/0/*)` is refused with the loud private-key
+message instead of whatever the grammar said next. Eight formats are covered at the merchant-facing
+door, no refusal echoes any part of the material, and a public xpub still gets through.
+
+## Still unproven
+
+Unchanged, and still waiting on a human or hardware: a real phone camera scan, a funded sale, a stranger
+running the trial unaided, install to a home screen, and the A4 close off a real printer. The A4 suite
+proves the document, not the paper.
+
+Gates at this release: `tsc`, `eslint`, `lint-tokens`, `contrast-audit --strict` (33/33 AA), `vitest`
+(745 | 1 skipped), build + `csp: clean`, budget WARN, docs audit, 29 browser suites.
 
 Start with [resume](docs/RESUME-2026-11-16.md), [Kimi handoff](docs/KIMI-HANDOFF.md),
 [full tree](docs/STRUCTURE-MAP.md), [runbook](DEV-RUNBOOK.md) and

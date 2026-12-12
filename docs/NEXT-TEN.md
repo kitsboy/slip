@@ -212,6 +212,22 @@ six are the same 98×44 "exit demo" button on every screen, which is deliberate:
 should not grow into a primary control.
 
 
+## 2.11 The proofs batch — **closed 2026-12-12, six items at once**
+
+Picked for what they would catch, not what they would add. Measured after: 745 unit tests (was 710),
+29 browser suites, build 773 KB raw / 236 KB gzip.
+
+| Item | What it now proves |
+| --- | --- |
+| CSP drift gate | `scripts/check-csp.mjs` runs inside `npm run build`: the head must carry a policy, every inline script's SHA-256 must be allowed, no allowed hash may be stale, and the head version must match `package.json`. It found that the live page had **no CSP meta at all** — the injection matched a `</head>` inside the print template string. |
+| Deploy proof | `scripts/head-meta.mjs <url> <ver>` blanks script bodies, reads the head, exits non-zero. `deploy.sh` uses it instead of grepping the bundle. |
+| Key hygiene | `tests/key-hygiene.test.ts` (8): eight private formats refused by name at `validateAccountInput`, `parseDescriptor` and `assertNotSecret`; a key inside `wpkh(…)` gets the loud message, not a grammar complaint; no refusal echoes the material; a public xpub still passes. |
+| Money maths | `tests/money-fuzz.test.ts` (17, seeded mulberry32 — no new dependency): inclusive tax, discount and rate round-trips across 2dp/0dp/8dp currencies. |
+| Restore drill | `tests/backup-drill.test.ts` (10): export → wipe → restore returns the same shop, addresses re-derived from the restored keys. Found and fixed the real bug: the UI omitted `slip.settings.v1`. |
+| A4 print | `tests/e2e/print-a4.mjs` (17 checks, in `SUITES`): one-page PDF, printed total equals the screen total, no fixed bar inside the sheet or overlapping it, ink measured for contrast, two prints byte-identical. |
+| Gate parity | CI's `verify` job now runs `lint-tokens` and `contrast-audit --strict` (it never did); `npm run gates` runs the same chain locally. `console-check.mjs` repaired — it had been filling a renamed field and throwing into a file nobody read — and added to `SUITES`. |
+
+
 ---
 
 ## Closed since the old list (kept so nobody re-opens them)
