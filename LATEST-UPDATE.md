@@ -1,50 +1,59 @@
 # Latest update — 2026-12-12
 
-Live release: **v0.31.74**, release commit `3056a68e5c2a` (feature `ea334b3`) on top of v0.31.73.
-The counter looks like a paper till, and now it behaves like one: cream paper at the receipt, a
-printed serif for money, a mechanical roll when the amount changes, and a shop sign over it all.
+Live release: **v0.31.75**, release commit `bbe53ae` (diet `f36cb93`) on top of v0.31.74.
+Same paper till, 38 KB lighter, and CI green again — the first green run in this stretch of releases.
 
-The ten finishing moves in v0.31.74:
+## v0.31.75 — the first real bundle diet
 
-1. **Serif money.** The till total and the receipt amount use a display serif with tabular digits, so
-   prices read like a printed menu and the number does not jitter between sales. System faces only —
-   no webfont, nothing fetched.
-2. **Cream receipt.** The receipt is cream paper: ruled lines every 28px, ink text, a scalloped
-   (perforated) bottom edge and a flat 4px corner instead of a card. Print keeps its own white sheet.
-3. **Odometer roll.** When the amount changes the figure rolls up from below in 260ms. It is a CSS
-   animation on a remounted span, not a ticking counter: no intermediate number is ever shown as real.
-4. **Struck tiles.** Each counter tile puts its drawn mark on a struck circular plate with an inset
-   edge, and a dashed menu rule separates the name from the price.
-5. **Shop sign header.** The header is a signboard: brass-lit inner bevel and a hanging-plate shadow.
-6. **Paper empty states.** An empty panel is a dashed cream card with a brass glyph, centred, with one
-   sentence saying what would fill it — "No standing money yet. Add rent, a subscription or a wage…".
-7. **Letterpress band.** A 1px light hatch every 4px sits over the header wash, the way letterpress
-   texture catches on a painted board.
-8. **Counter edge.** Six pixels of warm wood grain along the bottom of the header: the strip a till
-   actually stands on, not another rule.
-9. **Rose into brass.** The rule under the total is a gradient from the warm rose end of the palette
-   into brass, so the money line reads as printed rather than bordered.
-10. **Drawn landing scene.** The landing hero carries a line drawing of a counter, a till, a receipt
-    and a payment bolt in brass strokes. Decoration only: the sentence under it carries the claim.
+The page crossed its 800 KB raw ceiling at v0.31.73 (810 KB) while the gzip figure went from 229 to
+248 KB. CI's `Bundle budget` step went red on every push and stayed red, because that gate is not part
+of the release loop I had been running. That miss is recorded here rather than quietly fixed.
 
-Where the ink had to change on paper: on cream, 30 text nodes were still painting light-page colours.
-Every one now reads ink or paper-muted, the paid status is a darkened green (`#2f6b3a`, 5.59:1 on
-paper, added as a contrast-audit pair), and inputs and secondary buttons on the receipt get ink on
-white. Measured light-on-cream nodes: 30 → 0.
+`npm ls @noble/curves` showed the cause: **two copies of the curve library** — 1.7.0 at the top and
+1.4.2 nested under `@scure/btc-signer`, each dragging its own `@noble/hashes`. `package.json` now
+overrides both to a single version.
 
-High contrast stays a plain page: no wood strip, no hatch, no cream receipt, no gradient; the figure
-falls back to a white rule.
+| | before | after |
+| --- | --- | --- |
+| raw page | 810 KB | **772 KB** (791,019 bytes served live) |
+| gzip | 248 KB | **235 KB** (240,210 bytes served live) |
+| raw headroom under the 800 KB ceiling | −10 KB | **+28 KB** |
 
-Gates: `tsc`, `eslint`, `lint-tokens`, `contrast-audit` (33/33 AA), `vitest` (710 passed | 1 skipped),
-build scan clean at 828,950 bytes (253,573 gzipped), and all 33 browser suites pass.
+No feature was removed and no address moved: every golden vector in `tests/derive.test.ts`
+(`bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu` and the rest) still matches, and the full suite passes.
 
-Still true from v0.31.73, and worth keeping in mind: no animation on a panel itself. A transform moved
-the till's `position:fixed` sale bar from 632px to 1515px at 320px/24px text, and an opacity fade made
-the settings Save button unclickable straight after a panel switch. Arrival lives on the cards.
+Still 5 KB over the 230 KB *target* — a warning, not a failure. The cheapest remaining cut is the
+`?gallery=1` parts bench at about 3 KB gzipped, which ships on purpose; that one needs the owner's word.
+
+`scripts/measure-modules.mjs` now prints every module by rendered size, so the next diet is aimed
+rather than guessed: React's renderer is 130 KB of the page on its own, `Till.tsx` is the largest app
+module, and a duplicate in the dependency tree is invisible in the source until you measure it.
+
+## The wizard suite tells the truth again
+
+`tests/e2e/wizard.mjs` had been failing its last check since the start screen changed: it looked for the
+new counter's name on the page straight after setup, but setup now finishes on the start screen ("Open
+the till"), where no counter name is printed. The suite opens Setup and reads the counter there instead.
+All 12 wizard checks pass, so CI's e2e job — which runs every suite including wizard — is green.
+
+## Still true from v0.31.74
+
+The ten Paper Till moves are unchanged and live: serif tabular money, cream ruled receipt with a
+perforated edge, the 260ms odometer roll, struck tile plates, letterpress signboard with a 6px wood
+counter edge, paper empty states, the rose-into-brass rule, and the drawn landing scene.
+
+On cream, 30 text nodes were painting light-page inks after the receipt went to paper; all 30 now read
+ink or paper-muted, and the paid status is a darkened green (`#2f6b3a`, 5.59:1 on paper, a
+contrast-audit pair). High contrast stays a plain page.
+
+Gates at this release: `tsc`, `eslint`, `lint-tokens`, `contrast-audit` (33/33 AA), `vitest`
+(710 passed | 1 skipped), build scan clean, budget gate green, all 33 local browser suites pass, and
+GitHub CI green on both jobs.
+
+Still unproven, unchanged: a real phone camera scan, a funded sale, a stranger running the trial
+unaided, install to a home screen, and the A4 day close off a real printer. `docs/NEXT-TEN.md` carries
+these as Part 1; items 2.9 (bundle diet) and 2.10 (tap targets) are closed there with measurements.
 
 Start with [resume](docs/RESUME-2026-11-16.md), [Kimi handoff](docs/KIMI-HANDOFF.md),
 [full tree](docs/STRUCTURE-MAP.md), [runbook](DEV-RUNBOOK.md) and
 [remaining queue](docs/NEXT-TEN.md).
-
-Physical print, phone camera/install and funded payments remain unproven. The wizard e2e suite
-(`tests/e2e/wizard.mjs`) is parked until a real xpub is placed in it.
