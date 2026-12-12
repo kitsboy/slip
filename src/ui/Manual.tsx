@@ -193,6 +193,35 @@ export default function Manual() {
         />
       </label>
 
+      <div className="mt-2 rounded-xl border border-line p-2 text-[11px] leading-relaxed" data-manual-howto>
+        <p className="eyebrow">How to read this page</p>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+          <li>Find the card for what you are trying to do — type a plain word in the box above.</li>
+          <li>
+            Follow <strong className="text-ink">Where to go</strong>, then the numbered steps in order.
+            One line on each card says the same thing in a single sentence.
+          </li>
+          <li>
+            Read the <strong className="text-ink">Limit</strong> line. It is the one thing the feature
+            cannot do, and it is there so you find out here rather than in front of a customer.
+          </li>
+        </ol>
+        <button
+          type="button"
+          className="mt-2 underline decoration-dotted underline-offset-2 hover:text-ink"
+          data-manual-copy-scripts
+          onClick={() => {
+            const all = results
+              .map((e) => `${e.title.toUpperCase()}\n${e.script}`)
+              .join('\n\n');
+            void navigator.clipboard?.writeText(all);
+          }}
+        >
+          Copy every video script
+        </button>{' '}
+        — for the short videos, one section each.
+      </div>
+
       {MANUAL_GROUPS.map((group) => {
         const entries = results.filter((e) => e.group === group.id);
         if (entries.length === 0) return null;
@@ -208,12 +237,29 @@ export default function Manual() {
                     <span className="chip">{entry.status === 'live' ? 'live' : 'planned'}</span>
                   </div>
                   <p className={c39}>{entry.why}</p>
+                  <p className={c38}>
+                    <strong className="text-ink">In one sentence:</strong> {entry.say}
+                  </p>
+                  <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted">
+                    <span className="eyebrow">Where to go</span>
+                    {entry.where.map((step) => (
+                      <span key={step} className="chip">
+                        {step}
+                      </span>
+                    ))}
+                  </p>
                   <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-[11px] leading-relaxed">
                     {entry.steps.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
                   </ol>
                   <p className="mt-1 text-[11px] leading-relaxed text-warn">Limit: {entry.limit}</p>
+                  <details className="mt-1 text-[11px] text-muted" data-manual-script={entry.id}>
+                    <summary className="cursor-pointer select-none underline decoration-dotted underline-offset-2">
+                      Video script
+                    </summary>
+                    <p className="mt-1 leading-relaxed text-ink">{entry.script}</p>
+                  </details>
                 </li>
               ))}
             </ul>

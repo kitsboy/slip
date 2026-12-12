@@ -215,6 +215,30 @@ check('repeat last restores the same lines', (await page.locator('li:has-text("E
 const sealAfter = await page.locator('[data-book-seal]').first().getAttribute('data-book-seal');
 check('the digest moved when a sale landed', sealAfter !== sealBefore, `${sealBefore} → ${sealAfter}`);
 
+// --- the manual itself, for a merchant who has never seen this before -----------------
+await showPanel(page, 'manual');
+const howto = page.locator('[data-manual-howto]');
+check('the manual opens with how to read it', (await howto.count()) === 1);
+const howtoText = (await howto.innerText()).trim();
+check('it says to read the limit line', /limit/i.test(howtoText), howtoText.slice(0, 120));
+
+const cards = page.locator('[data-manual-entry]');
+const cardCount = await cards.count();
+check('every panel has a card', cardCount >= 20, `${cardCount} cards`);
+
+const firstCard = cards.first();
+const cardText = (await firstCard.innerText()).trim();
+check('a card states it in one sentence, for a beginner', /In one sentence/i.test(cardText), cardText.slice(0, 120));
+check('a card says where to go, in taps', /Where to go/i.test(cardText));
+check('a card numbers its steps', (await firstCard.locator('ol li').count()) >= 3);
+check('a card carries its video script', /Video script/i.test(cardText));
+
+await firstCard.locator('details summary').click();
+const scriptText = (await firstCard.locator('details p').innerText()).trim();
+check('the script is narration, not a feature list', scriptText.length > 80 && !/^(TODO|n\/a)/i.test(scriptText), scriptText.slice(0, 80));
+check('every card has a script', (await page.locator('[data-manual-script]').count()) === cardCount);
+check('the scripts can be copied for the videos', (await page.locator('[data-manual-copy-scripts]').count()) === 1);
+
 check('no runtime errors from slip', errs.length === 0, errs.join(' | '));
 await browser.close();
 console.log(failures === 0 ? '\nGuide checks passed.' : `\n${failures} check(s) failed.`);
