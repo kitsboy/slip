@@ -187,21 +187,30 @@ design note first) or a plain sentence on the site and in the guide — two coun
 
 **Done when:** the answer is written, and the guide and the site say the same thing.
 
-## 2.9 The bundle diet — before any feature that adds weight
+## 2.9 The bundle diet — **closed 2026-12-12, first real cut**
 
-Wire size is **229 KB against a 230 KB target**. The lock and the overpayment note spent the headroom.
+Wire size had reached 248 KB against the 230 KB target, and the raw page had crossed its 800 KB ceiling
+(810 KB), which turned CI red on every push from v0.31.73.
 
-**Do:** find what ships that nobody uses (the gallery path, dead panels, duplicated strings), measure
-before and after, and adopt a rule that a feature ship carries its own diet.
+**Done:** `npm ls @noble/curves` showed two copies — 1.7.0 at the top, 1.4.2 nested under
+`@scure/btc-signer`, each with its own `@noble/hashes`. `package.json` now overrides both to one version.
+That is 38 KB off the page: **810 → 772 KB raw, 248 → 235 KB gzip**, 28 KB of raw headroom, no feature
+removed and no address changed (every golden vector in `tests/derive.test.ts` still matches).
 
-**Done when:** there is ≥8 KB of headroom again, measured by `check-budget.mjs`.
+**Still open, 5 KB:** the gzip figure is 235 KB, 5 KB over the 230 target. The cheapest remaining cut is
+the `?gallery=1` parts bench (about 3 KB gzipped), which ships on purpose, so it needs the owner's word.
 
-## 2.10 Tap targets between 44 and 48 — comfort, not correctness
+**Standing rule now:** a dependency bump that adds a second copy of a crypto library is a bundle
+regression. `scripts/measure-modules.mjs` prints every module by rendered size — run it before a diet.
 
-**Do:** raise the money-path controls to 48 and leave the rest, or re-scope the audit with a written
-reason (a number nobody acts on is decoration).
 
-**Done when:** the audit either reports < 40 or states its scope.
+## 2.10 Tap targets between 44 and 48 — **closed 2026-12-12**
+
+`node scripts/tap-audit.mjs http://127.0.0.1:4181` now reports **0 under the 44px floor and 6 under the
+48px target** across sell, books, money, setup, learn and more (it was about 164 in the 44–48 band). The
+six are the same 98×44 "exit demo" button on every screen, which is deliberate: a demo escape hatch
+should not grow into a primary control.
+
 
 ---
 

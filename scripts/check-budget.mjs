@@ -12,11 +12,20 @@
  * on every run, and still has a ceiling: a page that grows past 800 KB raw has grown a feature nobody
  * paid for, whatever it weighs in transit.
  *
- * Measured composition of the 650 KB of script at this size: React 18 and its renderer, the two noble
- * crypto libraries (secp256k1 and the hashes), slip's own panels, the demo catalog and the manual.
- * There is no PSBT or transaction-building code in the bundle: importing the payment builders from
- * `@scure/btc-signer/payment` rather than the package root changed the size by 0 bytes, which is
- * proof that library was already tree-shaken. Nothing here can be cut without cutting a feature.
+ * Measured composition of the script at this size: React's renderer (about 130 KB minified on its own),
+ * the noble and scure crypto libraries, slip's own panels, the demo catalog and the manual. There is no
+ * PSBT or transaction-building code in the bundle: `@scure/btc-signer` is imported by subpath
+ * (`/payment`, `/utils`), never from the package root.
+ *
+ * 2026-12-12 — the first real diet. `npm ls @noble/curves` showed two copies: 1.7.0 at the top and
+ * 1.4.2 nested under `@scure/btc-signer`, each dragging its own `@noble/hashes`. Overriding both to a
+ * single version took 38 KB off the page (810 → 772 KB raw, 248 → 235 KB gzip) with no feature lost and
+ * no address changed: every golden vector in `tests/derive.test.ts` still matches.
+ *
+ * So the old line here — "nothing can be cut without cutting a feature" — was wrong, and the way it was
+ * wrong is worth keeping: a duplicate in the dependency tree is invisible in the source and shows up
+ * only when the modules are measured. `scripts/measure-modules.mjs` prints them by rendered size; run it
+ * before a diet instead of guessing.
  *
  * Two lines, deliberately:
  *   - over 230 KB of gzip → a warning, printed with the exact figure. The page still ships.
