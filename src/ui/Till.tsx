@@ -2228,7 +2228,9 @@ export default function Till() {
                     {totals && chargeSats !== null ? (
                       <>
                         <span className="v2-sats">
-                          <Explain id="charge">≈ {formatSats(chargeSats)}</Explain>
+                          <span className="v2-roll" key={String(chargeSats)}>
+                            <Explain id="charge">≈ {formatSats(chargeSats)}</Explain>
+                          </span>
                         </span>
                         <span className="v2-fiat">
                           {formatFiat({

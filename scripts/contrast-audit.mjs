@@ -73,6 +73,7 @@ const PAIRS = [
   ['v2: ticket ink on paper', '#241b10', '#f7efe0', 4.5],
   ['v2: ticket muted on paper', '#6b5842', '#f7efe0', 4.5],
   ['v2: ticket ink on white plate', '#241b10', '#ffffff', 4.5],
+  ['v2: receipt status on paper', '#2f6b3a', '#f7efe0', 4.5],
 ];
 
 let failures = 0;

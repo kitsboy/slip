@@ -497,6 +497,30 @@ export default function App() {
                 </>
               ) : (
                 <div className="v2-start">
+                  {/* Drawn, not photographed: a counter, a till, a receipt and a payment bolt.
+                      Decoration only — the sentence below it is what makes the promise. */}
+                  <svg
+                    className="v2-scene"
+                    viewBox="0 0 430 110"
+                    aria-hidden
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M6 96h418" />
+                    <path d="M50 96V62a6 6 0 0 1 6-6h54a6 6 0 0 1 6 6v34" />
+                    <path d="M64 68h36v18H64z" />
+                    <path d="M74 75h16M74 80h10" />
+                    <path d="M116 78h20" />
+                    <path d="M170 96V48h80v48" />
+                    <path d="M170 60h80M170 72h80M170 84h56" />
+                    <path d="M286 96V72h38v24" />
+                    <circle cx="360" cy="64" r="18" />
+                    <path d="M358 54l-9 13h8l-3 9 10-13h-8z" />
+                    <circle cx="360" cy="64" r="24" strokeDasharray="2 6" opacity="0.5" />
+                  </svg>
                   <h2 className="v2-start-title">A till that pays you, not a bank.</h2>
                   <p className="v2-start-line">
                     Your customer pays with Bitcoin. Every sale lands in your own wallet. slip
