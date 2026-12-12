@@ -1,35 +1,46 @@
 # Latest update — 2026-12-12
 
-Live release: **v0.31.73**, release commit `198fbd4` / `35cc444` (feature `f7da2e2`).
-The counter now looks like a paper till: warm lamplight on the page, a brass-tagged QR plate, paper
-sale tickets in Books, chunky physical amount keys and a stamped receipt.
+Live release: **v0.31.74**, release commit `3056a68e5c2a` (feature `ea334b3`) on top of v0.31.73.
+The counter looks like a paper till, and now it behaves like one: cream paper at the receipt, a
+printed serif for money, a mechanical roll when the amount changes, and a shop sign over it all.
 
-What changed in v0.31.73 — five of the six "Paper Till" moves:
+The ten finishing moves in v0.31.74:
 
-- **Lamplight (2).** A warm radial glow plus an inline-SVG paper grain sits on the page and the till
-  panel. The grain is a `data:` SVG, so nothing is fetched; high contrast turns both off.
-- **Tagged QR (11).** The QR code sits on a white plate with brass corner marks and a printed ticket
-  line above it (`wallet · amount due`), so the customer's screen reads like a docket. The pairing QR
-  gets the same corner frame.
-- **Paper sale tickets (12).** Books rows are cream tickets (`--v2-paper #f7efe0`) with notched sides,
-  a dotted rule under the head and ink text: 14.8:1 for the amount, 5.9:1 for the muted meta. Both
-  pairs are in the contrast audit.
-- **Physical keys (14).** Amount keys get a charcoal gradient face, a hard 3px bottom edge, an inset
-  top highlight and a 2px press. Brass was deliberately removed from the keys, so Charge stays the
-  one brass control on the screen.
-- **Paid stamp (16).** A rotated 104px seal (dashed inner ring, `seen on chain` / `marked by you` /
-  `rehearsal`) lands behind the receipt status badge. It is decoration only and `aria-hidden`; the
-  full honest claim stays in the receipt's own words.
+1. **Serif money.** The till total and the receipt amount use a display serif with tabular digits, so
+   prices read like a printed menu and the number does not jitter between sales. System faces only —
+   no webfont, nothing fetched.
+2. **Cream receipt.** The receipt is cream paper: ruled lines every 28px, ink text, a scalloped
+   (perforated) bottom edge and a flat 4px corner instead of a card. Print keeps its own white sheet.
+3. **Odometer roll.** When the amount changes the figure rolls up from below in 260ms. It is a CSS
+   animation on a remounted span, not a ticking counter: no intermediate number is ever shown as real.
+4. **Struck tiles.** Each counter tile puts its drawn mark on a struck circular plate with an inset
+   edge, and a dashed menu rule separates the name from the price.
+5. **Shop sign header.** The header is a signboard: brass-lit inner bevel and a hanging-plate shadow.
+6. **Paper empty states.** An empty panel is a dashed cream card with a brass glyph, centred, with one
+   sentence saying what would fill it — "No standing money yet. Add rent, a subscription or a wage…".
+7. **Letterpress band.** A 1px light hatch every 4px sits over the header wash, the way letterpress
+   texture catches on a painted board.
+8. **Counter edge.** Six pixels of warm wood grain along the bottom of the header: the strip a till
+   actually stands on, not another rule.
+9. **Rose into brass.** The rule under the total is a gradient from the warm rose end of the palette
+   into brass, so the money line reads as printed rather than bordered.
+10. **Drawn landing scene.** The landing hero carries a line drawing of a counter, a till, a receipt
+    and a payment bolt in brass strokes. Decoration only: the sentence under it carries the claim.
 
-Motion (19) ships as the card rise only. Animating a panel itself broke two real flows and was
-reverted twice with measurements: a transform moved the till's `position:fixed` sale bar from 632px
-to 1515px at 320px/24px text, and an opacity fade made the settings Save button unclickable straight
-after a panel switch.
+Where the ink had to change on paper: on cream, 30 text nodes were still painting light-page colours.
+Every one now reads ink or paper-muted, the paid status is a darkened green (`#2f6b3a`, 5.59:1 on
+paper, added as a contrast-audit pair), and inputs and secondary buttons on the receipt get ink on
+white. Measured light-on-cream nodes: 30 → 0.
 
-Also fixed: the explainer list was set to 16px while `site-polish` requires a 17px minimum reading
-size (equal to the body type). That was red before this pass; it is green now. All 33 browser suites
-pass, `tsc`, `eslint`, `lint-tokens`, `contrast-audit` (32/32 AA), `vitest` (710 tests) and the build
-scan are green.
+High contrast stays a plain page: no wood strip, no hatch, no cream receipt, no gradient; the figure
+falls back to a white rule.
+
+Gates: `tsc`, `eslint`, `lint-tokens`, `contrast-audit` (33/33 AA), `vitest` (710 passed | 1 skipped),
+build scan clean at 828,950 bytes (253,573 gzipped), and all 33 browser suites pass.
+
+Still true from v0.31.73, and worth keeping in mind: no animation on a panel itself. A transform moved
+the till's `position:fixed` sale bar from 632px to 1515px at 320px/24px text, and an opacity fade made
+the settings Save button unclickable straight after a panel switch. Arrival lives on the cards.
 
 Start with [resume](docs/RESUME-2026-11-16.md), [Kimi handoff](docs/KIMI-HANDOFF.md),
 [full tree](docs/STRUCTURE-MAP.md), [runbook](DEV-RUNBOOK.md) and
