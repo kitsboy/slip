@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.77** — 2026-12-12T05:55:25Z — `758eb9a645fe` — deploy
+
 - **v0.31.76** — 2026-12-12T04:43:54Z — `952ba3a8260a` — Proofs: CSP gate in the head, key hygiene, money fuzz, restore drill (settings bug fixed), A4 print, CI gate parity
 
 - **v0.31.75** — 2026-12-12T03:01:34Z — `2bb19a196073` — Bundle diet: one copy of the noble crypto libraries — 38 KB off the page, budget gate green

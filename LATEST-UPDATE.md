@@ -5,13 +5,13 @@
 
 | measured | value |
 | --- | --- |
-| version | v0.31.76 |
+| version | v0.31.77 |
 | measured | 2026-12-12 |
-| build, raw | 793,311 bytes (774.7 KB) |
-| build, gzip | 241,855 bytes (236.2 KB) |
-| git | 6afecde, 269 commits |
-| unit tests | 758 passed, 1 skipped, 67 files |
-| browser suites | 40/40 checks passed (installable) |
+| build, raw | 798,296 bytes (779.6 KB) |
+| build, gzip | 243,602 bytes (237.9 KB) |
+| git | 7fe9586, 271 commits |
+| unit tests | 831 passed, 1 skipped, 71 files |
+| browser suites | 31/31 suites passed |
 <!-- evidence:end -->
 
 Live release: **v0.31.76** — the proofs batch. Every number this file used to repeat by hand now lives in
