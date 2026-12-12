@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && bash scripts/scan-bundle.sh dist/index.html",
+    "build": "tsc --noEmit && vite build && node scripts/check-csp.mjs && bash scripts/scan-bundle.sh dist/index.html",
     "preview": "vite preview",
     "test": "vitest run",
     "budget": "node scripts/check-budget.mjs",
@@ -25,7 +25,8 @@
     "explorers": "node scripts/check-explorers.mjs",
     "docs:audit": "node scripts/docs-audit.mjs",
     "docs:education": "node scripts/education.mjs",
-    "polish": "npm run build && node scripts/docs-audit.mjs --strict"
+    "polish": "npm run build && node scripts/docs-audit.mjs --strict",
+    "gates": "tsc --noEmit && eslint . && node scripts/lint-tokens.mjs && node scripts/contrast-audit.mjs --strict && vitest run && npm run build && node scripts/check-budget.mjs && node scripts/docs-audit.mjs --strict"
   },
   "dependencies": {
     "@noble/curves": "1.7.0",

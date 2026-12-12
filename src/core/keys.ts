@@ -95,6 +95,16 @@ export function assertNotSecret(raw: string): void {
   if (PRIVATE_KEY_PREFIXES.has(prefix)) throw new SecretRefused('extended private key');
   if (looksLikeWif(t)) throw new SecretRefused('WIF private key');
   if (looksLikeHex32(t)) throw new SecretRefused('hex private key');
+
+  // Material also arrives *inside* a descriptor — `wpkh(xprv…/0/*)` — where the whole
+  // string's first four characters are `wpkh`, so the checks above never fire. Name every
+  // long token too, so a private key is refused with the loud message and not with whatever
+  // the grammar says next (a hardened step, or in the worst case nothing at all).
+  for (const token of t.match(/[0-9A-Za-z]{40,}/g) ?? []) {
+    if (PRIVATE_KEY_PREFIXES.has(token.slice(0, 4))) throw new SecretRefused('extended private key');
+    if (looksLikeWif(token)) throw new SecretRefused('WIF private key');
+    if (looksLikeHex32(token)) throw new SecretRefused('hex private key');
+  }
 }
 
 // ---------------------------------------------------------------------------

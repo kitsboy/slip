@@ -29,6 +29,12 @@ jobs:
       - name: Unit tests
         run: npx vitest run
 
+      - name: Design tokens
+        run: node scripts/lint-tokens.mjs
+
+      - name: Contrast (AA, every shipped pair)
+        run: node scripts/contrast-audit.mjs --strict
+
       - name: Build
         run: npm run build
 

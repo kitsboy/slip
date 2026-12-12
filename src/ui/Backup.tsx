@@ -31,25 +31,9 @@ import {
   store as appStore,
 } from '../core/storage';
 import { isWriteFailed, subscribeWriteState } from '../core/save-state';
+import { assembleBackupState, type BackupState } from '../core/backup-state';
+import { saveSettings } from '../core/settings';
 import Tech from './Tech';
-
-interface BackupState {
-  accounts: CounterAccount[];
-  activeAccountId: string | null;
-  /** The till PIN hash. Without it a restore leaves the device unprotected and looks fine. */
-  pinHash: string | null;
-  shifts: ShiftLog;
-  /**
-   * The books. Without these a restored device has wallets but no history — and the history
-   * is what a merchant is actually trying not to lose.
-   */
-  ledger?: unknown;
-  /** Unsaved raw records sealed inside the encrypted file for recovery. */
-  recoveryWrites?: Record<string, string | null>;
-  recoverySale?: unknown;
-  app: 'slip';
-  savedAt: string;
-}
 
 interface PendingRestore {
   readonly file: File;
@@ -110,25 +94,12 @@ export default function Backup() {
     setBusy(true);
     try {
       const snapshot = await backupSnapshot();
-      const repo = createRepository(snapshot.view);
       const rawLedger = snapshot.view.getItem(LEDGER_KEY);
-      const state: BackupState = {
-        accounts: repo.load().accounts,
-        activeAccountId: repo.load().activeAccountId,
-        pinHash: repo.load().pinHash,
-        shifts: repo.shifts(),
-        // Stored in the same wire shape the app already writes: strings for every amount,
-        // so a 8-decimal sat total cannot lose precision on the way into the file.
-        ...(rawLedger ? { ledger: JSON.parse(rawLedger) } : {}),
-        app: 'slip',
-        savedAt: new Date().toISOString(),
-        ...(recoverySaleSnapshot() !== null ? { recoverySale: recoverySaleSnapshot() } : {}),
-        ...(Object.keys(snapshot.recovery).length
-          ? {
-              recoveryWrites: snapshot.recovery,
-            }
-          : {}),
-      };
+      const state = assembleBackupState(snapshot.view, {
+        shifts: createRepository(snapshot.view).shifts(),
+        recoverySale: recoverySaleSnapshot(),
+        recoveryWrites: snapshot.recovery,
+      });
       const text = await createBackup(state, passphrase);
       const blob = new Blob([text], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -243,9 +214,13 @@ export default function Backup() {
       // the history came back.
       const hadLedger = state.ledger !== undefined && state.ledger !== null;
       if (hadLedger) await replaceLedger(JSON.stringify(state.ledger));
+      // Settings too: currency, tax rate, receipt wording, text size. A restore that brought the
+      // counters back but not the currency would quietly reprice every future sale.
+      const hadSettings = state.settings !== undefined && state.settings !== null;
+      if (hadSettings && state.settings) saveSettings(appStore(), state.settings);
       setNote({
         kind: 'ok',
-        text: `restored ${state.accounts.length} counter(s), ${state.pinHash ? 'the PIN' : 'no PIN'}${hadLedger ? ' and the books' : ' — no books in that file (older backup)'}${state.recoverySale || state.recoveryWrites ? ' — recovery notes are informational only; not automatically imported' : ''}, from a backup made ${head.createdAt.slice(0, 10)}.`,
+        text: `restored ${state.accounts.length} counter(s), ${state.pinHash ? 'the PIN' : 'no PIN'}${hadLedger ? ', the books' : ', no books in that file (older backup)'}${hadSettings ? ' and the shop settings' : ' — no shop settings in that file (older backup)'}${state.recoverySale || state.recoveryWrites ? ' — recovery notes are informational only; not automatically imported' : ''}, from a backup made ${head.createdAt.slice(0, 10)}.`,
       });
       invalidatePreflight();
       setPassphrase('');
@@ -291,7 +266,7 @@ export default function Backup() {
       <details className="mt-3" data-guided-recovery open><summary>Recover this device safely</summary>
         <ol><li>Keep a backup of this device first if you need its existing records.</li><li>Choose your encrypted .slip file, enter its original passphrase, then Test my backup — no changes.</li><li>Read the validation result before confirming replacement twice.</li></ol>
         <p>No file? Find your off-device copy; slip has no server copy. Forgotten passphrase? It cannot be reset. A wallet seed is not a slip backup — never paste seeds or private keys here.</p>
-        <p>Restore replaces counters, PIN and staff log; books are replaced only if present in the file. Older files without books leave current books unchanged. Recovery notes are not auto-imported. Replacement is not all-or-nothing across these records; a failure may leave a partial restore. Keep both files and check the result before selling.</p>
+        <p>Restore replaces counters, PIN, staff log and shop settings; books are replaced only if present in the file. Older files are reported as missing whatever they do not carry, and leave those records unchanged. Recovery notes are not auto-imported. Replacement is not all-or-nothing across these records; a failure may leave a partial restore. Keep both files and check the result before selling.</p>
       </details>
       <label className="mt-4 block" htmlFor="bk-pass">
         <span className={c22}>

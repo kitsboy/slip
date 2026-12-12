@@ -55,9 +55,10 @@ VANITY="https://slip.giveabit.io/"
 ok=0
 for attempt in 1 2 3 4 5 6; do
   for host in "$ORIGIN" "$VANITY"; do
-    meta="$(curl -s --max-time 20 "${host}?cb=$(date +%s)" | grep -o "name=\"slip-version\" content=\"[^\"]*\"" || true)"
-    if [[ "$meta" == *"\"$VERSION\""* ]]; then
-      echo "     $( [[ "$host" == "$ORIGIN" ]] && echo origin || echo vanity ) serves v${VERSION}"
+    # Read the meta from the page's own <head>, script bodies blanked: the same string can live
+    # inside the bundle's print template while the real head carries no meta at all.
+    if report="$(node scripts/head-meta.mjs "${host}?cb=$(date +%s)" "$VERSION" 2>/dev/null)"; then
+      echo "     $( [[ "$host" == "$ORIGIN" ]] && echo origin || echo vanity ) serves v${VERSION} (${report})"
       [[ "$host" == "$ORIGIN" ]] && ok=1
     fi
   done

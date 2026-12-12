@@ -72,16 +72,22 @@ function cspPlugin() {
         // public/_headers, which Cloudflare Pages serves.
       ].join('; ');
 
-      html = html.replace(
-        '</head>',
+      // Insert before the document's own head end — the LAST `</head>` in the file, not the first.
+      // The app builds a print document as a JS template string, and that string contains a `</head>`
+      // of its own; replacing the first occurrence put the policy and the version metas inside that
+      // template, so the shipped page carried no CSP and no `slip-version` at all.
+      const at = html.lastIndexOf('</head>');
+      if (at < 0) return;
+      html =
+        html.slice(0, at) +
         [
           `  <meta http-equiv="Content-Security-Policy" content="${csp}" />`,
           `  <meta name="slip-version" content="${VERSION}" />`,
           `  <meta name="slip-commit" content="${COMMIT}" />`,
           `  <meta name="slip-built" content="${BUILT_AT}" />`,
-          '</head>',
-        ].join('\n'),
-      );
+          '',
+        ].join('\n') +
+        html.slice(at);
       writeFileSync(DIST, html, 'utf8');
     },
   };
