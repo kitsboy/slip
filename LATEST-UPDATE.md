@@ -9,9 +9,9 @@
 | measured | 2026-12-12 |
 | build, raw | 806,940 bytes (788.0 KB) |
 | build, gzip | 246,070 bytes (240.3 KB) |
-| git | 45432ab, 273 commits |
+| git | cb8a342, 274 commits |
 | unit tests | 836 passed, 1 skipped, 72 files |
-| browser suites | 31/31 suites passed |
+| browser suites | 33/33 suites passed |
 <!-- evidence:end -->
 
 Live release: **v0.31.76** — the proofs batch. Every number this file used to repeat by hand now lives in
