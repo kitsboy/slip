@@ -1271,10 +1271,10 @@ export default function Till() {
             same news a sighted one does the moment the screen changes, instead of having to hunt for it. */}
         <p className="sr-only" role="status" aria-live="polite" data-sale-announcer>
           {invoice.status === 'complete'
-            ? `Paid. ${formatSats(shown.amountAtoms)} is in at ${shown.walletLabel}.`
+            ? `Paid. ${formatCoinAmount(shown.amountAtoms, coinOf(shown.walletId))} is in at ${shown.walletLabel}.`
             : invoice.status === 'seen'
-              ? `Seen on its way, not confirmed yet. ${formatSats(shown.amountAtoms)} at ${shown.walletLabel}.`
-              : `${leg2 ? waitingLine : `Waiting to be paid, ${formatSats(invoice.amountAtoms)} at ${invoice.walletLabel}. The code is on screen.`}`}
+              ? `Seen on its way, not confirmed yet. ${formatCoinAmount(shown.amountAtoms, coinOf(shown.walletId))} at ${shown.walletLabel}.`
+              : `${leg2 ? waitingLine : `Waiting to be paid, ${formatCoinAmount(invoice.amountAtoms, coinOf(invoice.walletId))} at ${invoice.walletLabel}. The code is on screen.`}`}
         </p>
         <div className={c19}>
           <p className="eyebrow">Payment</p>
@@ -1409,7 +1409,7 @@ export default function Till() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs leading-relaxed text-muted">
-                Scan with any Bitcoin wallet, or copy the address. slip is watching this address on{' '}
+                {coinOf(invoice.walletId) === 'ltc' ? 'Scan with any Litecoin wallet' : 'Scan with any Bitcoin wallet'}, or copy the address. slip is watching this address on{' '}
                 <span className="text-ink">{invoice.walletLabel}</span>.
               </p>
               <p className="mt-2 break-all rounded-lg border border-line bg-bg p-2 font-mono text-[11px]">
@@ -1500,10 +1500,10 @@ export default function Till() {
             screen-reader user must hear which one it is — not just that something finished. */}
         <p className="sr-only" role="status" aria-live="polite" data-sale-announcer>
           {receipt.manual
-            ? `Marked paid by you. ${formatSats(receipt.amountAtoms)}. slip did not observe this payment.`
+            ? `Marked paid by you. ${formatCoinAmount(receipt.amountAtoms, coinOf(receipt.walletId))}. slip did not observe this payment.`
             : receipt.note === 'rehearsal'
               ? 'Rehearsal finished. Nothing was charged.'
-              : `Paid — seen on chain. ${formatSats(receipt.amountAtoms)}.`}
+              : `Paid — seen on chain. ${formatCoinAmount(receipt.amountAtoms, coinOf(receipt.walletId))}.`}
         </p>
         <div
           className={['flex items-start justify-between gap-3', 'v2-receipt-head']
@@ -1531,7 +1531,7 @@ export default function Till() {
                 .filter(Boolean)
                 .join(' ')}
             >
-              {formatSats(receipt.amountAtoms)}
+              {formatCoinAmount(receipt.amountAtoms, coinOf(receipt.walletId))}
             </p>
             {<span className="v2-rule v2-rule-tight" aria-hidden />}
             <p className="mt-1 text-xs text-muted">
@@ -1613,9 +1613,9 @@ export default function Till() {
             data-overpaid
           >
             <strong className="text-ink">More arrived than the ask.</strong> The source reports{' '}
-            {formatSats(receipt.receivedAtoms ?? 0n)} at this address —{' '}
-            {formatSats(overpaidBy(receipt.amountAtoms, receipt.receivedAtoms))} over the{' '}
-            {formatSats(receipt.amountAtoms)} asked for. The sale still counts; the extra is at the
+            {formatCoinAmount(receipt.receivedAtoms ?? 0n, coinOf(receipt.walletId))} at this address —{' '}
+            {formatCoinAmount(overpaidBy(receipt.amountAtoms, receipt.receivedAtoms), coinOf(receipt.walletId))} over the{' '}
+            {formatCoinAmount(receipt.amountAtoms, coinOf(receipt.walletId))} asked for. The sale still counts; the extra is at the
             same address. Worth checking the customer meant it.
           </p>
         )}
@@ -2255,7 +2255,7 @@ export default function Till() {
                       <>
                         <span className="v2-sats">
                           <span className="v2-roll" key={String(chargeSats)}>
-                            <Explain id="charge">≈ {formatSats(chargeSats)}</Explain>
+                            <Explain id="charge">≈ {formatCoinAmount(chargeSats, wallet?.coin ?? 'btc')}</Explain>
                           </span>
                         </span>
                         <span className="v2-fiat">
@@ -2267,7 +2267,7 @@ export default function Till() {
                       </>
                     ) : (
                       <>
-                        <span className="v2-sats">0 sats</span>
+                        <span className="v2-sats">{formatCoinAmount(0n, wallet?.coin ?? 'btc')}</span>
                         <span className="v2-fiat">0.00 {settings.currency}</span>
                       </>
                     )}
@@ -2276,8 +2276,10 @@ export default function Till() {
                 {
                   <p className="v2-rate-line">
                     {rate.trim() === ''
-                      ? 'Bitcoin price not set'
-                      : `${rate} ${settings.currency} per Bitcoin`}
+                      ? wallet?.coin === 'ltc'
+                        ? 'Litecoin price not set'
+                        : 'Bitcoin price not set'
+                      : `${rate} ${settings.currency} per ${wallet?.coin === 'ltc' ? 'Litecoin' : 'Bitcoin'}`}
                   </p>
                 }
                 {/* Refused is not the same as absent. A disabled button cannot be reached by a keyboard or

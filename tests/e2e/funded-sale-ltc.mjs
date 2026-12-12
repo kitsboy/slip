@@ -351,6 +351,9 @@ try {
     /Paid — seen on chain/.test(receiptBody),
   );
   check('the receipt is not labelled as a manual payment', !/Marked paid by you/.test(receiptBody));
+  // The coin must be named by the coin, not by Bitcoin's unit: an LTC receipt that says "sats" is
+  // a receipt for a different chain.
+  check('the LTC receipt names LTC, never sats', /LTC/.test(receiptBody) && !/sats/.test(receiptBody), receiptBody.match(/.{0,30}sats.{0,30}/)?.[0] ?? '');
   check(
     'the invoice records the observed amount, not the ask alone',
     BigInt(settled.receivedAtoms ?? '0') === amountAtoms,

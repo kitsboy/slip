@@ -12,6 +12,7 @@ import { overpaidBy, type Invoice } from './orders';
 
 import { formatCoinAmount } from './money';
 import { daySequences } from './day-sequence';
+import { dayKey } from './day-close';
 import type { Coin } from './network';
 
 export type Rail = 'onchain' | 'lightning' | 'manual' | 'other';
@@ -248,6 +249,7 @@ export function salesCsv(rows: readonly SaleRow[]): string {
     for (const row of seq.rows) numbered.set(row.id, { day: seq.day, ordinal: row.ordinal });
   }
   for (const r of rows) {
+    const seq = numbered.get(r.id);
     lines.push(
       [
         r.id,
@@ -264,6 +266,10 @@ export function salesCsv(rows: readonly SaleRow[]): string {
         r.note,
         r.receiptNumber ?? r.id,
         r.status ?? 'complete',
+        // The day and its position: written, not just advertised in the header. A header with more
+        // cells than its rows is a file that silently shifts every column past the gap.
+        seq?.day ?? dayKey(r.at),
+        seq?.ordinal === null || seq?.ordinal === undefined ? '' : String(seq.ordinal),
       ]
         .map(csvCell)
         .join(','),
