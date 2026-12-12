@@ -68,6 +68,11 @@ const PAIRS = [
   ['v2: rose on page', '#e8a0b4', '#24201c', 4.5],
   ['v2: button ink on brass', '#1a1612', '#f0a32a', 4.5],
   ['v2: edge on page (borders and small print)', '#9a9084', '#24201c', 4.5],
+  // The Paper Till (2026-12-12): books rows are cream tickets and the QR tag line
+  // is dark ink on the white plate. Both pairs are the shipped look.
+  ['v2: ticket ink on paper', '#241b10', '#f7efe0', 4.5],
+  ['v2: ticket muted on paper', '#6b5842', '#f7efe0', 4.5],
+  ['v2: ticket ink on white plate', '#241b10', '#ffffff', 4.5],
 ];
 
 let failures = 0;

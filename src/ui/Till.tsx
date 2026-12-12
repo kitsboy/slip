@@ -1359,6 +1359,10 @@ export default function Till() {
         ) : (
           <div className="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:items-start">
             <div className={`relative shrink-0 rounded-2xl bg-white p-4 v2-qr`}>
+              <p className="v2-qr-ticket" aria-hidden>
+                <span>{invoice.walletLabel}</span>
+                <span>{formatFiat({ minor: invoice.amountMinor, currency: invoice.currency })}</span>
+              </p>
               <div className="v2-qr-box" dangerouslySetInnerHTML={{ __html: qrSvg(uri, 8) }} />
               <span
                 aria-hidden
@@ -1480,6 +1484,16 @@ export default function Till() {
             .filter(Boolean)
             .join(' ')}
         >
+          {/* The seal is decoration over the words above and the badge beside it: the words
+              carry the claim, the stamp only makes the moment feel printed. It sits inside the
+              head so it lands on the card, and behind the badge so nothing is obscured. */}
+          <span className="v2-seal" aria-hidden>
+            {receipt.note === 'rehearsal'
+              ? 'rehearsal'
+              : receipt.manual
+                ? 'marked by you'
+                : 'seen on chain'}
+          </span>
           <div>
             <p className="eyebrow">Receipt {receipt.receiptNumber ?? receipt.id}</p>
             <p
