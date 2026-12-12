@@ -28,6 +28,8 @@ import {
   refundedSoFar,
   type RefundMethod,
 } from '../core/refunds';
+import { refundRequest } from '../core/refund';
+import { rangeClose, rangeCsv } from '../core/report-range';
 import { loadSettings } from '../core/settings';
 import { lastBackupAt } from '../core/backup';
 import { formatCoinAmount } from '../core/money';
@@ -64,6 +66,12 @@ export default function History() {
   const [date, setDate] = useState(todayIso);
   /** What the last handoff did, in the merchant's words. Empty until they use it. */
   const [handoffNote, setHandoffNote] = useState('');
+  /** The range the merchant wants a report for; starts as the day they are looking at. */
+  const [rangeFrom, setRangeFrom] = useState(date);
+  const [rangeTo, setRangeTo] = useState(date);
+  const [rangeNote, setRangeNote] = useState('');
+  /** Where the customer asked for their money. slip cannot know it, so the merchant supplies it. */
+  const [refundAddr, setRefundAddr] = useState('');
   const [find, setFind] = useState('');
   const [exported, setExported] = useState('');
   const [reviewed, setReviewed] = useState('');
@@ -297,6 +305,28 @@ export default function History() {
       setHandoffNote(`${said} Nothing from this phone was overwritten.`);
     } catch (e) {
       setHandoffNote(e instanceof Error ? e.message : 'that file could not be read');
+    }
+  }
+
+  /** A range report: the days between two dates, silent days included, one CSV. */
+  function downloadRangeCsv() {
+    try {
+      const report = rangeClose(data.invoices, data.refunds, rangeFrom, rangeTo, coinOf);
+      const blob = new Blob([rangeCsv(report)], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `slip-range-${rangeFrom}-to-${rangeTo}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setRangeNote(
+        `${report.count} sale${report.count === 1 ? '' : 's'} across ${report.days.length} day${report.days.length === 1 ? '' : 's'}` +
+          (report.silentDays.length
+            ? `, including ${report.silentDays.length} day${report.silentDays.length === 1 ? '' : 's'} with no sales — a silent day is in the file, not missing from it.`
+            : '.'),
+      );
+    } catch (e) {
+      setRangeNote(e instanceof Error ? e.message : 'that range could not be read');
     }
   }
 
@@ -747,6 +777,41 @@ export default function History() {
         >
           Hand this day to another phone
         </button>
+        <label className="flex items-center gap-1 rounded-lg border border-line px-3 py-2 text-xs text-muted">
+          From
+          <input
+            type="date"
+            value={rangeFrom}
+            max={rangeTo}
+            onChange={(e) => {
+              setRangeFrom(e.target.value);
+              setRangeNote('');
+            }}
+            className="bg-transparent text-ink"
+            data-range-from
+          />
+        </label>
+        <label className="flex items-center gap-1 rounded-lg border border-line px-3 py-2 text-xs text-muted">
+          To
+          <input
+            type="date"
+            value={rangeTo}
+            min={rangeFrom}
+            onChange={(e) => {
+              setRangeTo(e.target.value);
+              setRangeNote('');
+            }}
+            className="bg-transparent text-ink"
+            data-range-to
+          />
+        </label>
+        <button
+          type="button"
+          onClick={downloadRangeCsv}
+          className="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink"
+        >
+          Download this range
+        </button>
         <label className="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink">
           Adopt a day file
           <input
@@ -766,6 +831,11 @@ export default function History() {
       {handoffNote ? (
         <p className="mt-2 text-[11px] text-muted" role="status" data-handoff-note>
           {handoffNote}
+        </p>
+      ) : null}
+      {rangeNote ? (
+        <p className="mt-1 text-[11px] text-muted" role="status" data-range-note>
+          {rangeNote}
         </p>
       ) : null}
       <Blocker show={close.count === 0}>
@@ -883,6 +953,58 @@ export default function History() {
                 className={c3}
               />
             </label>
+            {(() => {
+              // The other half of a refund: not the record, the ask. slip has no keys and no customer
+              // address, so it can only hand the merchant a link for their own wallet.
+              const sale = refunding;
+              if (!sale) return null;
+              try {
+                const request = refundRequest(
+                  sale,
+                  { businessName: settings.businessName || 'this shop' },
+                  refundAddr.trim() ? { address: refundAddr.trim() } : undefined,
+                );
+                return (
+                  <div className="mt-2 rounded-lg border border-line p-2" data-refund-request>
+                    <p className="text-sm">
+                      Ask for {request.amountText} back — memo “{request.memo}”.
+                    </p>
+                    <label className="mt-1 block text-[11px] text-muted">
+                      Customer’s address (optional — slip does not know it)
+                      <input
+                        value={refundAddr}
+                        onChange={(e) => setRefundAddr(e.target.value)}
+                        placeholder="bc1… or rltc…"
+                        className={c1}
+                        data-refund-addr
+                      />
+                    </label>
+                    {request.uri ? (
+                      <div className="mt-1 flex items-center gap-2">
+                        <code className="truncate text-[11px]" data-refund-uri>
+                          {request.uri}
+                        </code>
+                        <button
+                          type="button"
+                          className="shrink-0 text-xs underline"
+                          onClick={() => void navigator.clipboard?.writeText(request.uri ?? '')}
+                        >
+                          copy link
+                        </button>
+                      </div>
+                    ) : null}
+                    {request.uriNote ? <p className="text-[11px] text-muted">{request.uriNote}</p> : null}
+                    <p className="text-[11px] text-muted">{request.instruction}</p>
+                  </div>
+                );
+              } catch (e) {
+                return (
+                  <p className="mt-2 text-[11px] text-warn" data-refund-refused>
+                    {e instanceof Error ? e.message : 'no refund can be asked for'}
+                  </p>
+                );
+              }
+            })()}
             <div className="mt-2 flex gap-2">
               <button type="button" onClick={saveRefund} className="btn btn-primary">
                 record refund

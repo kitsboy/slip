@@ -5,12 +5,12 @@
 
 | measured | value |
 | --- | --- |
-| version | v0.31.77 |
+| version | v0.31.79 |
 | measured | 2026-12-12 |
-| build, raw | 798,296 bytes (779.6 KB) |
-| build, gzip | 243,602 bytes (237.9 KB) |
-| git | 7fe9586, 271 commits |
-| unit tests | 831 passed, 1 skipped, 71 files |
+| build, raw | 806,940 bytes (788.0 KB) |
+| build, gzip | 246,070 bytes (240.3 KB) |
+| git | 45432ab, 273 commits |
+| unit tests | 836 passed, 1 skipped, 72 files |
 | browser suites | 31/31 suites passed |
 <!-- evidence:end -->
 

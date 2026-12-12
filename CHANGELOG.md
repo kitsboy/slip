@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.79** — 2026-12-12T20:47:03Z — `8dc5f9fd24e6` — deploy
+
 - **v0.31.77** — 2026-12-12T05:55:25Z — `758eb9a645fe` — deploy
 
 - **v0.31.76** — 2026-12-12T04:43:54Z — `952ba3a8260a` — Proofs: CSP gate in the head, key hygiene, money fuzz, restore drill (settings bug fixed), A4 print, CI gate parity

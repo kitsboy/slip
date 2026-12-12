@@ -1,0 +1,54 @@
+name: funded sale (manual)
+
+# A real payment on a real chain, only when asked for.
+#
+# This is deliberately NOT on push: it downloads a full node, starts it, mines a chain, pays an
+# invoice and waits for a block. It takes a few minutes and hits the network, so running it on every
+# commit would train everyone to ignore a red X. Dispatch it before a release that touches money.
+on:
+  workflow_dispatch:
+    inputs:
+      chain:
+        description: Which chain to prove
+        type: choice
+        options: [both, btc, ltc]
+        default: both
+
+jobs:
+  funded:
+    name: funded sale (${{ matrix.chain }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        chain: ${{ fromJSON(inputs.chain == 'both' && '["btc","ltc"]' || format('["{0}"]', inputs.chain)) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      # The harnesses build a preview from src/; a stale dist would test the last release instead.
+      - run: npm run build
+
+      - name: prove a bitcoin payment (regtest)
+        if: matrix.chain == 'btc'
+        run: node scripts/regtest/run-funded-sale.mjs
+
+      - name: prove a litecoin payment (regtest)
+        if: matrix.chain == 'ltc'
+        run: node scripts/regtest-ltc/run-funded-sale.mjs
+
+      - name: keep the receipt screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: funded-${{ matrix.chain }}-${{ github.sha }}
+          path: |
+            scripts/regtest/.run/*.png
+            scripts/regtest-ltc/.run/*.png
+          if-no-files-found: warn
