@@ -2816,6 +2816,113 @@ html[data-skin='v2'] .v2-foot-proof,
 html[data-skin='v2'] .v2-foot-build {
   min-width: 0;
 }
+
+/* The fold. Everything between the divider and the closing line waits behind one summary line, so a
+   shopkeeper who reaches the footer a hundred times a day does not scroll past a film clip and
+   install steps to find the tab bar. The measured claim stays on the summary — folding the proof
+   away must never fold the proof away. */
+html[data-skin='v2'] .v2-foot-more {
+  display: block;
+}
+html[data-skin='v2'] .v2-foot-summary {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 20px;
+  padding-top: 22px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--v2-ink-2);
+}
+html[data-skin='v2'] .v2-foot-summary::-webkit-details-marker {
+  display: none;
+}
+html[data-skin='v2'] .v2-foot-summary::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--v2-line) 10%,
+    var(--v2-edge) 50%,
+    var(--v2-line) 90%,
+    transparent
+  );
+}
+html[data-skin='v2'] .v2-foot-summary:focus-visible {
+  outline: 2px solid var(--v2-ink);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+html[data-skin='v2'] .v2-foot-summary-claim,
+html[data-skin='v2'] .v2-foot-summary-tail {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+html[data-skin='v2'] .v2-foot-summary-tail {
+  margin-left: auto;
+}
+html[data-skin='v2'] .v2-foot-summary .v2-foot-kicker {
+  margin: 0;
+}
+html[data-skin='v2'] .v2-foot-brief {
+  font-family: var(--v2-font-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--v2-ink-2);
+  /* A stranger's host must never widen the summary line: it wraps instead. */
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+html[data-skin='v2'] .v2-foot-brief-n {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v2-ink);
+}
+html[data-skin='v2'] .v2-foot-summary-ver {
+  padding: 3px 9px;
+  border: 1px solid var(--v2-line);
+  border-radius: 999px;
+  font-family: var(--v2-font-mono);
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--v2-ink);
+  white-space: nowrap;
+}
+html[data-skin='v2'] .v2-foot-cue {
+  padding: 3px 9px;
+  border: 1px solid var(--v2-edge);
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--v2-ink-2);
+  white-space: nowrap;
+}
+html[data-skin='v2'] .v2-foot-cue::after {
+  content: ' ▾';
+}
+html[data-skin='v2'] .v2-foot-more[open] .v2-foot-cue::after {
+  content: ' ▴';
+}
+html[data-skin='v2'] .v2-foot-summary:hover .v2-foot-cue,
+html[data-skin='v2'] .v2-foot-more[open] .v2-foot-cue {
+  color: var(--v2-ink);
+  border-color: var(--v2-ink-2);
+}
+/* The summary now carries the divider, so the columns no longer draw a second one under it. */
+html[data-skin='v2'] .v2-foot-more .v2-foot-wrap {
+  padding-top: 22px;
+}
+html[data-skin='v2'] .v2-foot-more .v2-foot-wrap::before {
+  display: none;
+}
 html[data-skin='v2'] .v2-foot-kicker {
   margin: 0 0 10px;
   font-size: 15px;

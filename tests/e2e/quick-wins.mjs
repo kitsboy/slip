@@ -145,12 +145,39 @@ if (download) {
 // 11. The version on the page matches the package version the deploy stamped.
 // In v2 the stamp lives in the footer; the header chip is the older skin's home for it.
 // In v2 the stamp lives in the footer; `header .chip.figure` is the older skin's home for it.
-const footStamp = page.locator('.v2-foot-ver');
+// The footer folds below its summary line, so the stamp that must stay readable lives there.
+const summaryVer = page.locator('.v2-foot-summary-ver');
 const versionChip =
-  (await footStamp.count()) > 0
-    ? await footStamp.first().innerText()
-    : await page.locator('header .chip.figure').first().innerText();
-check('header shows a version stamp', /^v\d+\.\d+\.\d+ · /.test(versionChip), versionChip);
+  (await summaryVer.count()) > 0
+    ? await summaryVer.first().innerText()
+    : (await page.locator('.v2-foot-ver').count()) > 0
+      ? await page.locator('.v2-foot-ver').first().innerText()
+      : await page.locator('header .chip.figure').first().innerText();
+check('the folded footer still shows the version stamp', /^v\d+\.\d+\.\d+ · /.test(versionChip), versionChip);
+
+// 11b. The fold: proof, build and install wait behind one line, and the claim stays on it.
+const fold = page.locator('[data-foot-more]');
+const footHeight = () => page.locator('.v2-foot').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+check('the footer folds into one disclosure', (await fold.count()) === 1);
+check('it starts folded', (await fold.evaluate((el) => el.open)) === false);
+const foldedCounter = await page.locator('[data-testid="request-counter"]').innerText();
+check('the measured claim stays readable while folded', /: 0\b/.test(foldedCounter), foldedCounter);
+check(
+  'the folded text can name what is inside',
+  /proof, build and install/i.test(await fold.locator('.v2-foot-summary').innerText()),
+);
+check('the film and install steps are genuinely folded away', (await page.locator('.v2-foot-film').innerText()).trim() === '');
+const closedH = await footHeight();
+await fold.locator('.v2-foot-summary').click();
+await page.waitForTimeout(250);
+check('it opens on a tap', (await fold.evaluate((el) => el.open)) === true);
+check('the film and install steps are there when opened', (await page.locator('.v2-foot-film').innerText()).trim().length > 0);
+check('the big measured number is inside the fold', (await page.locator('[data-testid="request-counter-hero"]').innerText()).includes('0'));
+const openH = await footHeight();
+check('folding it reclaims real height, not a few pixels', openH - closedH > 250, `${closedH}px folded, ${openH}px open`);
+const box = await fold.locator('.v2-foot-summary').boundingBox();
+check('the control is tappable, not a sliver', !!box && box.height >= 32, box ? `${Math.round(box.height)}px` : 'no box');
+await fold.locator('.v2-foot-summary').click();
 
 // 12. Owning it out loud: no runtime errors from our code.
 check('no runtime errors from slip', errs.length === 0, errs.join(' | '));

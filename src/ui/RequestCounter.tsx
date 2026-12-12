@@ -10,9 +10,10 @@
  * characters of `https://…/beacon.min.js/vce701…`, which ran across two footer columns and off the
  * page on both a phone and a desktop. A host fits, and a host is what a reader can judge.
  *
- * Two shapes, one measurement. The plain line is the older page's sentence; `hero` is the same
- * sentence with the number drawn large, for the footer. Both read the same state, so the big
- * number can never disagree with the small one.
+ * Three shapes, one measurement. The plain line is the older page's sentence; `hero` is the same
+ * sentence with the number drawn large; `brief` is one line for the footer's folded summary. All
+ * three read the same state, so the big number can never disagree with the small one — and folding
+ * the footer away never hides the claim, because the claim stays on the summary line.
  */
 
 import { useEffect, useState } from 'react';
@@ -35,9 +36,11 @@ function externalRequests(): string[] {
 interface Props {
   /** Draw the number large, for the footer. The words are the same. */
   readonly hero?: boolean;
+  /** One line, for a folded summary: the measurement travels with the fold. */
+  readonly brief?: boolean;
 }
 
-export default function RequestCounter({ hero = false }: Props) {
+export default function RequestCounter({ hero = false, brief = false }: Props) {
   const [external, setExternal] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
 
@@ -58,9 +61,19 @@ export default function RequestCounter({ hero = false }: Props) {
       ? 'Every request this page made went to its own address.'
       : 'Nothing in slip asks for this. Whoever added it, you can see it here.';
 
+  if (brief) {
+    return (
+      <span className="v2-foot-brief" data-testid="request-counter">
+        network requests to other servers: <span className="v2-foot-brief-n">{external.length}</span>
+        {line}
+        {hosts.length > 0 && <span className="v2-foot-host">{hosts.join(' · ')}</span>}
+      </span>
+    );
+  }
+
   if (hero) {
     return (
-      <p className="v2-foot-zero" data-testid="request-counter">
+      <p className="v2-foot-zero" data-testid="request-counter-hero">
         <span className="v2-foot-zero-label">network requests to other servers: </span>
         <span className="v2-foot-zero-n">{external.length}</span>
         <span className="v2-foot-zero-tail">{line}</span>
