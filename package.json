@@ -1,9 +1,9 @@
 {
   "name": "slip",
   "private": true,
-  "version": "0.31.74",
+  "version": "0.31.75",
   "type": "module",
-  "description": "slip \u2014 a non-custodial, serverless, watch-only point-of-sale terminal. Sells pay straight into the merchant's own wallet.",
+  "description": "slip — a non-custodial, serverless, watch-only point-of-sale terminal. Sells pay straight into the merchant's own wallet.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.75** — 2026-12-12T03:01:34Z — `2bb19a196073` — Bundle diet: one copy of the noble crypto libraries — 38 KB off the page, budget gate green
+
 - **v0.31.74** — 2026-12-12T02:20:26Z — `3056a68e5c2a` — Paper Till II: serif money, cream receipt, odometer roll, struck tiles, letterpress sign, paper empty states, counter edge, rose-to-brass rule, drawn landing scene
 
 - **v0.31.73** — 2026-12-12T01:39:59Z — `69447d6104a9` — Paper Till: lamplight, tagged QR, paper tickets, physical keys, paid seal
