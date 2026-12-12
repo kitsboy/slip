@@ -21,6 +21,7 @@ const LIMITS: readonly string[] = [
   'It cannot prove a payment you marked by hand. The receipt says marked paid by you, and means it.',
   'It cannot watch for money with no internet. Ringing up a sale works offline; watching waits.',
   'It cannot be installed from an app store. It is a web page you put on your home screen.',
+  'It cannot share one set of books between two phones. Two counters are two tills: each keeps its own addresses, its own day close, its own backup. Give them one wallet if you want one history of money — not one set of books.',
 ];
 
 const FIRST_TEN = [

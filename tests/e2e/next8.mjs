@@ -37,7 +37,11 @@ for(const theme of ['dark','light']) for(const width of [320,390,768,1440]){
  await showPanel(p,'history');await p.locator('[data-export-preview] summary').click();
  const preview=await p.locator('[data-csv-preview]').inputValue();const [download]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'download CSV',exact:true}).click()]);
  check('preview exactly matches download',await readFile(await download.path(),'utf8')===preview);
- check('all 14 exact columns explained',await p.locator('[data-export-preview] dt').count()===14);
+ // Derived from the preview itself: the header the merchant downloads and the list of explanations
+ // beside it must describe the same columns, whatever the count is. Hard-coding 14 is how a column
+ // ships undocumented.
+ const columns=preview.split('\n')[0].split(',').length;
+ check(`all ${columns} columns explained`,await p.locator('[data-export-preview] dt').count()===columns);
  check('export fits at largest text',await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
  await p.locator('[data-export-preview]').screenshot({path:`${out}/${theme}-${width}-export.png`});
  await showPanel(p,'backup');check('missing file and passphrase limits',/No file\?/.test(await p.locator('[data-guided-recovery]').innerText())&&/cannot be reset/.test(await p.locator('[data-guided-recovery]').innerText()));

@@ -1,6 +1,9 @@
 node_modules/
 dist/
 coverage/
+
+# measured test evidence (scripts/release-evidence.mjs reads it; never hand-written)
+test-results/
 *.local
 .DS_Store
 .vite/
@@ -10,3 +13,6 @@ docs/shots/
 
 # The 39 MB screenshot matrix is generated, not source (scripts/shots-matrix.mjs).
 docs/matrix-shots/
+
+# regtest funded-sale harness: datadir, chain and screenshots are per-run artefacts
+scripts/regtest/.run/

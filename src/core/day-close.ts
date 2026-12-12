@@ -4,9 +4,21 @@ export interface DayClosure {
   at: string;
   fingerprint: string;
 }
+
+/**
+ * The shop's day key for a stored timestamp: the calendar date the sale was written with.
+ *
+ * Everything day-scoped — the close, the fingerprint, the sale sequence — goes through this one
+ * function. Two readings of "which day is this?" would let a sale sit in one day's totals and
+ * another day's numbering, which is the kind of quiet disagreement a merchant only finds at audit.
+ */
+export function dayKey(at: string): string {
+  return at.slice(0, 10);
+}
+
 export function dayFingerprint(l: Ledger, date: string): string {
   const invoices = l.invoices
-    .filter((i) => i.createdAt.slice(0, 10) === date)
+    .filter((i) => dayKey(i.createdAt) === date)
     .sort((a, b) => a.id.localeCompare(b.id));
   const ids = new Set(invoices.map((i) => i.id));
   return JSON.stringify(
@@ -19,11 +31,11 @@ export function dayFingerprint(l: Ledger, date: string): string {
 }
 export function unresolved(l: Ledger, date: string) {
   return l.invoices.filter(
-    (i) => i.createdAt.slice(0, 10) === date && i.status !== 'complete' && i.status !== 'cancelled',
+    (i) => dayKey(i.createdAt) === date && i.status !== 'complete' && i.status !== 'cancelled',
   );
 }
 export function unclosedDays(l: Ledger, today: string): string[] {
-  return [...new Set(l.invoices.map((i) => i.createdAt.slice(0, 10)))]
+  return [...new Set(l.invoices.map((i) => dayKey(i.createdAt)))]
     .filter(
       (d) =>
         d < today &&

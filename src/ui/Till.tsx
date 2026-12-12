@@ -154,6 +154,32 @@ export default function Till() {
     return () => window.removeEventListener('slip:compare-stop', sync);
   }, []);
   const [online, setOnline] = useState(navigator.onLine);
+  /**
+   * Print the receipt by itself, once, when money is seen and the shop asked for it.
+   *
+   * Three rules, because paper is real: it never fires for a rehearsal; it fires once per receipt
+   * (a re-render must not spend a second roll); and it prints the receipt view as it stands, so the
+   * claim on the paper is the claim slip actually observed — "seen on chain", "marked paid by you",
+   * or "simulated". With Chrome's `--kiosk-printing` the print view is silent; anywhere else the
+   * browser shows its dialog, and the button on the receipt is still the way that always works.
+   */
+  const autoPrinted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!receipt || !settings.printWhenPaid) return;
+    if (receipt.note === 'rehearsal') return;
+    if (autoPrinted.current === receipt.id) return;
+    autoPrinted.current = receipt.id;
+    // One painted frame first: the print view snapshots the page, and a snapshot taken in the same
+    // tick as the state change prints the payment screen instead of the receipt.
+    const timer = setTimeout(() => {
+      try {
+        window.print();
+      } catch {
+        /* the browser refused the print view; nothing is lost, the receipt's button remains */
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [receipt, settings.printWhenPaid]);
   const [staffId, setStaffId] = useState<string>('');
   const [quote, setQuote] = useState<RateQuote | null>(null);
   const [rateFailed, setRateFailed] = useState<string | null>(null);

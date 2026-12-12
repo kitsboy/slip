@@ -55,6 +55,7 @@ export default function Settings() {
   const [explorerUrl, setExplorerUrl] = useState(loaded.settings.explorerUrl);
   const [rateEndpoint, setRateEndpoint] = useState(loaded.settings.rateEndpoint);
   const [autoRate, setAutoRate] = useState(loaded.settings.autoRate);
+  const [printWhenPaid, setPrintWhenPaid] = useState(loaded.settings.printWhenPaid);
   const [staff, setStaff] = useState<{ name: string; walletId: string }[]>([
     ...loaded.settings.staff,
   ]);
@@ -91,6 +92,7 @@ export default function Settings() {
       explorerUrl,
       rateEndpoint,
       autoRate,
+      printWhenPaid,
       staff,
       assist,
       signature,
@@ -323,6 +325,24 @@ export default function Settings() {
             <span className="mt-0.5 block text-[11px] text-muted">
               The quote is stamped with the minute it was read and refused after 10 minutes. If the
               service is down you will be asked to type the rate, never sold a stale one.
+            </span>
+          </span>
+        </label>
+        <label className="mt-4 flex items-start gap-2 text-xs" htmlFor="st-print-when-paid">
+          <input
+            id="st-print-when-paid"
+            type="checkbox"
+            checked={printWhenPaid}
+            onChange={(e) => setPrintWhenPaid(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            Print the receipt when a payment is seen
+            <span className="mt-0.5 block text-[11px] text-muted">
+              Off by default — it spends paper. Chrome started with{' '}
+              <code className="font-mono text-[11px]">--kiosk-printing</code> prints with no dialog,
+              which is how a thermal till is meant to work. Every other browser shows its print
+              dialog, and that is the browser&apos;s rule, not slip&apos;s. A rehearsal never prints.
             </span>
           </span>
         </label>

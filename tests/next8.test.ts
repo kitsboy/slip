@@ -27,6 +27,6 @@ describe('selling guidance is read only and coin aware', () => {
     const csv=salesCsv([row]);
     expect(csv).toContain("' =CMD()");
     expect(csv).toContain("'\t+SUM(1)");
-    expect(csv.split('\n')[0]).toBe('invoice,date_time_utc,wallet,coin,rail,atoms,refunded_atoms,net_atoms,amount,overpaid_atoms,manual,note,receipt_number,status');
+    expect(csv.split('\n')[0]).toBe('invoice,date_time_utc,wallet,coin,rail,atoms,refunded_atoms,net_atoms,amount,overpaid_atoms,manual,note,receipt_number,status,day,day_ordinal');
   });
 });

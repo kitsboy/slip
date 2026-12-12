@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { resolveInvoice, sameInvoice, type Invoice } from '../core/orders';
 import ConfirmButton from './ConfirmButton';
 import { readReceipt } from '../core/digital-receipt';
+import { sequenceDay } from '../core/day-sequence';
 import { closeDay, dayFingerprint, unresolved, unclosedDays } from '../core/day-close';
 import { createLedger, fromWire } from '../core/ledger';
 import { createRepository } from '../core/accounts';
@@ -138,6 +139,20 @@ export default function History() {
     [data, date, coinOf],
   );
   const mixed = close.coins.length > 1;
+  /**
+   * "Sale 14 of the day" — derived from the records the day already holds, never stored, so the
+   * roll, the sheet and the CSV cannot disagree about which sale is which. A missing receipt is
+   * then a missing number, not a quiet gap.
+   */
+  const sequence = useMemo(() => {
+    const byId = new Map<string, number | null>();
+    const seq = sequenceDay(
+      close.rows.map((r) => ({ id: r.id, createdAt: r.at })),
+      date,
+    );
+    for (const row of seq.rows) byId.set(row.id, row.ordinal);
+    return { ordinalOf: (id: string) => byId.get(id) ?? null, total: seq.total };
+  }, [close.rows, date]);
   /** The counter's coin, used wherever one number has to stand for the day. */
   const dayCoin = close.coins[0] ?? 'btc';
   /** A day with two coins gets two numbers, never one blended sentence. */
@@ -334,7 +349,12 @@ export default function History() {
             `<tr class="sale"><td class="c0">${escapeHtml(r.at.slice(11, 16))}</td>` +
             `<td class="c1">${escapeHtml(r.receiptNumber ?? r.id)}</td>` +
             `<td class="c2">${escapeHtml(formatCoinAmount(r.netAtoms, r.coin))}</td>` +
-            `<td class="c3">${escapeHtml(r.rail)}</td></tr>`,
+            `<td class="c3">${escapeHtml(r.rail)}</td>` +
+            `<td class="c4">${
+              sequence.ordinalOf(r.id) === null
+                ? ''
+                : `sale ${sequence.ordinalOf(r.id)} of ${sequence.total}`
+            }</td></tr>`,
         )
         .join('');
       const html =
@@ -372,7 +392,7 @@ export default function History() {
 </style>
 <div class="page"><div class="rule"></div><h1>${escapeHtml(settings.businessName || 'slip')}</h1>
 <div class="sub">${escapeHtml(report.title)}</div>
-<table>${totals}</table>${close.rows.length ? `<table class="sales"><tr class="head"><td class="c0">Time</td><td class="c1">Invoice</td><td class="c2">Net</td><td class="c3">Rail</td></tr>${sales}</table>` : ''}
+<table>${totals}</table>${close.rows.length ? `<table class="sales"><tr class="head"><td class="c0">Time</td><td class="c1">Invoice</td><td class="c2">Net</td><td class="c3">Rail</td><td class="c4">Count</td></tr>${sales}</table>` : ''}
 <div class="foot"><p>Nothing here was rounded. A manual confirmation counts only because you said so.</p>
 <p>slip · watch-only · no keys, no server</p></div></div>`;
       if (!openPrintable(html, 'slip-close-a4', 'width=900,height=1200')) {
@@ -644,7 +664,7 @@ export default function History() {
         <p>Exact CSV for the selected UTC day, identical to the download. Filters on the screen do not filter this export. Completed and manual sales are included; cancelled rows have zero amounts and status cancelled. Waiting, short and expired requests are excluded, not takings.</p>
         <p>Reconcile each coin separately with your own wallet, refunds and manual records. Never add BTC and LTC atoms together. Manual yes is a human assertion, not an observed payment. Recorded refunds do not prove money was sent. Overpayments are notes; totals use the asked amount. This is not a tax calculation or an accountant integration.</p>
         <dl>{[
-          ['invoice','Local sale identifier'],['date_time_utc','Sale creation time in UTC, not settlement time'],['wallet','Local wallet label'],['coin','btc or ltc; keep separate'],['rail','onchain, lightning, manual or other; cancelled uses other'],['atoms','Asked amount in smallest coin units; cancelled zero'],['refunded_atoms','Recorded refunds, capped at ask'],['net_atoms','Ask minus recorded refunds; cancelled zero'],['amount','Formatted net coin amount, not fiat'],['overpaid_atoms','Observed excess above tolerance, not added to takings'],['manual','yes means human-confirmed; no is not itself payment proof'],['note','Local sale note; cancelled says not taken'],['receipt_number','Daily receipt number or sale identifier fallback'],['status','complete or cancelled']
+          ['invoice','Local sale identifier'],['date_time_utc','Sale creation time in UTC, not settlement time'],['wallet','Local wallet label'],['coin','btc or ltc; keep separate'],['rail','onchain, lightning, manual or other; cancelled uses other'],['atoms','Asked amount in smallest coin units; cancelled zero'],['refunded_atoms','Recorded refunds, capped at ask'],['net_atoms','Ask minus recorded refunds; cancelled zero'],['amount','Formatted net coin amount, not fiat'],['overpaid_atoms','Observed excess above tolerance, not added to takings'],['manual','yes means human-confirmed; no is not itself payment proof'],['note','Local sale note; cancelled says not taken'],['receipt_number','Daily receipt number or sale identifier fallback'],['status','complete or cancelled'],['day','The shop day this sale belongs to, in local time'],['day_ordinal','Sale 14 of 14: position within that day, derived from the books and never stored. Blank only when two records are indistinguishable']
         ].map(([name,meaning]) => <div key={name}><dt><strong>{name}</strong></dt><dd>{meaning}</dd></div>)}</dl>
         <p>Spreadsheet formula-like cells are prefixed with an apostrophe; commas, quotes and newlines use CSV escaping. Import text as text; do not enable formulas from untrusted data.</p>
         <label>Exact CSV preview<textarea readOnly value={csv} rows={8} className="w-full font-mono" data-csv-preview /></label>
@@ -725,6 +745,9 @@ export default function History() {
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted">
                   <span className="chip mr-1">{row.rail}</span>
+                  {sequence.ordinalOf(row.id) !== null
+                    ? `sale ${sequence.ordinalOf(row.id)} of ${sequence.total} · `
+                    : ''}
                   {row.manual ? 'manual confirmation · ' : ''}
                   {row.refundedAtoms > 0n
                     ? `refunded ${formatCoinAmount(row.refundedAtoms, row.coin)} · `

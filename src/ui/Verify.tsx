@@ -28,8 +28,11 @@ export default function Verify() {
 
   const invoices = useMemo(() => ledger.load().invoices.filter((i) => i.status === 'complete'), [ledger]);
 
-  function check() {
-    const parsed = parseProof(text);
+  function check(value?: string) {
+    // The scan path hands its text straight in. It used to call `check` on a timeout with no
+    // argument, so a scan was compared against the *previous* render's empty field and answered
+    // "not a slip receipt" — the scan worked and the answer was about an empty box.
+    const parsed = parseProof(value ?? text);
     if (!parsed.ok || !parsed.proof) {
       setResult({ kind: 'bad', text: parsed.reason ?? 'that is not a slip receipt' });
       return;
@@ -95,7 +98,7 @@ export default function Verify() {
       <div className="mt-2 flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={check}
+          onClick={() => check()}
           className={c2}
         >
           check receipt
@@ -106,8 +109,9 @@ export default function Verify() {
         placeholder="point the camera at the proof QR"
         onScan={(text) => {
           setText(text);
-          // A scan is a paste with a camera: run the same comparison immediately.
-          window.setTimeout(check, 0);
+          // A scan is a paste with a camera: run the same comparison immediately, on the text the
+          // scan just produced (not on the state that has not re-rendered yet).
+          check(text);
         }}
       />
 

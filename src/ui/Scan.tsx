@@ -135,6 +135,17 @@ export function ScanField({ label, onScan, placeholder = 'paste a code, or scan 
               stop
             </button>
           )}
+          {!canScan && (
+            // This file's header promises an honest sentence instead of a dead control, and for
+            // months this branch showed nothing at all: no camera button, no reason, no clue. A
+            // shopkeeper holding up a receipt to a laptop deserves the sentence.
+            <span
+              data-no-camera-hint
+              className="shrink-0 self-center text-[11px] leading-tight text-muted"
+            >
+              no camera reader in this browser — paste
+            </span>
+          )}
         </div>
       </label>
       {cameraOpen && (

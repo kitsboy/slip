@@ -64,6 +64,18 @@ export interface ShopSettings {
   readonly pinHash: string | null;
   /** Minutes of stillness before the till locks itself. 0 means "only when asked". */
   readonly lockAfterMinutes: number;
+  /**
+   * Open the browser's print view by itself the moment a payment is observed.
+   *
+   * Off by default, because it costs paper. Where it earns its keep is a counter with a thermal
+   * printer: Chrome started with `--kiosk-printing` prints without a dialog, so a receipt lands
+   * before the customer has picked up their change. Every other browser shows its print dialog —
+   * that is the browser's rule, not slip's, and the setting says so where it is offered.
+   *
+   * It never prints for a rehearsal, and it prints the same receipt the merchant can print by hand:
+   * the label on the paper is whatever slip actually observed.
+   */
+  readonly printWhenPaid: boolean;
 }
 
 export interface AssistOptions {
@@ -186,6 +198,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   pinSalt: null,
   pinHash: null,
   lockAfterMinutes: 10,
+  printWhenPaid: false,
 };
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -352,6 +365,9 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
         typeof input.lockAfterMinutes === 'number' && Number.isFinite(input.lockAfterMinutes)
           ? Math.max(0, Math.min(240, Math.round(input.lockAfterMinutes)))
           : DEFAULT_SETTINGS.lockAfterMinutes,
+      // Only a literal `true` turns this on. A stored "true" string, a 1, or anything else that
+      // merely looks truthy leaves it off: a setting that spends paper should need a real yes.
+      printWhenPaid: input.printWhenPaid === true,
     },
     warnings,
   };

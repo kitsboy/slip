@@ -11,6 +11,7 @@
 import { overpaidBy, type Invoice } from './orders';
 
 import { formatCoinAmount } from './money';
+import { daySequences } from './day-sequence';
 import type { Coin } from './network';
 
 export type Rail = 'onchain' | 'lightning' | 'manual' | 'other';
@@ -237,8 +238,14 @@ export function salesCsv(rows: readonly SaleRow[]): string {
     'note',
     'receipt_number',
     'status',
+    'day',
+    'day_ordinal',
   ];
   const lines = [header.join(',')];
+  const numbered = new Map<string, { day: string; ordinal: number | null }>();
+  for (const seq of daySequences(rows.map((r) => ({ id: r.id, createdAt: r.at })))) {
+    for (const row of seq.rows) numbered.set(row.id, { day: seq.day, ordinal: row.ordinal });
+  }
   for (const r of rows) {
     lines.push(
       [
