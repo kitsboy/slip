@@ -2,7 +2,7 @@
 
 ## Working-tree update — approved upgrades 1–7 (not released)
 
-See `UPGRADES-1-7.md` for implementation and executable evidence. Same-origin browser tabs now coordinate ledger/index mutations durably; this does not synchronize separate devices. Digital customer receipts, daily numbers, an explicit close checklist/unclosed-day reminder and non-mutating backup testing are implemented locally. These supersede proposal items 2.4–2.6 for this working tree, not the deployed v0.31.63 release. Print-on-payment/ESC-POS is **not approved** and must not be implemented from the historical proposal below; existing manual printing remains. Physical/funded/phone checks remain open.
+See `UPGRADES-1-7.md` for implementation and executable evidence. Same-origin browser tabs now coordinate ledger/index mutations durably; this does not synchronize separate devices. Digital customer receipts, daily numbers, an explicit close checklist/unclosed-day reminder and non-mutating backup testing are implemented locally. These supersede proposal items 2.4–2.6 for this working tree, not the deployed v0.31.63 release. Print-on-payment/ESC-POS is **built in core but not approved for release** (`src/core/escpos.ts`, tested, no screen imports it): nothing prints automatically, and the module stays unreachable until a real thermal printer in a merchant's hands proves the bytes. Existing manual printing remains. Physical/funded/phone checks remain open.
 
 ## Last released status — 2026-11-16 / v0.31.63
 
