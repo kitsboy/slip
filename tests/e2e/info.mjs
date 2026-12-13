@@ -129,6 +129,7 @@ check('the counters card explains watch-only keys', await opens('wallets', '06-y
 // The status strip lives in the footer, reachable from any panel.
 const strip = page.locator('[data-info-video$="03-status-strip.mp4"]');
 check('the status strip has its own clip', (await strip.count()) === 1);
+await page.locator('[data-foot-more] > summary').click();
 await strip.click();
 const stripOpen = await page
   .locator('[data-info-player$="03-status-strip.mp4"]')

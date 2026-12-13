@@ -32,6 +32,7 @@ for(const theme of ['dark','light']) for(const width of [320,390,768,1440]){
  check('readiness fits at largest text',await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
  await ready.screenshot({path:`${out}/${theme}-${width}-readiness.png`});
  await c.setOffline(false);await ready.getByText(/Browser reports online/).waitFor();
+ await p.locator('[data-foot-more] > summary').click();
  await p.locator('[data-offline-capabilities] summary').click();
  check('offline capabilities distinguishes local and provider',/cart, saved books/.test(await p.locator('[data-offline-capabilities]').innerText())&&/only a hint/.test(await p.locator('[data-offline-capabilities]').innerText()));
  await showPanel(p,'history');await p.locator('[data-export-preview] summary').click();
