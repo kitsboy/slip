@@ -69,6 +69,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Install FFmpeg for the QR camera fixture
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
 
