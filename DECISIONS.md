@@ -1,5 +1,11 @@
 # Decisions
 
+### Market quotes and mixed payments — 2026-12-13
+
+Cam requested genuine BTC quotes even in demo. This supersedes the earlier demo isolation rule only for fixed public quote requests. No cart, address or customer data goes in that request. CoinGecko is primary; the coin-specific public table is fallback. A selected custom table is isolated to its chosen coin. Require source time, reject future data and expire at three minutes. Refresh every minute while visible. Real shops retain their saved choice. Issued invoices are not repriced.
+
+Mixed splits cannot share an atom total. Allocate the second fiat share half-up and assign the exact remainder to the first, then apply the existing integer ceiling separately. Never price LTC at a BTC rate. For the budget estimate compare recorded fiat with fiat of the same currency, not crypto atoms with cents. Menu minor units are not exchanged when changing currency; clear the cart and prompt for price review.
+
 Every deviation from the build spec, and every assumption made where the spec was
 silent, lands here in the same commit that makes it. Spec: `MASTER-BRAIN/03-Projects/slip/SLIP-PLAN.md`.
 
@@ -371,4 +377,3 @@ PBKDF2-SHA256 hash (120,000 iterations, 256 bits) — and a forgotten PIN is unr
 the recovery being the encrypted backup on a fresh device. The Settings copy says both of these plainly,
 because a curtain labelled "vault" teaches the person relying on it the wrong thing, and the next
 decision they make with it will be worse for having been misled.
-

@@ -97,7 +97,13 @@ If they differ, **stop**. Check the wallet and network as in §0.
 
 Nothing here needs a node, a channel or a credential — and nothing here can spend.
 
+### Two coins on one sale
+
+Under **Tools**, select **Split this sale across two wallets**, choose the second wallet and enter its percentage. If the coins differ, check both prices. The second share is rounded to the nearest cent (or yen), then each share rounds up to the smallest unit of its coin (sats for Bitcoin, litoshis for Litecoin). Do not ask either customer to pay the full total. Check both payments before handing over the goods.
+
 ## 3d. Let slip fetch the rate
+
+On **Sell**, tap **Use live prices** for one-step setup. If you see a price already, **Refresh** requests another check. The provider may still return the same update. A manual edit overrides the automatic price for that form; choose **Use live price** or refresh the form to resume.
 
 1. **Setup → Settings → Currency**. Choose USD (default), CAD, JPY, EUR, GBP or AUD. Finish an open sale first. Check the menu again after changing: prices are not automatically exchanged. Yen has no cents.
 2. Turn on **Fetch the rate for me**, leave the custom URL empty, then **Save settings**. Demo uses public prices by default. Existing shops keep their choice.

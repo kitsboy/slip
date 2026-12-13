@@ -37,6 +37,8 @@ Verify both origins' exact slip-version meta and live DOM, then run
 `node scripts/demo-check.mjs 'https://slip.giveabit.io/'`. Watch CI on the exact pushed
 head; never report a prior green run as current CI.
 
+Run `node tests/e2e/market.mjs https://slip.giveabit.io/ --live` for a public price readback. It checks USD, CAD, JPY, EUR, GBP and AUD against the actual response, including the source timestamp, in a fresh demo drawer. Without `--live` it uses a deterministic browser fixture and exercises expiration and invoice locks; that is not real feed evidence. Never move funds to validate this test.
+
 ## Documentation closeout
 
 Run `npm run docs:sync` after editing the manual, glossary, or explanations. Stage new paths first so the tree map sees them. The strict audit compares full teaching files, not just headings. When a merchant gets stuck, record the exact step without wallet data, fix the source card, add a regression check and repeat the task with a new reader. No usage tracking.

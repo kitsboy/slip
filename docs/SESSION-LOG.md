@@ -1,5 +1,11 @@
 # Session log
 
+## 2026-12-13 — Market price release · Pages `67cd1c3f`
+
+Both production hosts matched the release checksum in mobile and desktop Chromium. Full browser sweep and GitHub source CI passed. On the public demo, all six currencies matched the provider response, with the same timestamp across currencies. Simulated checkout, Lightning, calendar isolation and tap checks passed. See [release evidence](../LATEST-UPDATE.md).
+
+The old saved-rate message is retired. Existing real shops retain manual mode until they choose live prices. The demo uses public price tables; all demo transactions remain simulated. Do not describe this as tick streaming, an exchange guarantee, currency conversion of the menu, or a funded merchant trial. Physical acceptance checks remain in [TRIAL-KIT](TRIAL-KIT.md).
+
 ## 2026-12-13 — Published to both origins, ready for a supervised pilot
 
 Supersedes the local-only note below. Fixed missing FFmpeg on the CI camera runner. Full local browser sweep and GitHub run 49135810094 passed. Pages deployment `84b34c53` served the identical build at slip.giveabit.io and slip-6d6.pages.dev, both phone landing and desktop demo. Live demo checkout, Learn, file picker and touch checks passed. See [measured release](../LATEST-UPDATE.md) and [merchant guide](MERCHANT_GUIDE.md). The verification command is `node scripts/verify-surface.mjs https://slip.giveabit.io/ https://slip-6d6.pages.dev/` with the published dist still on disk.
