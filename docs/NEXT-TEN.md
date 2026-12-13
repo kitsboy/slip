@@ -98,14 +98,9 @@ has printed it on a shop's printer.
 
 **Done when:** a page comes off a real printer with no column shifted and the totals right.
 
-## 1.9 The tap targets — **known, not urgent** (see 2.10)
+## 1.9 The tap targets — **closed in browser checks, 2026-12-13**
 
-`node scripts/tap-audit.mjs <url>` against the live site reports **5 controls under the 44px floor**
-(a hidden `sr-only` input counted twice, and three 18px-wide inputs on the Books/More tables) plus 6
-under the 48px target. The floor is the money-path rule, so those five are a real defect, not comfort.
-The 44–48 band is comfort.
-
-**Done when:** the count between 44 and 48 is under 40, or the audit is re-scoped with a reason.
+Four scan fields now wrap their hints instead of shrinking the input. The file picker is measured at its clickable label and tested by tapping it. Keep checking on phones with a real keyboard and camera.
 
 ---
 
@@ -202,12 +197,7 @@ Wire size had reached 248 KB against the 230 KB target, and the raw page had cro
 That is 38 KB off the page: **810 → 772 KB raw, 248 → 235 KB gzip**, 28 KB of raw headroom, no feature
 removed and no address changed (every golden vector in `tests/derive.test.ts` still matches).
 
-**Regressed since:** the page is back over the hard ceiling — `node scripts/check-budget.mjs` at
-v0.31.82 reads **808 KB raw (8 KB over the 800 KB ceiling)**, 246 KB gzip. The diet below needs repeating
-before CI can be green again; nothing was removed to get here, it grew a few KB per release.
-
-**Still open, 5 KB:** the gzip figure is 235 KB, 5 KB over the 230 target. The cheapest remaining cut is
-the `?gallery=1` parts bench (about 3 KB gzipped), which ships on purpose, so it needs the owner's word.
+**2026-12-13:** The production build uses classic JSX and pools repeated strings without removing the parts bench. See [release evidence](../LATEST-UPDATE.md) for current measurements. Both ceilings remain unchanged. The smaller gzip target remains open.
 
 **Standing rule now:** a dependency bump that adds a second copy of a crypto library is a bundle
 regression. `scripts/measure-modules.mjs` prints every module by rendered size — run it before a diet.

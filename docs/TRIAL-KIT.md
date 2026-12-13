@@ -1,43 +1,32 @@
 # The trial kit — four truths only a human can settle
 
-Everything in this file is something **no automated suite can prove**, and each one is cheap for a
-person to check. Do them in this order; each takes minutes and each either passes or produces a
-bug report. Fill in the boxes as you go and keep the sheet — an unticked box is information.
+These are checks to perform, not results. Use test data only. For each check record:
 
-Print this page, or keep it open on the phone you are testing with.
+`Date / build / device / browser / mode & network / task / expected / actual words / help given / pass, fail, blocked or not run`
 
----
+Leave unobserved states blank. Keep sensitive details out of notes. [Glossary](GLOSSARY.md).
 
-## 1. A printed QR, scanned by a real phone camera (~5 min)
+## 1. A receipt QR scanned by a real phone
 
-Why it cannot be automated: the browser suite feeds Chrome a real video stream of a real QR, but the
-*decode* is stubbed — no Linux Chromium ships `BarcodeDetector`, so no machine here has ever read a
-QR off paper.
+1. Complete a test sale, then **Print receipt**. Use the **proof** code (`SLIP1|…`), not the payment request or a customer web link. You can also display a saved proof in **More → Check a receipt**.
+2. In **More → Check a receipt → Scan the receipt**, choose **camera** if offered. Scan the printed proof. Record paper and screen tests separately.
+3. Compare the result with [what a match means](PROOF.md). A second phone without the sale should not claim a match.
 
-1. On the shop laptop: ring up a $5 sale in **Till** and press Charge so the customer copy is on screen.
-2. Print the customer copy (or show it at full size).
-3. On an Android phone, open slip in the browser → **More → Verify** → Camera.
-4. Point it at the printed copy.
+- [ ] Camera opens and reads the proof without typing.
+- [ ] Verdict agrees with the records on the scanning device.
 
-- [ ] ARMED — the camera button appears on the phone at all
-- [ ] DONE — the field fills itself with `SLIP1|…` and the panel gives a verdict without the customer pasting anything
-- [ ] NOT DONE — camera refused, or "this browser cannot read a code" on a phone that can
-
-Record: phone model, browser, what the panel said. A refusal that explains itself is a pass for honesty
-and a fail for the feature — note both.
-
----
+If unavailable or denied, note the message and try pasting the proof. A successful paste isn't a camera pass.
 
 ## 2. Installing to the home screen (~3 min, Android + iPhone)
 
 1. Open `slip.giveabit.io` in the phone's browser.
 2. Android Chrome: menu → **Install app** / **Add to Home screen**. iPhone Safari: Share → **Add to Home Screen**.
-3. Launch it from the icon. Add a sale. Lock the phone, unlock, open the icon again.
+3. Launch it from the icon. Complete a testnet sale in the installed app and note its ID. Lock the phone, unlock, open the icon again.
 
 - [ ] it installs from the icon without a store
 - [ ] it opens without browser chrome (no address bar)
 - [ ] the sale rung up before locking is still there after unlocking
-- [ ] it still opens with the network off (airplane mode) and can ring up a sale
+- [ ] it reopens offline and lets you prepare a cart; reconnect before checking payment
 
 ---
 
@@ -47,7 +36,7 @@ and a fail for the feature — note both.
 2. Print on plain A4, no scaling ("Actual size", not "Fit to page").
 3. Compare the paper to the screen: same sale count, same net, same refund line.
 
-- [ ] one page, nothing clipped at the right edge
+- [ ] all rows present across the pages, nothing clipped at the right edge
 - [ ] totals on paper equal totals on screen
 - [ ] the honesty lines survive printing (manual sales still say they were not observed)
 - [ ] the barcode/QR on the sheet (if present) is legible at arm's length
@@ -59,21 +48,16 @@ find — a closing sheet is the document a merchant hands to someone else.
 
 ## 4. A stranger's unaided trial (~15 min, one person who has never seen slip)
 
-Give them the phone with slip open on **Till**, and this sentence only: *"Ring up two coffees and take
-payment."* Say nothing else. Watch, do not help.
+Run the [Litecoin trial](MERCHANT-TRIAL-LTC.md) from a blank phone, not a preconfigured till.
 
-- [ ] they found how to add an item without being told
-- [ ] they understood what to do with the QR (or said they did not, out loud)
-- [ ] they could tell whether the sale was paid — and were right
-- [ ] they could find today's total afterwards
-- [ ] nothing they tried made the screen lie about money
+- [ ] Participant compared the first receiving address without coaching.
+- [ ] They distinguished an unpaid request from a confirmed test payment.
+- [ ] Receipt, wallet and Books agree; the day was confirmed closed and printed on paper.
+- [ ] Both downloads were found; the encrypted file passed **Test my backup — no changes**.
 
-Write down every place they hesitated. Hesitation is the finding; a completed sale is not proof the
-app explained itself.
+Optional recovery drill: on an empty spare profile, [restore the file](MERCHANT_GUIDE.md#5-back-up-and-actually-keep-the-file) and compare the last sale and totals. Don't sell from the spare. A file test alone is not a restore.
 
----
-
-## What is already proven, so you do not need to re-check it
+## Automated checks to consult separately
 
 - The payment path against **real Bitcoin regtest** and **real Litecoin regtest**, including "seen but
   not confirmed is not paid" and "the receipt carries the honesty label" — `node scripts/regtest/run-funded-sale.mjs` and
@@ -84,6 +68,6 @@ app explained itself.
 
 ## What to do with the results
 
-Photograph the A4 sheet and the phone screen; note the phone model and browser. Hand the sheet back
-with the boxes ticked. Anything unticked becomes a task, not a bug hunt — the difference between "we do
-not know" and "we know it fails" is the whole point of this page.
+Report where the participant paused, what they expected and what happened. Record any coaching.
+A PDF, simulated payment or assisted setup must not be reported as an unaided paper close.
+Keep original receipts and photos private; share only redacted evidence with permission.

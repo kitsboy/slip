@@ -363,7 +363,7 @@ export default function App() {
             <div className="v2-head-title">
               <h1 className="sr-only">slip</h1>
               <img className="v2-head-logo" src="./slip-mark.png" alt="" />
-              <span className="v2-head-sub">point of sale</span>
+              <span className="v2-head-sub">by Give A Bit</span>
             </div>
           </div>
         }
@@ -429,7 +429,7 @@ export default function App() {
 
         {/* Slim top rail on tablet/desktop; phones get a bottom bar instead. */}
         <nav aria-label="Primary sections" className="hidden border-t border-line sm:block">
-          <div className="mx-auto flex max-w-3xl gap-1 px-5 py-2">
+          <div className="mx-auto flex max-w-3xl gap-1 px-5 py-2 lg:max-w-6xl">
             {TABS.map((t) => (
               <a
                 key={t}
@@ -497,30 +497,27 @@ export default function App() {
                 </>
               ) : (
                 <div className="v2-start">
-                  {/* Drawn, not photographed: a counter, a till, a receipt and a payment bolt.
-                      Decoration only — the sentence below it is what makes the promise. */}
-                  <svg
-                    className="v2-scene"
-                    viewBox="0 0 430 110"
-                    aria-hidden
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M6 96h418" />
-                    <path d="M50 96V62a6 6 0 0 1 6-6h54a6 6 0 0 1 6 6v34" />
-                    <path d="M64 68h36v18H64z" />
-                    <path d="M74 75h16M74 80h10" />
-                    <path d="M116 78h20" />
-                    <path d="M170 96V48h80v48" />
-                    <path d="M170 60h80M170 72h80M170 84h56" />
-                    <path d="M286 96V72h38v24" />
-                    <circle cx="360" cy="64" r="18" />
-                    <path d="M358 54l-9 13h8l-3 9 10-13h-8z" />
-                    <circle cx="360" cy="64" r="24" strokeDasharray="2 6" opacity="0.5" />
+                  <svg className="v2-scene" viewBox="0 0 400 260" aria-hidden fill="none"
+                    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="205" cy="139" r="114" strokeDasharray="1 7" />
+                    <circle cx="205" cy="139" r="103" opacity=".4" />
+                    <path d="M18 225h364M62 232h276M85 55v18m-9-9h18m224 21v12m-6-6h12" />
+                    <g fill="var(--v2-card)">
+                      <rect x="108" y="104" width="197" height="121" rx="15" />
+                      <path d="M108 185h197M129 203h156M144 120h126" />
+                      <rect x="126" y="137" width="72" height="32" rx="5" />
+                      <path strokeWidth="7" strokeDasharray="1 14" d="M220 143h65m-65 10h65m-65 10h65" />
+                      <path d="M40 165h83v23a37 37 0 0 1-37 37h-9a37 37 0 0 1-37-37ZM40 174c-37-9-22 30 3 29" />
+                      <path d="M60 151c-15-15 13-18 0-34m20 34c-18-18 17-26 0-45" />
+                      <circle cx="318" cy="181" r="44" />
+                      <circle cx="318" cy="181" r="36" strokeDasharray="1 5" />
+                    </g>
+                    <path d="M155 120V20l10 6 10-6 10 6 10-6 10 6 10-6 10 6 10-6 10 6 10-6v100Z"
+                      fill="var(--v2-paper)" stroke="var(--v2-paper-line)" />
+                    <path d="M173 52h64m-64 13h38m14 0h12m-64 13h28m24 0h12m-64 17h64" stroke="var(--v2-paper-muted)" />
+                    <path strokeWidth="4" d="M304 165h17c16 0 16 16 0 16h-12 13c17 0 17 17 0 17h-18m6-33v33m5-39v6m8-6v6m-8 33v6m8-6v6" />
                   </svg>
+                  <p className="eyebrow">Bitcoin &amp; Litecoin · point of sale</p>
                   <h2 className="v2-start-title">A till that pays you, not a bank.</h2>
                   <p className="v2-start-line">
                     Your customer pays with Bitcoin. Every sale lands in your own wallet. slip

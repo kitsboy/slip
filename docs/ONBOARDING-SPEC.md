@@ -1,16 +1,22 @@
 # slip — Onboarding Specification (Nova)
 
-Product verdict on the first-run flow. Target: **< 2 minutes**, one decision per screen, a
-visible progress indicator, back always available, a resumable step, ending on the
-**compare-address** moment. This spec is about flow and trust, not styling.
+## 0. Acceptance before speed
 
-## 0. The throughput target
+The design notes below are targets, not a transcript of today's UI or measured human results.
+Use the [merchant guide](MERCHANT_GUIDE.md) for current controls and the [glossary](GLOSSARY.md) for terms.
 
-A complete, legitimate setup finishes in **< 2 minutes**. The measured gate (Playwright, §8)
-is a **first real sale attempt from cold start in < 60 seconds**. The wizard is a guided
-path, not a gate: a visitor can always leave setup, and the "pretend shop first"
-door is one visible tap on the first screen. Nobody is ever locked behind five screens
-before they can read the page.
+**First-run check:** from a blank profile, a new operator chooses **Set up my shop**, enters shop
+details, selects the correct network, compares the full first receiving address in their own wallet,
+saves the wallet, chooses whether to set a staff PIN and checks the address again before **Finish setup**.
+Test mismatch separately: stop, go back, correct the account and compare again. Leaving setup isn't approval.
+After interruption, inspect saved counters before repeating setup. Never use real secrets in a test.
+
+**Counter check:** follow the [unaided trial](MERCHANT-TRIAL-LTC.md) through a funded testnet sale,
+receipt, reconciled CSV, tested backup and printed day close. Record blockers and assistance separately.
+An open QR is a request, not settlement. A successful practice run doesn't establish [v1 readiness](VISION.md).
+
+Time setup and returning-user checkout separately. Under two minutes for setup and under one minute to a
+request are design targets only. Never shorten the address comparison to hit either target.
 
 ## 1. One rule for all of slip
 
@@ -30,26 +36,17 @@ becomes *trustworthy* when it is demonstrated, so the paste field itself refuses
 - Refusal copy (exact, red = danger only): **“This is a private key. slip can never hold
   it — paste your public wallet address instead.”** The field stays empty and focused; the
   text is not stored anywhere (no deferred write).
-- On screen 1 the wizard offers a small, non-destructive tile: **“Try it — paste a seed and
-  watch it refuse.”** Pasting a made-up seed into the stub field triggers the same refusal,
-  so a fresh user *sees* the wall work on their own device, offline, with no data written.
+- Use only synthetic test data in a refusal demonstration. Never ask a participant to try their own recovery words.
+
 - Because the refusal is a detector, not a policy string in the UI, use a **test fixture**:
   the e2e must assert a broadword seed and an xprv are refused (same suite that pins
   honesty, so the demo can't silently rot).
 
 ## 2. Doorways before the wizard
 
-Two doors sit on the hero/welcome (before screen 1 of the wizard), one decision each:
-
-1. **“Pretend shop first”** — primary. Opens `?demo=1` in a new tab: a seeded café, its own
-   storage drawer, a simulated explorer, auto-confirming. Always labelled "pretend". Exiting
-   wipes the demo drawer and returns to the real app. This is for anyone not ready to touch
-   a real wallet.
-2. **Leave setup** — always on the screen, and the tabs leave too. Nobody is locked in.
-   The wizard can be opened again from the header.
-
-After the very first session, the hero no longer shows the two doors; the wizard is reached
-via `[Setup▾]` → "run setup again" (as today).
+The first screen offers **Set up my shop** and **See it with pretend sales**. The latter opens
+a simulated shop with separate storage. Check that the demo is clearly labelled and **exit demo**
+returns to the normal shop. In setup, **Leave setup** must remain available. Reopen from the header.
 
 ## 3. Screen-by-screen beats (the five-screen wizard, restructured)
 
@@ -171,8 +168,7 @@ path — count **three user actions to a confirmed-chargeable moment**:
 And from a **live real-wallet loaded** state (already onboarded), cold start → **Sell** is
 the default tab → **2 actions**: tap an item → tap **charge**. The e2e asserts the payment
 screen appears (the existing "Pay the exact amount" / Address #0 assertions) within the 60 s
-budget from `page.goto`. That screen is the *first real sale attempt* — money leaves only
-when the customer scans the QR.
+budget from `page.goto`. That screen is the *first real sale attempt* — scanning alone does not send money; the payer must approve in their wallet.
 
 ### What must keep its ids (recap from NAV-MAP §5)
 Counters `#ct-label` `#ct-xpub`, "I opened my wallet", "Save counter", templates "Café" +

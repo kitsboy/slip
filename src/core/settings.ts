@@ -99,7 +99,7 @@ export interface AssistOptions {
   readonly weeklyLetter: boolean;
   /** A short chime when money lands. A cue is a courtesy; it never changes an invoice. */
   readonly soundOnPayment: boolean;
-  /** The real-money 100 sat test. Off by default: it spends money, however little. */
+  /** The optional live invoice test. Off by default: it spends money, however little. */
   readonly liveTest: boolean;
   /**
    * Show the technical names — xpub, LNURL, mempool, descriptor, BIP-85.
@@ -141,7 +141,7 @@ export const ASSIST_LABELS: Readonly<Record<keyof AssistOptions, { title: string
     title: 'Show technical names',
     why: 'The exact technical wording, for the person who wants it. Off by default, because a shop that just wants to take a payment should never have to read it.',
   },
-  liveTest: { title: 'Live 100 sat test', why: 'A real invoice for one hundred sats, on Lightning or signet, to prove a rail works before you trust it.' },
+  liveTest: { title: 'Live 10,000 sat test', why: 'Signet uses test coins. Lightning requests 10,000 real sats. Check the invoice before paying.' },
 };
 
 export const ASSIST_GROUPS: ReadonlyArray<{

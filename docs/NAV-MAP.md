@@ -27,7 +27,7 @@ fifteen, and not to zero. Five is the minimum a shopkeeper can (a) scan without 
 | 2 | **Money in** | `#money` | Standing requests (rent/subscriptions): request QR, amount, cadence, due date, mark paid; the budget clock (30-day in vs out, runway) |
 | 3 | **Books** | `#books` | Sales history, day close (Z-report + CSV), offline reconciliation, day anchoring (OTS), weekly letter (assist-gated) |
 | 4 | **Setup** | `#setup` | Wallets/counters + derivation gate + PIN + shift log + handover; settings (rate feed, esplora endpoint, assistance toggles, counter card); encrypted backup + restore dry-run; key/price/address check |
-| 5 | **More** | `#more` | Proof instruments (Verify a receipt, SelfTest), Silent Payments, pairing, watchlist, live 100-sat test (assist-gated) |
+| 5 | **More** | `#more` | Proof instruments (Verify a receipt, SelfTest), Silent Payments, pairing, watchlist, live 10,000-sat test (assist-gated) |
 
 ### Secondary destinations — reached from the header, not from the tab bar
 
@@ -165,7 +165,7 @@ Tabs are `<a href="#…">` and active-state reflects the fragment.
 | Till lock | Setup → Settings (`[data-till-lock]`, inside `data-panel="settings"`) | A whole-app gate, not a drawer: no new panel id, and no way round it except the PIN |
 | Overpayment note | Sell → receipt · Books → `data-panel="history"` rows · printed day close · CSV | A note, not a status — the sale is complete and the totals do not move |
 | Customer sheet (A4) | Manual → the counter QR (`[data-manual-qr]`) opens its own window | Paper size, not screen size: the code is 95mm |
-| Live 100-sat test / WallClock / WeeklyLetter | Omitted unless assist toggle on (`data-panel="livetest"/"wallclock"/"letter"`) | Opt-in, never clutter |
+| Live 10,000-sat test / WallClock / WeeklyLetter | Omitted unless assist toggle on (`data-panel="livetest"/"wallclock"/"letter"`) | Opt-in, never clutter |
 
 ## 5. Pinned surface audit (what the e2e/maps must keep their ids for)
 

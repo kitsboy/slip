@@ -9,7 +9,12 @@ import { c9 } from './classes';
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { cameraScannerAvailable, cameraRefusal, classifyScan, createDetector } from '../core/scanner';
+import {
+  cameraScannerAvailable,
+  cameraRefusal,
+  classifyScan,
+  createDetector,
+} from '../core/scanner';
 
 export interface ScanFieldProps {
   readonly label: string;
@@ -18,7 +23,12 @@ export interface ScanFieldProps {
   readonly id?: string;
 }
 
-export function ScanField({ label, onScan, placeholder = 'paste a code, or scan it', id }: ScanFieldProps) {
+export function ScanField({
+  label,
+  onScan,
+  placeholder = 'paste a code, or scan it',
+  id,
+}: ScanFieldProps) {
   const fieldId = id ?? `scan-${label.replace(/\W+/g, '-').toLowerCase()}`;
   const [text, setText] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -53,7 +63,9 @@ export function ScanField({ label, onScan, placeholder = 'paste a code, or scan 
         return;
       }
       try {
-        const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const media = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+        });
         if (cancelled) {
           media.getTracks().forEach((t) => t.stop());
           return;
@@ -98,60 +110,61 @@ export function ScanField({ label, onScan, placeholder = 'paste a code, or scan 
     <div className="mt-3">
       <label className="block" htmlFor={fieldId}>
         <span className="eyebrow">{label}</span>
-        <div className="mt-1 flex gap-2">
-          <input
-            id={fieldId}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') submit(text);
-            }}
-            placeholder={placeholder}
-            spellCheck={false}
-            className="w-full rounded-lg border border-line bg-bg p-2 font-mono text-[11px] outline-none focus:border-accent"
-          />
+      </label>
+      <div className="mt-1 flex flex-wrap gap-2">
+        <input
+          id={fieldId}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') submit(text);
+          }}
+          placeholder={placeholder}
+          spellCheck={false}
+          autoCapitalize="none"
+          autoComplete="off"
+          className="min-w-0 flex-[1_1_9rem] rounded-lg border border-line bg-bg p-2 font-mono text-base outline-none focus:border-accent"
+        />
+        <button
+          type="button"
+          onClick={() => submit(text)}
+          className="shrink-0 rounded-lg border border-line px-3 text-xs text-muted hover:text-ink"
+        >
+          use
+        </button>
+        {canScan && !cameraOpen && (
           <button
             type="button"
-            onClick={() => submit(text)}
-            className="shrink-0 rounded-lg border border-line px-3 text-xs text-muted hover:text-ink"
+            onClick={() => setCameraOpen(true)}
+            className="shrink-0 rounded-lg border border-accent px-3 text-xs text-accent"
           >
-            use
+            camera
           </button>
-          {canScan && !cameraOpen && (
-            <button
-              type="button"
-              onClick={() => setCameraOpen(true)}
-              className="shrink-0 rounded-lg border border-accent px-3 text-xs text-accent"
-            >
-              camera
-            </button>
-          )}
-          {cameraOpen && (
-            <button
-              type="button"
-              onClick={() => setCameraOpen(false)}
-              className="shrink-0 rounded-lg border border-line px-3 text-xs text-muted"
-            >
-              stop
-            </button>
-          )}
-          {!canScan && (
-            // This file's header promises an honest sentence instead of a dead control, and for
-            // months this branch showed nothing at all: no camera button, no reason, no clue. A
-            // shopkeeper holding up a receipt to a laptop deserves the sentence.
-            <span
-              data-no-camera-hint
-              className="shrink-0 self-center text-[11px] leading-tight text-muted"
-            >
-              no camera reader in this browser — paste
-            </span>
-          )}
-        </div>
-      </label>
+        )}
+        {cameraOpen && (
+          <button
+            type="button"
+            onClick={() => setCameraOpen(false)}
+            className="shrink-0 rounded-lg border border-line px-3 text-xs text-muted"
+          >
+            stop
+          </button>
+        )}
+        {!canScan && (
+          // This file's header promises an honest sentence instead of a dead control, and for
+          // months this branch showed nothing at all: no camera button, no reason, no clue. A
+          // shopkeeper holding up a receipt to a laptop deserves the sentence.
+          <span data-no-camera-hint className="basis-full text-xs leading-tight text-muted">
+            no camera reader in this browser — paste
+          </span>
+        )}
+      </div>
       {cameraOpen && (
         <div className="mt-2 overflow-hidden rounded-lg border border-line">
           <video ref={video} muted playsInline className="h-56 w-full bg-black object-cover" />
-          <p className="p-1 text-[11px] text-muted">Point at the QR. Nothing is recorded or uploaded.</p>
+          <p className="p-1 text-[11px] text-muted">
+            Point at the QR. Nothing is recorded or uploaded.
+          </p>
         </div>
       )}
       {status && <p className={c9}>{status}</p>}
@@ -165,7 +178,13 @@ export default ScanField;
  * A camera button for a field that already exists. The scanned text goes to the caller.
  * The caller decides whether it is a public code, and wipes a secret before it is shown.
  */
-export function CameraCapture({ onText, label = 'Scan the code' }: { onText: (raw: string) => void; label?: string }) {
+export function CameraCapture({
+  onText,
+  label = 'Scan the code',
+}: {
+  onText: (raw: string) => void;
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
@@ -186,7 +205,9 @@ export function CameraCapture({ onText, label = 'Scan the code' }: { onText: (ra
         return;
       }
       try {
-        const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const media = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+        });
         if (cancelled) {
           media.getTracks().forEach((t) => t.stop());
           return;
@@ -226,7 +247,11 @@ export function CameraCapture({ onText, label = 'Scan the code' }: { onText: (ra
   }, [open]);
 
   if (!canScan) {
-    return <p className="mt-1 text-sm text-muted">This browser cannot use the camera. Paste the code instead.</p>;
+    return (
+      <p className="mt-1 text-sm text-muted">
+        This browser cannot use the camera. Paste the code instead.
+      </p>
+    );
   }
   return (
     <div className="mt-2">
@@ -236,10 +261,16 @@ export function CameraCapture({ onText, label = 'Scan the code' }: { onText: (ra
       {open && (
         <div className="mt-2 overflow-hidden rounded-lg border border-line">
           <video ref={video} muted playsInline className="h-56 w-full bg-black object-cover" />
-          <p className="p-2 text-sm text-ink">Point at the QR on your wallet. Nothing is recorded or uploaded.</p>
+          <p className="p-2 text-sm text-ink">
+            Point at the QR on your wallet. Nothing is recorded or uploaded.
+          </p>
         </div>
       )}
-      {status && <p className="mt-1 text-sm text-warn" role="status">{status}</p>}
+      {status && (
+        <p className="mt-1 text-sm text-warn" role="status">
+          {status}
+        </p>
+      )}
     </div>
   );
 }

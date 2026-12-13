@@ -11,7 +11,7 @@ import { c0, c5, c6, c12, c13, c14, c24 } from './classes';
  *  - Signet: test bitcoin, paid from a faucet wallet, watched through the public signet explorer.
  *
  * It cannot spend. It cannot send. It creates an invoice and watches an address — the same two
- * things the till does, at one hundred satoshis.
+ * things the till does, at the amount specified by TEST_SATS.
  */
 
 import { useEffect, useRef, useState } from 'react';

@@ -23,7 +23,7 @@ export default function DemoBanner() {
           await clearDemo();
           window.location.href = window.location.pathname;
         }}
-        className="rounded border border-warn px-2 py-0.5 text-xs"
+        className="min-h-12 rounded border border-warn px-2 py-0.5 text-xs"
       >
         exit demo
       </button>

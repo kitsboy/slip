@@ -41,7 +41,7 @@ captions come from the manual cards, so the film can never describe a feature we
 | Asset | Image | Caption |
 |---|---|---|
 | Demo shop | `screenshots/manual/demo-link.png` | A pretend café you can sell in before you own a wallet. |
-| Live 100 sat test | `screenshots/manual/livetest.png` | A real hundred sats, on a rail you choose. |
+| Live 10,000 sat test | `screenshots/manual/livetest.png` | Signet uses test coins. Lightning asks for real money. |
 | Quiet clock | `screenshots/manual/wallclock.png` | Between customers, a shop — not a spreadsheet. |
 | Customer page | `screenshots/manual/explainer.png` | One plain page for someone who has never used bitcoin. |
 | Weekly letter | `screenshots/manual/letter.png` | A week, written as sentences. |

@@ -1,53 +1,31 @@
-# Two phones, one day — the handoff
+# Two phones, one closing sheet
 
-slip has no server. Two phones therefore keep two sets of books, and nothing here changes that.
-What changed is that a day can now be **handed over**, so the two counters agree about the day they
-shared instead of quietly disagreeing at closing time.
+Choose one phone to close the day. You can add missing sales from the other phone, but nothing
+syncs back. Each till should have its own receiving account. Pairing or restoring a wallet doesn't
+coordinate the next address between devices.
 
-## What it is not
+## Move the sales
 
-- **Not a sync.** Nothing happens in the background, no network is used, and the two phones never see
-  each other live. A human carries a file.
-- **Not a merge of your books.** Only the chosen day's sales travel. The rest of the ledger on the
-  receiving phone — catalogue, wallets, watches, closures — is untouched.
-- **Not a restore.** No file replaces the books on this phone; sales the bundle has and this phone
-  does not are *added*, everything else is left exactly as it is.
+1. Stop taking sales on both phones. Check the same shop date, resolve pending payments and keep each phone's CSV and [encrypted backup](MERCHANT_GUIDE.md#5-back-up-and-actually-keep-the-file).
+2. On the sending phone: **Books → select the date → Hand this day to another phone**. Find `slip-day-YYYY-MM-DD.json`.
+3. Transfer it privately to the closing phone. **This JSON file isn't encrypted.** The invoice list is filtered by day, but the file can contain other ledger data. Don't post it or treat it as a customer receipt.
+4. On the closing phone: **Books → Adopt a day file**. Choose only a trusted file for the intended date. Read the result and check that date in Books.
 
-## The flow
+## Read the result
 
-1. On the phone that took the sales: **Books → the day → Hand this day to another phone.** You get a
-   file, `slip-day-YYYY-MM-DD.json`. It is the day's sales in the ledger's own backup format.
-2. Carry it (AirDrop, email to yourself, a USB stick — anything that moves a file).
-3. On the second phone: **Books → Adopt a day file** → choose the file.
-4. slip answers in one sentence: how many sales it added, how many it already had and agreed with,
-   how many differ, and how many belonged to a different day.
-5. Close the day on one phone. Both now number the day the same way, because numbering is derived
-   from the records, not stored.
+| Message | What to do |
+|---|---|
+| Added | Check the new sales against the sending phone. Adoption adds invoices, not refund records, wallet setup or day closures. |
+| Already here and identical | The fields slip compares agree. Don't count that sale twice. This isn't a full audit of both records. |
+| Differ and were left alone | The local copy stayed. Compare both CSVs by invoice ID with wallet history and manual notes. Re-importing doesn't choose a winner. |
+| Another day or unreadable file | Check dates on both phones. Export the intended day again from the original phone. Don't edit the JSON. |
 
-## The three answers, and what each means
+## Before closing
 
-| answer | meaning |
-| --- | --- |
-| **added** | This phone never saw that sale. It is now in the books. |
-| **already here and identical** | Both phones recorded the same sale, same amount, same status. Nothing to do. |
-| **differ between the two phones and were left alone** | Both phones know a sale with that id and describe it differently — a different amount, a manual confirmation on one side, a different receipt number. slip does **not** pick one. The local record stays; the human decides which is right, and edits by hand. |
+Compare the combined sale count and amounts **by coin**, including manual payments and refunds,
+against both source reports. Check coin labels especially if the receiving phone lacks a wallet.
+A refund on the sending phone doesn't automatically reduce the receiving total. Don't send it again.
+If anything differs, keep both originals and reconcile outside slip before relying on a combined sheet.
+Only when the records agree, [close once](MERCHANT_GUIDE.md#3j-close-the-day) on the chosen phone.
 
-A conflict is not a bug in the file. It is the only honest answer: there is no way for a phone to know
-which of two records saw the real payment, and a guess would put a wrong number on the closing sheet —
-the one number the day close exists to make trustworthy.
-
-## What a conflict looks like in practice
-
-Two phones ringing up sales at the same time is fine: ids are unique per sale, so they simply add up.
-A conflict needs the *same sale* to exist on both phones — which happens after a restore, a duplicated
-browser profile, or a handoff adopted twice and then edited. The sentence on screen names the count;
-the sale ids are visible in Books, and the fix is a manual edit, not a re-import.
-
-## Limits worth saying out loud
-
-- An adopted sale is *this phone's copy* of a sale it did not watch. It is not proof: only the wallet's
-  own history is.
-- A closure is never adopted. A day closed on one phone is closed on that phone; adopting it would let
-  one device sign for another.
-- Two phones still cannot close a shared day simultaneously and have slip reconcile it. Hand the day
-  over, then close once.
+[Glossary](GLOSSARY.md) · [Refunds](REFUNDS.md)

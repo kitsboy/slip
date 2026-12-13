@@ -208,6 +208,7 @@ export default function History() {
 
   function startRefund(row: SaleRow) {
     const remaining = invoiceFor(row).amountAtoms - refundedSoFar(data.refunds, row.id);
+    setRefundAddr('');
     setRefunding(row);
     setAtoms(remaining.toString());
     setMethod('onchain-sent');
@@ -812,7 +813,7 @@ export default function History() {
         >
           Download this range
         </button>
-        <label className="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink">
+        <label className="inline-flex min-h-12 cursor-pointer items-center rounded-lg border border-line px-3 py-2 text-xs text-muted focus-within:ring-2 focus-within:ring-accent hover:text-ink">
           Adopt a day file
           <input
             type="file"
@@ -964,6 +965,11 @@ export default function History() {
                   { businessName: settings.businessName || 'this shop' },
                   refundAddr.trim() ? { address: refundAddr.trim() } : undefined,
                 );
+                // Never offer a full-balance link for a partial, invalid or non-chain return.
+                if (method !== 'onchain-sent') return null;
+                if (atoms.trim() !== request.atoms.toString() || !checkRefund(invoiceFor(sale), data.refunds, request.atoms).ok) {
+                  return <p className="mt-2 text-sm text-warn" role="status">No wallet link for this amount. For a partial refund, enter the agreed amount in your wallet and check it before sending.</p>;
+                }
                 return (
                   <div className="mt-2 rounded-lg border border-line p-2" data-refund-request>
                     <p className="text-sm">

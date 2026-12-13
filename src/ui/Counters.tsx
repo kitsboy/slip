@@ -463,6 +463,9 @@ export default function Counters() {
 
       <div className="mt-5 border-t border-line pt-4">
         <h3 className="text-sm font-semibold">Add a wallet</h3>
+        <p className="mt-1 text-sm text-ink">
+          <strong>1. Name this wallet.</strong> Choose the same network as in your wallet. Leave Script on Auto unless you know the address type.
+        </p>
         <div className={c26}>
           <label className="block" htmlFor="ct-label">
             <span className={c22}>Name</span>
@@ -559,12 +562,18 @@ export default function Counters() {
             that app keep the code. */}
         {accounts.length === 0 && <WalletPicker />}
 
-        <label className="mt-2 block" htmlFor="ct-xpub">
-          <span className={c22}>
-            Your wallet&apos;s public code
-          </span>
+        <div className="mt-2">
+          <label className={c22} htmlFor="ct-xpub">2. Your wallet&apos;s public code</label>
+          <p id="ct-export" className="mt-1 text-sm text-ink">
+            In your wallet, look for Export → Extended public key. Paste it or scan its QR.
+            Never enter recovery words or a private key.
+          </p>
+          <p id="ct-privacy" className="mt-1 text-xs text-muted">
+            Watch-only: slip can show receive addresses but can’t spend. Keep the export private — anyone with it can track this account’s payments.
+          </p>
           <textarea
             id="ct-xpub"
+            aria-describedby="ct-export ct-privacy"
             value={xpub}
             onChange={(e) => {
               const v = e.target.value;
@@ -588,7 +597,7 @@ export default function Counters() {
             placeholder="zpub6rFR7y4Q2AijB…"
             className={c33}
           />
-          <p className="mt-1 text-sm text-ink">Scan the QR from your wallet, or paste the zpub. slip only keeps the public code.</p>
+
           <CameraCapture
             label="Scan the zpub"
             onText={(raw) => {
@@ -604,7 +613,7 @@ export default function Counters() {
               }
               const code = publicCodeFromScan(raw);
               if (!code) {
-                setScanMiss('That code is not a public wallet code. Paste the zpub instead.');
+                setScanMiss('Could not read a wallet export. Paste the full extended public key instead.');
                 return;
               }
               setXpub(code);
@@ -613,19 +622,19 @@ export default function Counters() {
             }}
           />
           {scanMiss && <p className="mt-1 text-sm text-warn" role="status">{scanMiss}</p>}
-        </label>
+        </div>
 
         {refusal && (
           <p role="alert" className={c31}>
-            {refusal === 'seed phrase'
-              ? "That's a recovery phrase. slip can never hold it — paste your public wallet address instead."
-              : "That's a private key. slip can never hold it — paste your public wallet address instead."}
+            {refusal === 'seed phrase' ? "That's a recovery phrase." : "That's a private key."}{' '}
+            Field cleared. Go back to Export and choose the extended public key, not a backup.
           </p>
         )}
 
         {validation && !validation.ok && (
           <p className={c34} role="alert">
             {validation.error}
+            {!/name/i.test(validation.error) && ' — Check the network and copy the full public code again.'}
           </p>
         )}
 
@@ -636,6 +645,12 @@ export default function Counters() {
                 {w}
               </p>
             ))}
+            <p className="mt-2 text-sm text-ink">
+              <strong>3. Compare every character.</strong>{' '}
+              {validation.draft.preview[0]?.path === '0/0'
+                ? 'In your wallet’s address list, find the first receive address (0/0). The next unused address may be different.'
+                : 'Check this single address against the one in your own wallet. It will be reused for each sale.'}
+            </p>
             <ol className="mt-2 space-y-1">
               {validation.draft.preview.slice(0, 3).map((a) => (
                 <li key={a.address} className="flex gap-2 rounded border border-line px-2 py-1">
@@ -654,7 +669,7 @@ export default function Counters() {
                 className="mt-0.5"
               />
               <span>
-                I opened my wallet&apos;s Receive tab and address 0/0 is{' '}
+                I opened my wallet and confirmed {validation.draft.preview[0]?.path === '0/0' ? 'address 0/0' : 'the address'} matches{' '}
                 <span className="font-mono text-ink">
                   <AddressText address={validation.draft.firstAddress} />
                 </span>
@@ -686,7 +701,8 @@ export default function Counters() {
             </div>
             {matchStop && (
               <p className={c35} role="alert" data-compare-stop>
-                They don&apos;t match. slip will not take a sale until address 0/0 matches your wallet. There is no skip.
+                They don&apos;t match. Sales are blocked. Check the account, network and Script, then compare again.
+                Only press They match if every character agrees.
               </p>
             )}
             <button
@@ -702,7 +718,7 @@ export default function Counters() {
             >
               Save counter
             </button>
-            {!checked && (
+            {!checked && !matchStop && (
               <p className="mt-1 text-xs text-warn" role="status" data-blocker>
                 Tick the box, or press They match, before saving.
               </p>

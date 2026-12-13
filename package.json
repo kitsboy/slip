@@ -25,6 +25,7 @@
     "manual": "npm run build && node scripts/manual-shot.mjs",
     "explorers": "node scripts/check-explorers.mjs",
     "docs:audit": "node scripts/docs-audit.mjs",
+    "docs:sync": "node scripts/education.mjs && node scripts/manual-scripts.ts && npm run status && npm run structure",
     "docs:education": "node scripts/education.mjs",
     "structure": "node scripts/structure-map.mjs",
     "status": "node scripts/shipped-audit.mjs",

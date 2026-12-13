@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { createHash } from 'node:crypto';
@@ -22,8 +22,6 @@ const BUILT_AT = process.env.SOURCE_DATE_EPOCH
   ? new Date(Number(process.env.SOURCE_DATE_EPOCH) * 1000).toISOString()
   : new Date().toISOString();
 
-const DIST = resolve(import.meta.dirname, 'dist/index.html');
-
 /**
  * CSP is injected at BUILD time, and the inline bundle is authorised by HASH.
  *
@@ -37,22 +35,26 @@ const DIST = resolve(import.meta.dirname, 'dist/index.html');
  * So the hashes are computed from the FINAL written HTML and baked into the policy:
  * exactly the shipped bytes execute, anything injected later does not.
  */
-function cspPlugin() {
+function cspPlugin(): Plugin {
   return {
     name: 'slip-csp',
     apply: 'build' as const,
     enforce: 'post' as const,
-    closeBundle() {
+    writeBundle({ dir }) {
+      if (!dir) throw new Error('Missing output directory');
       let html: string;
       try {
-        html = readFileSync(DIST, 'utf8');
+        html = readFileSync(resolve(dir, 'index.html'), 'utf8');
       } catch {
         return; // build failed earlier; nothing to harden
       }
 
-      const hashes = [
-        ...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g),
-      ].map((m) => `'sha256-${createHash('sha256').update(m[1] ?? '').digest('base64')}'`);
+      const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
+        (m) =>
+          `'sha256-${createHash('sha256')
+            .update(m[1] ?? '')
+            .digest('base64')}'`,
+      );
 
       const csp = [
         "default-src 'none'",
@@ -88,7 +90,7 @@ function cspPlugin() {
           '',
         ].join('\n') +
         html.slice(at);
-      writeFileSync(DIST, html, 'utf8');
+      writeFileSync(resolve(dir, 'index.html'), html, 'utf8');
     },
   };
 }
@@ -102,19 +104,17 @@ function cspPlugin() {
  * live. Replacing `__BUILD__` with `<version>-<commit>` makes every release look new to the
  * browser, which then installs the worker and deletes the old cache on activate.
  */
-function swPlugin() {
+function swPlugin(): Plugin {
   return {
     name: 'slip-sw-version',
     apply: 'build' as const,
     enforce: 'post' as const,
-    closeBundle() {
+    writeBundle({ dir }) {
+      if (!dir) throw new Error('Missing output directory');
       const src = resolve(import.meta.dirname, 'public/sw.js');
-      const out = resolve(import.meta.dirname, 'dist/sw.js');
+      const out = resolve(dir, 'sw.js');
       try {
-        const worker = readFileSync(src, 'utf8').replaceAll(
-          '__BUILD__',
-          `${VERSION}-${COMMIT}`,
-        );
+        const worker = readFileSync(src, 'utf8').replaceAll('__BUILD__', `${VERSION}-${COMMIT}`);
         writeFileSync(out, worker, 'utf8');
       } catch {
         /* build failed earlier; nothing to version */
@@ -124,24 +124,21 @@ function swPlugin() {
 }
 
 /** Prints the SHA-256 of the finished artifact so merchants can verify a download. */
-function hashReportPlugin() {
+function hashReportPlugin(): Plugin {
   return {
     name: 'slip-hash-report',
     apply: 'build' as const,
     enforce: 'post' as const,
-    closeBundle() {
+    writeBundle({ dir }) {
+      if (!dir) throw new Error('Missing output directory');
       try {
-        const buf = readFileSync(DIST);
+        const buf = readFileSync(resolve(dir, 'index.html'));
         const sha = createHash('sha256').update(buf).digest('hex');
-        writeFileSync(
-          resolve(import.meta.dirname, 'dist/SHA256SUMS'),
-          `${sha}  index.html\n`,
-          'utf8',
-        );
+        writeFileSync(resolve(dir, 'SHA256SUMS'), `${sha}  index.html\n`, 'utf8');
         // eslint-disable-next-line no-console -- the build report IS the output here
         console.log(
           `\n  slip v${VERSION} (${COMMIT}) built ${BUILT_AT}` +
-            `\n  dist/index.html  ${(buf.byteLength / 1024).toFixed(1)} KB\n  sha256           ${sha}\n`,
+            `\n  ${dir}/index.html  ${(buf.byteLength / 1024).toFixed(1)} KB\n  sha256           ${sha}\n`,
         );
       } catch {
         /* build failed earlier; nothing to hash */
@@ -150,14 +147,81 @@ function hashReportPlugin() {
   };
 }
 
-export default defineConfig({
+/** Intern repeated string values before esbuild assigns short, scope-safe names.
+ * Only edit literal nodes: never directives, keys, imports, regexes or template text.
+ * The one output chunk is an ES module (already strict); no runtime decoder or eval.
+ */
+function poolStrings(): Plugin {
+  return {
+    name: 'slip-pool-strings',
+    apply: 'build',
+    renderChunk(code) {
+      const uses = new Map<string, { start: number; end: number }[]>();
+      function visit(node: unknown, key = ''): void {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach((item) => visit(item, key));
+        const n = node as { type: string; value?: unknown; start: number; end: number };
+        if (
+          n.type === 'Literal' &&
+          typeof n.value === 'string' &&
+          n.value.length >= 3 &&
+          key !== 'key' &&
+          key !== 'expression' &&
+          key !== 'source' &&
+          key !== 'imported' &&
+          key !== 'exported'
+        ) {
+          const raw = code.slice(n.start, n.end);
+          if (!uses.has(raw)) uses.set(raw, []);
+          uses.get(raw)!.push(n);
+        }
+        for (const [k, child] of Object.entries(node)) visit(child, k);
+      }
+      visit(this.parse(code));
+      const edits: { start: number; end: number; name: string }[] = [];
+      const declarations: string[] = [];
+      if (code.includes('__slipStr')) throw new Error('Reserved string pool prefix');
+      for (const [raw, nodes] of uses) {
+        // Estimate a three-byte identifier and five bytes for its declaration.
+        if ((raw.length - 3) * (nodes.length - 1) <= 5) continue;
+        const name = `__slipStr${declarations.length}`;
+        declarations.push(`${name}=${raw}`);
+        for (const { start, end } of nodes) edits.push({ start, end, name });
+      }
+      if (!edits.length) return null;
+      // Pad replacements so adjacent keywords (e.g. return) stay separate.
+      let result = `const ${declarations.join(',')};\n`;
+      let cursor = 0;
+      for (const { start, end, name } of edits.sort((a, b) => a.start - b.start)) {
+        result += code.slice(cursor, start) + ' ' + name + ' ';
+        cursor = end;
+      }
+      return { code: result + code.slice(cursor), map: null };
+    },
+  };
+}
+
+export default defineConfig(({ command }) => ({
+  // Classic JSX avoids emitting a children property and array per element.
+  // Keep the automatic runtime and Fast Refresh in development.
+  ...(command === 'build'
+    ? {
+        esbuild: {
+          jsxFactory: '__slipH',
+          jsxFragment: '__slipFragment',
+          jsxInject:
+            "import ReactForSlip from 'react'; const __slipH = ReactForSlip.createElement, __slipFragment = ReactForSlip.Fragment",
+        },
+      }
+    : {}),
   define: {
     __SLIP_VERSION__: JSON.stringify(VERSION),
     __SLIP_COMMIT__: JSON.stringify(COMMIT),
     __SLIP_BUILT__: JSON.stringify(BUILT_AT),
   },
   plugins: [
-    react(),
+    react({ jsxRuntime: command === 'build' ? 'classic' : 'automatic' }),
+    poolStrings(),
     viteSingleFile({ removeViteModuleLoader: true }),
     cspPlugin(),
     swPlugin(),
@@ -165,9 +229,10 @@ export default defineConfig({
   ],
   build: {
     target: 'es2022',
+    modulePreload: false,
     cssCodeSplit: false,
     assetsInlineLimit: 100_000_000,
     reportCompressedSize: true,
     rollupOptions: { output: { inlineDynamicImports: true } },
   },
-});
+}));

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 /**
  * A way into the manual, for someone who already knows the word.
@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 export type Hit = { text: string; kind: 'section' | 'term' | 'limit' | 'text'; id: string };
 
-/** Read the page once, after render. Cheap: a few dozen nodes, no reflow of the prose. */
+/** Read the rendered Learn group as the query changes. Cheap: a few dozen nodes, no reflow of the prose. */
 export function collectHits(root: ParentNode): Hit[] {
   const out: Hit[] = [];
   const seen = new Set<string>();
@@ -24,8 +24,12 @@ export function collectHits(root: ParentNode): Hit[] {
     out.push({ text: clean, kind, id: el.id });
   };
   root.querySelectorAll('h2, h3').forEach((h) => push(h.textContent ?? '', 'section', h));
-  root.querySelectorAll('[data-panel="glossary"] dt').forEach((dt) => push(dt.textContent ?? '', 'term', dt));
-  root.querySelectorAll('[data-cannot] dt').forEach((dt) => push(dt.textContent ?? '', 'limit', dt));
+  root
+    .querySelectorAll('[data-panel="glossary"] dt')
+    .forEach((dt) => push(dt.getAttribute('data-term') ?? dt.textContent ?? '', 'term', dt));
+  root
+    .querySelectorAll('[data-cannot] dt')
+    .forEach((dt) => push(dt.textContent ?? '', 'limit', dt));
   // The prose itself, as snippets: a manual a shopkeeper cannot find the word "fee" in is a manual
   // with a search field bolted on. Each paragraph and list item is indexed by its first sentence;
   // the hit jumps to the paragraph, not to a copy of it.
@@ -65,13 +69,6 @@ export default function LearnSearch() {
   const [hits, setHits] = useState<Hit[]>([]);
   const [query, setQuery] = useState('');
 
-  // Collected after mount, from the page that is actually rendered — no second copy of the text to
-  // drift out of date with it.
-  useEffect(() => {
-    const root = document.querySelector('[data-section="learn"]');
-    if (root) setHits(collectHits(root));
-  }, []);
-
   const results = useMemo(() => rankLearn(hits, query), [hits, query]);
 
   return (
@@ -83,7 +80,12 @@ export default function LearnSearch() {
         id="ls-q"
         type="search"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          // The shell stays mounted across tabs. Index only Learn, never a hidden till.
+          const root = e.currentTarget.closest('#learn');
+          if (root) setHits(collectHits(root));
+          setQuery(e.target.value);
+        }}
         placeholder="fee, refund, xpub, lightning…"
         autoComplete="off"
         spellCheck={false}
@@ -93,7 +95,7 @@ export default function LearnSearch() {
         <ul className="v2-learn-search-hits" aria-live="polite">
           {results.length === 0 ? (
             <li className="v2-learn-search-none">
-              Nothing in the manual uses that word. Try a shorter one — “fee”, not “fees on Lightning”.
+              No matches in this index. Try a shorter one — “fee”, not “fees on Lightning”.
             </li>
           ) : (
             results.map((h) => (
@@ -101,14 +103,27 @@ export default function LearnSearch() {
                 <a
                   href={`#${h.id}`}
                   className="v2-learn-search-hit"
-                  onClick={() => {
-                    const el = document.getElementById(h.id);
-                    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                    el?.classList.add('v2-jump');
-                    window.setTimeout(() => el?.classList.remove('v2-jump'), 1200);
+                  onClick={(event) => {
+                    event.preventDefault();
+                    if (h.kind === 'term')
+                      document.querySelector<HTMLButtonElement>('[data-clear-terms]')?.click();
+                    requestAnimationFrame(() => {
+                      const el = document.getElementById(h.id);
+                      if (!el) return;
+                      for (let node = el.parentElement; node; node = node.parentElement) {
+                        if (node instanceof HTMLDetailsElement) node.open = true;
+                      }
+                      el.tabIndex = -1;
+                      el.focus({ preventScroll: true });
+                      el.scrollIntoView({ block: 'center' });
+                      el?.classList.add('v2-jump');
+                      window.setTimeout(() => el?.classList.remove('v2-jump'), 1200);
+                    });
                   }}
                 >
-                  <span className="v2-learn-search-kind">{h.kind === 'limit' ? 'limit' : h.kind}</span>
+                  <span className="v2-learn-search-kind">
+                    {h.kind === 'limit' ? 'limit' : h.kind}
+                  </span>
                   <span>{h.text}</span>
                 </a>
               </li>

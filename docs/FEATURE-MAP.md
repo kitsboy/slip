@@ -47,7 +47,7 @@ Paths are relative to the repo root, but older rows were written against `/root/
 | Camera & wedge scanning | BarcodeDetector where the browser has it, keyboard-wedge buffer for USB scanners, paste everywhere else | live | `core/scanner.ts`, `ui/Scan.tsx` |
 | Printable receipts | A white, black-text receipt sheet in its own window (ink economy), not the dark UI | live | `ui/print.ts` |
 | Demo shop | `?demo=1` — a seeded café in its own storage drawer, simulated explorer, auto-confirming sales; reachable from the Manual and mentioned in onboarding | live | `demo/scenario.ts`, `demo/fakeExplorer.ts`, `ui/DemoBanner.tsx` |
-| Live 100 sat test | A real invoice for 100 sats on Lightning (your own address) or signet (faucet coins), watched to settlement | live (opt-in) | `ui/LiveTest.tsx` |
+| Live 10,000 sat test | An invoice for 10,000 sats on Lightning (your own address) or signet (faucet coins), watched to settlement | live (opt-in) | `ui/LiveTest.tsx` |
 | Quiet clock | A big clock with today's takings and the last sale, for the hours between customers | live (opt-in) | `ui/WallClock.tsx` |
 | Find a sale | Search by amount, address ending, time, wallet or invoice id | live | `core/findsale.ts` |
 | Customer page | `?explain=1` — one plain page for a customer; QR printed from the Manual | live | `ui/Explainer.tsx` |

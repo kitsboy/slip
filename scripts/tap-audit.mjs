@@ -9,7 +9,7 @@
  * finger can act on — buttons, links, inputs, selects, [role=button], label-wrapped switches — and
  * prints the offenders with their text so a fix is obvious.
  *
- * Usage: node scripts/tap-audit.mjs [baseUrl]   (default http://127.0.0.1:4183/)
+ * Usage: node scripts/tap-audit.mjs [baseUrl]   (default http://127.0.0.1:4181/)
  * Exit: 0 when nothing is under 44 in both directions, 1 otherwise. 44 is the floor, 48 the target.
  */
 
@@ -25,7 +25,12 @@ const PRIMARY = /(btn-primary|v2-charge|v2-key)/;
 const SECTIONS = ['sell', 'money', 'books', 'setup', 'more', 'learn'];
 
 const browser = await chromium.launch({ executablePath: chromePath(), args: ['--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+  hasTouch: true,
+  isMobile: true,
+});
 
 let failures = 0;
 let warned = 0;
@@ -34,25 +39,28 @@ for (const section of SECTIONS) {
   await page.goto(`${BASE}/?skin=v2&demo=1#${section}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(450);
 
+  await page.locator('.v2-demo').waitFor({ state: 'visible' });
   const rows = await page.evaluate(
     ({ section, floor, target, primaryRe }) => {
       const PRIMARY = new RegExp(primaryRe);
-      const SEL = 'button, a[href], input, select, textarea, [role="button"], [role="tab"], summary';
+      const SEL =
+        'button, a[href], input, select, textarea, [role="button"], [role="tab"], summary';
       const out = [];
       for (const el of document.querySelectorAll(SEL)) {
         const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0)
+          continue;
         // A checkbox drawn as a colour swatch is the *label* that carries the tap, so measure the
         // label. Otherwise every swatch in setup reports as a 13px target and hides the real ones.
-        const isBox = el.tagName === 'INPUT' && /check|radio/i.test(el.type ?? '');
+        const isBox = el.tagName === 'INPUT' && /check|radio|file/i.test(el.type ?? '');
         const forLabel = isBox && el.id ? document.querySelector(`label[for="${el.id}"]`) : null;
-        const box = isBox ? el.closest('label') ?? forLabel ?? el : el;
+        const box = isBox ? (el.closest('label') ?? forLabel ?? el) : el;
         const r = box.getBoundingClientRect();
         if (r.width === 0 || r.height === 0) continue;
         // An inline link inside a paragraph is text, not a target: it is read, not tapped blind.
         if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') continue;
-        const w = Math.round(r.width);
-        const h = Math.round(r.height);
+        const w = Math.floor(r.width);
+        const h = Math.floor(r.height);
         const cls = box.className?.toString() ?? '';
         const label = (box.getAttribute('aria-label') || box.textContent || '').trim().slice(0, 40);
         const primary = PRIMARY.test(cls);
@@ -66,7 +74,7 @@ for (const section of SECTIONS) {
           tag: box.tagName.toLowerCase(),
           w,
           h,
-          floor: primary ? !clears : !clears,
+          floor: !clears,
           cls: cls.slice(0, 34),
           label,
           primary,
@@ -93,5 +101,7 @@ for (const section of SECTIONS) {
 }
 
 await browser.close();
-console.log(`\ntap-audit: ${failures} under the ${FLOOR}px floor, ${warned} under the ${TARGET}px target`);
+console.log(
+  `\ntap-audit: ${failures} under the ${FLOOR}px floor, ${warned} under the ${TARGET}px target`,
+);
 process.exit(failures > 0 ? 1 : 0);

@@ -12,7 +12,7 @@
  */
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const strict = process.argv.includes('--strict');
 const problems = [];
 const warnings = [];
+for (const file of ['education.mjs', 'manual-scripts.ts']) {
+  execFileSync(process.execPath, [join(ROOT, 'scripts', file), '--check'], {cwd: ROOT, stdio: 'inherit'});
+}
 
 const entriesSource = readFileSync(join(ROOT, 'src/manual/entries.ts'), 'utf8');
 const ids = [...entriesSource.matchAll(/^\s*id: '([a-z0-9-]+)',/gm)].map((m) => m[1]);

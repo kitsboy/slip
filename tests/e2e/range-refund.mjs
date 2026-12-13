@@ -89,6 +89,9 @@ const link = (await uri.innerText()).trim();
 check('typing the customer’s address builds a real BIP-21 link', /^bitcoin:bc1q[a-z0-9]+\?amount=[0-9.]+&label=refund/.test(link), link);
 check('the link amount is the coin amount, not a rounded float', !/amount=0\.[0-9]{9,}/.test(link), link);
 
+await page.locator('#rf-atoms').fill('1');
+check('partial returns hide the full wallet link', (await uri.count()) === 0);
+check('partial returns explain why', await page.getByText(/No wallet link for this amount/).isVisible());
 check('no runtime errors', errs.length === 0, errs.slice(0, 2).join(' | '));
 
 await context.close();

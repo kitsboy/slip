@@ -1,38 +1,33 @@
 # Merchant guide
 
-Everything here happens in your own wallet and your own browser. slip has no account,
-no password to reset and nobody to call — so this guide is written to be the only thing
-you need.
-
----
+Use **Sell** to take a payment, **Books** to check it and **Setup** to protect your records.
+Tap **?** for help, or use the [glossary](GLOSSARY.md). New here? Choose **See it with pretend sales**,
+tap an item and **Charge**. Never pay a demo code. Find the simulated sale in **Books**, then **exit demo**.
 
 ## 0. The guided path
 
-### Saving safely (v0.31.63)
+1. **Set up my shop → Continue**. Enter your shop name, currency and tax. Use a separate browser profile for practice so test sales stay out of your real books.
+2. Choose the same network as your wallet. Paste only the **public account code** (see §2). In your wallet find the **first receiving address**, branch 0, number 0. An already-used wallet may show the *next* address instead.
+3. Compare every character. Different or unsure? Choose **They don't match**. Check the account, network and address type. Don't guess. If identical, choose **They match → Save wallet → Continue**.
+4. Set a staff hand-off PIN with **Set PIN**, or continue without one. This is separate from the screen lock in §3s.
+5. Check the address again on the final screen before **Finish setup**. If interrupted, use **start setup** or **run setup again**. Check existing counters in **Setup** before adding another.
+
+### Saving safely
 
 If slip says a write was not saved, stop taking new payments. Keep the tab open;
-use the warning's Retry control or export an encrypted recovery backup. Exporting
+use the warning's **Retry unsaved changes** control or export an encrypted recovery backup. Exporting
 does not clear the warning. Unsaved-cart notes in that backup are information for
 recovery, not sales automatically added to the books. An unrelated successful save
 does not mean the failed record is safe. Browser storage protection is helpful,
 but is never a substitute for your own backup file.
 
-Close old slip tabs after an update. Shift writes need a browser with working Web
+Once all changes are saved, close old slip tabs after an update. Shift writes need a browser with working Web
 Locks and IndexedDB; if coordination is unavailable or interrupted, slip refuses
 the write rather than risk replacing another tab's log. Reload and use explicit
 backup restore if needed. Settings wipe deliberately destroys local shop data;
 take a backup first. Two devices still keep separate books.
 
-On the first screen press **set up your shop**. Five screens, about a minute:
-
-1. **Welcome** — what slip is, and the one thing it will never ask for.
-2. **Your shop** — name, currency, tax. (These are the numbers every sale will use.)
-3. **Your wallet** — paste an xpub or descriptor, then confirm address 0/0 against your wallet. *You cannot skip this: the Continue button stays disabled until you tick the box.*
-4. **Who holds the till** — a 4–8 digit PIN (skippable; the hand-off will ask for one).
-5. **Ready** — a summary you can read before taking money.
-
-You can leave the wizard at any point with **Leave setup**, and re-run it later
-with **run setup again** in the header. The tabs also leave setup. Nothing in it can take a payment.
+If a save warning is still visible, protect the unsaved work **before** closing tabs or reloading.
 
 ## 1. What you need before you start
 
@@ -54,64 +49,57 @@ Sparrow shows descriptors like `wpkh([a1b2c3d4/84'/0'/0']xpub…/0/*)#checksum`.
 **BlueWallet (phone):** open the wallet → **⋯ → Wallet Info → XPUB** → copy.
 
 **Coldcard:** *Advanced → Address Explorer* shows addresses; for the key itself use
-**MicroSD → Export Wallet → Generic JSON** or *Paper Wallet* → the **account xpub** in the
+**MicroSD → Export Wallet → Generic JSON** and locate the **account xpub** in the
 exported file. For a BIP-85 child account see §6.
 
 **Electrum:** **Wallet → Information → Master Public Key** (this is the account xpub in
 Electrum's format).
 
 You want an **account-level** key — one that sits at `m/84'/0'/0'` (or `m/44'`, `m/49'`,
-`m/86'`). If slip warns *"this key sits at depth N, not 3"*, you have grabbed a master or
-root key by mistake; go back and copy the account key.
+`m/86'`). If slip warns *"this key sits at depth N, not 3"*, you have grabbed a key from a different level; go back and copy the account key.
 
 ## 3. Add your first counter
 
 A **counter** is one till. A shop with one counter has one; a shop with a front counter and
 a food truck has two, each paid into its own account.
 
-1. Open slip and find **Counters & staff hand-off**.
+1. Open **Setup** and find the counter form. Skip this if you saved the wallet during setup.
 2. Give it a name — *Front counter*.
 3. Pick the coin and network. **Start on a test network** (Signet for Bitcoin, LTC testnet
    for Litecoin) until you have seen a full cycle work.
-4. Paste your xpub **or** descriptor into *Child account xpub*.
+4. Paste your xpub **or** descriptor into **Your wallet’s public code**.
 5. slip derives the first five addresses. Compare **0/0** with the Receive tab of your
    wallet. If they are identical, tick the confirmation box and **Save counter**.
 
-If they differ, **stop**. Do not take a payment. That mismatch is the only bug in this app
-that can cost you money, and it is why the box exists.
+If they differ, **stop**. Check the wallet and network as in §0.
 
 ## 3b. Take a payment
 
-1. Pick the **wallet taking this sale**.
-2. Enter the **rate** you were quoted (slip never fetches one for you yet, so nothing can
-   silently reprice your goods).
-3. Load a **template** (Café, Market, Services) or use **custom amount**, or **tip jar mode**.
-4. Tap the items. The charge figure is in sats, computed by round-up so you are never short.
-5. **Charge** → a QR appears with the amount, the address and the network.
-6. The customer pays. slip checks the address while the screen is open:
-   - **waiting for payment** — nothing seen yet
-   - **seen in mempool — not mined yet** — a 0-conf promise, not a payment
-   - **paid — seen on chain** — mined, and a receipt is issued
-7. If the customer pays cash, press **I have the money (manual)** — the receipt will say a
-   human confirmed it, because slip did not observe that payment.
+1. In **Sell**, check the receiving wallet and network. Check the rate: what **one whole coin** is worth in your shop currency, not the price of the coffee. If needed, type a current rate you trust.
+2. Tap items **or** enter **Custom amount** in shop currency. A custom amount adds to any items already selected. Check the total before **Charge**. **Rehearse** means practice only.
+3. Show the payment QR. Ask the customer to check the network, address and exact coin amount in their wallet before sending **once**.
+4. Keep the request open. **Check now** checks again; it doesn't charge again. Wait for the full amount to confirm, then compare with your receiving wallet. Offer **Print receipt** before **Next sale**.
 
-Warnings on the payment screen are deliberate: pay the **exact** amount, on the **right
-network**, and never pay an address twice.
+| If you see… | What to do |
+|---|---|
+| Waiting, offline or a failed check | Keep the original request. Reconnect and check your own wallet. Don't ask for a second payment. |
+| Seen but not confirmed | Wait. The network has heard about the payment but hasn't included it in a block yet. |
+| Short, expired or interrupted | Find the original request in **Books**. Match its address and amount to the wallet, including late arrivals. Leave it unresolved if unsure. |
+| **I have the money (manual)** | Use only after independent verification. This records your word, not a network confirmation. Never use it just to clear a queue. |
 
 ## 3c. Take a Lightning payment
 
-1. Put your Lightning address (`shop@yourwallet.example`) in the Lightning panel.
+1. Put your Lightning address (`shop@yourwallet.example`) in **Sell → Take a Lightning payment**.
 2. Type the amount and the rate, then **request invoice**.
 3. Show the QR. If your wallet returns a `verify` link, slip asks it every five seconds and only
    its answer turns the sale into *settled*.
-4. If your wallet returns no verify link, slip says so: confirm by eye, and treat it as manual.
+4. If your wallet returns no verify link, slip says so: check your wallet and keep a separate record. Don’t assume a sale appeared in Books.
 
 Nothing here needs a node, a channel or a credential — and nothing here can spend.
 
 ## 3d. Let slip fetch the rate
 
-Settings → **Rate endpoint** (leave the field empty to keep typing the rate yourself) → tick
-**Fetch the rate for me**. The quote is stamped with the minute it was read and **refused after ten
+**Setup → Settings → Fetch the rate for me → Save settings**. Leave the switch off to type rates yourself. The quote is stamped with the minute it was read and **refused after ten
 minutes**; if the endpoint is down you will be asked to type the rate, never sold a stale one.
 
 ## 3e. A second screen for the customer
@@ -122,7 +110,7 @@ nothing is sent anywhere. If your browser blocks the window, allow pop-ups for s
 
 ## 3f. Prove the day
 
-Day book panel → pick the date → slip shows how many sales completed and the **day digest** it
+**Books → Prove what you rang up** → pick the date → slip shows how many sales completed and the **day digest** it
 computed (on this device, with no network). Press **stamp with a calendar** to submit that digest to
 a public OpenTimestamps calendar. The screen then says *submitted* — which is not the same as
 *confirmed on Bitcoin*: the calendar upgrades it in its own time, and slip refuses to pretend
@@ -130,28 +118,28 @@ otherwise. **re-hash my books** re-computes the digest and tells you if the book
 
 ## 3g. Check a receipt
 
-Receipts panel → paste the text under a customer's receipt QR → **check receipt**. slip compares the
+**More → Check a receipt** → paste the text under a customer's receipt QR → **check receipt**. slip compares the
 invoice id, address and amount against the books on this device and says *matches* or *do not treat
-it as checked*. Nothing leaves the device.
+it as checked*. See [what a match proves](PROOF.md).
 
 ## 3h. Move a wallet to another device
 
-Pairing panel → choose the wallet → a QR (and a text code) appear. On the other device paste the
+**More → Show the technical tools** (if hidden) → pairing → choose the wallet → a QR (and a text code) appear. On the other device paste the
 code and press **import (unchecked)**. The wallet arrives **UNCHECKED** on purpose: that device has
 not compared address 0/0 against your wallet. Open your wallet, confirm, then take money.
 
 ## 3i. Watch addresses you do not own
 
-Watchlist panel → name + address + network → **add**. **check** asks your explorer and shows the
+**More → Watchlist** (show technical tools if hidden) → name + address + network → **add**. **check** asks your explorer and shows the
 balance with the exact minute it was read. A watch entry can never spend: it is a label and an
 address, nothing else.
 
 ## 3j. Close the day
 
-History & day close panel → pick the day. You get every completed sale, the split by rail
-(on-chain / Lightning / manual / other), refunds subtracted, and — stated separately — how much
-slip **observed** versus how much a **human** confirmed. **download CSV** gives your accountant
-integers plus a BTC column; **print day close** gives a plain-text sheet on white paper.
+1. In **Books** select the date. Check each sale, especially near midnight. Compare BTC and LTC separately against your wallets. Check manual entries and refunds against your own records. With two phones, [reconcile first](DAY-HANDOFF.md).
+2. Review unresolved payments. **Cancel unpaid sale** only when offered and you have checked nothing arrived. **Accept as manually paid** records your decision. If unsure, leave the day open.
+3. Review and tick the per-coin totals. Choose **download CSV**, then **Back up now** and export an encrypted `.slip` file (§5). Verify both downloads finished. The CSV is a report, not a backup.
+4. Return to **Books**, confirm the backup checkbox and choose **Confirm day closed**. If the records changed, repeat the checks and downloads. **Close the day** opens the print path; **Print on A4** makes the larger sheet. Neither replaces confirmation.
 
 ### When more money arrives than you asked for
 
@@ -166,9 +154,7 @@ record here (see below).
 
 ## 3k. Refund something
 
-History → **refund** on the sale → sats, how it went back (on-chain, Lightning, cash, goodwill),
-a reference and a reason → **record refund**. slip cannot send money: this is a record of something
-you did, and the screen says so. A refund larger than what was received is refused.
+**Books → sale → refund**. Read [Refunds](REFUNDS.md) before sending anything, especially a partial refund. Your wallet sends; **record refund** only updates the books.
 
 ## 3l. Split one sale across two wallets
 
@@ -177,7 +163,7 @@ own address and its own QR; the receipt appears only when both legs are paid.
 
 ## 3m. Silent Payments
 
-Silent Payments panel → your `sp1…` (or `tsp1…`) address → amount and rate → **show payment QR**.
+**More → Silent Payments** (show technical tools if hidden) → your `sp1…` (or `tsp1…`) address → amount and rate → **show payment QR**.
 Then **record as paid (manual)**, because detecting a Silent Payment needs your wallet's scan key,
 which slip will never hold. Your wallet is the authority; slip is the record.
 
@@ -205,7 +191,7 @@ slip does with money; every switch adds words or widgets to the screen.
 | Quiet the counter | Offer the printable counter card | The A4 rules sheet |
 | Quiet the counter | Chime when money lands | A tone when a sale settles; a duller one when money is seen but not mined |
 | Records and testing | Weekly letter | A week of takings written as sentences you can print |
-| Records and testing | Live 100 sat test | A real 100-sat invoice to prove a rail before you trust it |
+| Records and testing | Live 10,000 sat test | Signet uses test coins. Lightning asks for 10,000 real sats. Use Demo for practice. |
 
 Press **Save settings** — the till updates immediately, no reload.
 
@@ -241,12 +227,11 @@ hash of it — and nothing in your books is encrypted. Anyone with the phone and
 can still read the data. What the lock buys is the ordinary thing: the next person at the counter
 cannot open your till.
 
-**Forgotten PIN:** it cannot be reset or recovered. Restore your backup `.slip` file on a fresh device,
-or wipe the browser's data for this site and start again. That is why the backup in §5 matters.
+**Forgotten PIN:** there is no reset. A backup can carry the lock settings too. Don't wipe the only copy of your books or assume restoring removes a lock. Preserve the file and any accessible records.
 
 ## 4. Hand the till to a member of staff
 
-1. Set a **till PIN** (4–8 digits) once. Only a hash of it is stored on the device — the PIN
+1. In **Setup**, set a **staff hand-off PIN** (4–8 digits) once. Only a hash of it is stored on the device — the PIN
    itself is never kept, and it can never move money.
 2. Choose the counter, type the person's name, enter the PIN, **Hand over**.
 3. The till now shows **Held by <name> · <counter>**. Switching to another counter mid-shift
@@ -260,13 +245,11 @@ prevent that, and slip will not pretend otherwise.
 
 ## 5. Back up, and actually keep the file
 
-1. Enter a passphrase (12+ characters, or a 20+ character phrase).
-2. **Export encrypted backup** → you get a `.slip` file.
-3. Keep it where you would keep a bank statement. It contains no spending keys, but it does
-   contain your xpubs — so it is encrypted even so.
-
-To move to a new phone: install slip, open **Backups**, enter the same passphrase,
-**Restore from a .slip file**. Your counters, PIN hash and shift log come back exactly.
+1. In **Setup**, find **Backup passphrase**. Use a unique long phrase (20 or more characters). Keep it separately from the file. There's no reset.
+2. Choose **Export encrypted backup**. Find the downloaded `.slip` file and keep a copy off the till. It contains sensitive shop records and public wallet codes, not spending keys. Back up your wallet separately.
+3. **Test or restore a .slip file** → choose that file → enter its original passphrase → **Test my backup — no changes**. Read the result. Stop here for a routine check. If it fails, check the file and phrase or try an older copy. Never enter wallet recovery words.
+4. To move devices, back up anything already on the destination first. Repeat the test there. Only if you intend to replace records, press **Confirm restore** and confirm again. Restore is not a merge. Older files may lack books or settings; recovery notes are not imported as sales.
+5. Check counters, first addresses, PIN access, settings, staff log and the latest sale and totals in **Books** before selling. If interrupted, some records may have changed. Stop, keep both files and check what restored. Don't run two tills from the same restored account.
 
 ## 6. Separate accounts for separate tills (BIP-85)
 
@@ -282,8 +265,7 @@ What you do instead, on your own signer:
 3. Export **that** wallet's account xpub.
 4. Paste it into slip as a new counter.
 
-Each counter then has its own addresses, its own index and its own report — and the device
-an employee holds never sees anything that links them together.
+Each counter then has its own addresses, its own index and its own report — but anyone who can read both counter records can see both labels and public codes.
 
 ## 7. Test before real money
 
@@ -301,7 +283,7 @@ Testnet coins are worthless by design — that is the point of them.
 - It will not ask for a seed phrase, an `xprv`, a WIF or a private key, and it refuses them.
 - It will not hold, move, sign for, recover or reverse your money.
 - It will not call a server of ours, because we do not have one.
-- It will not show "Paid" unless it actually observed the payment.
+- It will not turn your manual confirmation into an observed payment.
 - It will not claim a method is auto-verified when it cannot see that method.
 
 ## 9. If something looks wrong
@@ -315,4 +297,4 @@ Testnet coins are worthless by design — that is the point of them.
 | The counter will not hand over | The PIN is wrong, or the account was never checked. |
 
 Nothing in slip can be "reset" by us. If you lose the device and have no backup, you lose
-the counter list — never any money, because slip never had any.
+local records. Your funds depend on access to your own wallet, not on slip.

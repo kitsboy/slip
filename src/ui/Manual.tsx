@@ -7,7 +7,7 @@ import { c0, c4, c13, c14, c22, c38, c39 } from './classes';
  * so the page cannot describe a feature that no longer exists.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { MANUAL_GROUPS, searchManual } from '../manual/entries';
 import { renderQrSvg } from '../core/qr';
 import { BRAND_GLYPH, BRAND_NAME } from '../core/brand';
@@ -81,7 +81,7 @@ function customerSheetHtml(url: string, shopName: string): string {
     </header>
     <main>
       <h1>${name}</h1>
-      <p class="lead">Point your phone's camera at the square below. No app, no account, no card.</p>
+      <p class="lead">Scan to learn how to pay. For payment, use the separate code at the till.</p>
       <div class="qr-card">${qr}</div>
       <p class="scan">Scan with your camera · hold still for a second</p>
       <ul>
@@ -110,6 +110,7 @@ function openSheet(html: string, feature: string, print: boolean): void {
 
 export default function Manual() {
   const [query, setQuery] = useState('');
+  const input = useRef<HTMLInputElement>(null);
   const results = useMemo(() => searchManual(query), [query]);
 
   // The same link the code carries, read at click time so a deploy under a new name cannot leave a stale code.
@@ -125,102 +126,102 @@ export default function Manual() {
     <section className="mt-6 panel" data-panel="manual">
       <p className="eyebrow">Manual</p>
       <h2 className="panel-title mt-1">How to use slip</h2>
-      <p className={c0}>
-        Written for a shop, not an engineer. Each card says what a panel is for, the steps, and the
-        one limit you should know before you rely on it.
+      <p className={c0} data-manual-howto>
+        Search by task or problem. Follow <strong>Where to go</strong> in order, then check the <strong>Limit</strong>.
       </p>
-
-      <div className="mt-3 rounded-xl border border-warn/50 bg-warn/5 p-3" data-panel="demo-link">
-        <p className="text-xs">
-          <strong>Try it without a wallet.</strong> Open the demo café: a pretend shop in its own
-          drawer, with a simulated explorer. Nothing leaves the device and your real books are never
-          touched.
-        </p>
-        <a
-          href="?demo=1"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="mt-2 inline-block rounded-lg border border-warn px-3 py-1.5 text-[11px] uppercase tracking-[0.08em] text-warn"
-        >
-          open the demo shop
-        </a>
-      </div>
-
-      <div className={c13}>
-        {/* The code used to be drawn at its own pixel size inside a fixed 112px box, so it painted 132px
-            wide and crossed the paragraph beside it. The box owns the size now, and the SVG fills it. */}
-        <button
-          type="button"
-          className="qr-pocket qr-pocket-btn h-32 w-32 shrink-0"
-          aria-label="Show the customer sheet with a large QR code"
-          title="Show the customer sheet"
-          data-manual-qr
-          onClick={showSheet}
-        >
-          <span
-            dangerouslySetInnerHTML={{
-              __html: renderQrSvg(`${window.location.origin}${window.location.pathname}?explain=1`, {
-                scale: 4,
-                margin: 2,
-              }),
-            }}
-          />
-        </button>
-        <p className={c14}>
-          <strong className="text-ink">A QR for your customers.</strong> Stand it beside the till: it
-          opens one plain page explaining what they are paying, who holds the money, and why no receipt
-          is emailed.{' '}
-          <button
-            type="button"
-            className="underline decoration-dotted underline-offset-2 hover:text-ink"
-            onClick={printSheet}
-            data-manual-qr-print
-          >
-            Print the sheet
-          </button>{' '}
-          — it prints at 92mm on A4, big enough to scan from a metre away.
-        </p>
-      </div>
-
       <label className="mt-3 block" htmlFor="mn-search">
-        <span className="eyebrow">Search</span>
+        <span className="eyebrow">Search the manual</span>
         <input
+          ref={input}
           id="mn-search"
+          type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="refund, rent, lightning, backup…"
+          placeholder="Try “wrong address” or “not paid”"
           className={c4}
         />
       </label>
-
-      <div className="mt-2 rounded-xl border border-line p-2 text-[11px] leading-relaxed" data-manual-howto>
-        <p className="eyebrow">How to read this page</p>
-        <ol className="mt-1 list-decimal space-y-0.5 pl-4">
-          <li>Find the card for what you are trying to do — type a plain word in the box above.</li>
-          <li>
-            Follow <strong className="text-ink">Where to go</strong>, then the numbered steps in order.
-            One line on each card says the same thing in a single sentence.
-          </li>
-          <li>
-            Read the <strong className="text-ink">Limit</strong> line. It is the one thing the feature
-            cannot do, and it is there so you find out here rather than in front of a customer.
-          </li>
-        </ol>
-        <button
-          type="button"
-          className="mt-2 underline decoration-dotted underline-offset-2 hover:text-ink"
-          data-manual-copy-scripts
-          onClick={() => {
-            const all = results
-              .map((e) => `${e.title.toUpperCase()}\n${e.script}`)
-              .join('\n\n');
-            void navigator.clipboard?.writeText(all);
-          }}
-        >
-          Copy every video script
-        </button>{' '}
-        — for the short videos, one section each.
+      <div className="flex flex-wrap items-center gap-x-3 text-xs">
+        {['First sale', 'Payment pending', 'Refund', 'Day close', 'Backup'].map((topic) => (
+          <button
+            key={topic}
+            type="button"
+            className="min-h-11 underline decoration-dotted underline-offset-2"
+            aria-label={`Search manual: ${topic}`}
+            aria-pressed={query === topic}
+            onClick={() => setQuery(query === topic ? '' : topic)}
+          >
+            {topic}
+          </button>
+        ))}
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
+        <span role="status">
+          {results.length === 0 ? 'Nothing matches. Try one word or choose a topic.' :
+            `${results.length} ${results.length === 1 ? 'guide' : 'guides'}`}
+        </span>
+        {query && (
+          <button type="button" className="min-h-11 underline" onClick={() => {
+            setQuery('');
+            input.current?.focus();
+          }}>
+            Clear search
+          </button>
+        )}
+      </div>
+      {results.some((e) => e.id === 'demo-link') && (
+        <div className="mt-3 rounded-xl border border-warn/50 bg-warn/5 p-3" data-panel="demo-link">
+          <p className="text-xs">
+            <strong>Try it without a wallet.</strong> Practise a sale in the demo café. Payments are
+            simulated and stay out of your real books.
+          </p>
+          <a
+            href="?demo=1"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-warn px-3 py-1.5 text-[11px] uppercase tracking-[0.08em] text-warn"
+          >
+            open the demo shop
+          </a>
+        </div>
+      )}
+      {results.some((e) => e.id === 'explainer') && (
+        <div className={c13}>
+          {/* The code used to be drawn at its own pixel size inside a fixed 112px box, so it painted 132px
+              wide and crossed the paragraph beside it. The box owns the size now, and the SVG fills it. */}
+          <button
+            type="button"
+            className="qr-pocket qr-pocket-btn h-32 w-32 shrink-0"
+            aria-label="Show the customer sheet with a large QR code"
+            title="Show the customer sheet"
+            data-manual-qr
+            onClick={showSheet}
+          >
+            <span
+              dangerouslySetInnerHTML={{
+                __html: renderQrSvg(`${window.location.origin}${window.location.pathname}?explain=1`, {
+                  scale: 4,
+                  margin: 2,
+                }),
+              }}
+            />
+          </button>
+          <p className={c14}>
+            <strong className="text-ink">A QR for your customers.</strong> Stand it beside the till: it
+            opens one plain page explaining what they are paying, who holds the money, and why no receipt
+            is emailed.{' '}
+            <button
+              type="button"
+              className="min-h-11 underline decoration-dotted underline-offset-2 hover:text-ink"
+              onClick={printSheet}
+              data-manual-qr-print
+            >
+              Print the sheet
+            </button>{' '}
+            — 95 mm on A4. This is not a payment code.
+          </p>
+        </div>
+      )}
 
       {MANUAL_GROUPS.map((group) => {
         const entries = results.filter((e) => e.group === group.id);
@@ -255,7 +256,7 @@ export default function Manual() {
                   </ol>
                   <p className="mt-1 text-[11px] leading-relaxed text-warn">Limit: {entry.limit}</p>
                   <details className="mt-1 text-[11px] text-muted" data-manual-script={entry.id}>
-                    <summary className="cursor-pointer select-none underline decoration-dotted underline-offset-2">
+                    <summary className="min-h-11 cursor-pointer py-3 select-none underline decoration-dotted underline-offset-2">
                       Video script
                     </summary>
                     <p className="mt-1 leading-relaxed text-ink">{entry.script}</p>
@@ -267,16 +268,19 @@ export default function Manual() {
         );
       })}
 
-      {results.length === 0 && (
-        <p className={c38}>
-          Nothing matches “{query}”. Try a plainer word — “rent”, “cash”, “proof”.
-        </p>
+      {results.length > 0 && (
+        <button
+          type="button"
+          className="mt-2 min-h-11 text-xs underline decoration-dotted underline-offset-2 hover:text-ink"
+          data-manual-copy-scripts
+          onClick={() => {
+            const all = results.map((e) => `${e.title.toUpperCase()}\n${e.script}`).join('\n\n');
+            void navigator.clipboard?.writeText(all);
+          }}
+        >
+          {query.trim() ? 'Copy matching video scripts' : 'Copy every video script'}
+        </button>
       )}
-
-      <p className="mt-4 border-t border-line pt-2 text-[11px] leading-relaxed text-muted">
-        This page is generated from the same declarations the build checks. If a panel disappears
-        from the app, its card disappears here — and the build goes red.
-      </p>
 
       <p className="mt-2 flex items-center gap-1 text-[11px] text-muted">
         <span aria-hidden>{BRAND_GLYPH}</span>

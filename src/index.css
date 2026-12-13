@@ -1795,8 +1795,10 @@ html[data-skin='v2'] .v2-start {
   text-align: center;
 }
 html[data-skin='v2'] .v2-start-title {
-  font-family: Palatino, 'Palatino Linotype', 'Iowan Old Style', Georgia, serif;
-  font-size: clamp(32px, 5vw, 52px);
+  font-family: var(--v2-font-display);
+  margin-top: 14px;
+  text-wrap: balance;
+  font-size: clamp(36px, 5.5vw, 68px);
   font-weight: 500;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -2478,34 +2480,28 @@ html[data-skin='v2'] .bg-white {
   }
 }
 
-/* The header is the phone sign at every width: the word in the middle, the
-   mark only in the corner, a faint copy of that mark behind the word. */
+/* A printer's rosette behind the sign, clear of the demo notice and navigation. */
 html[data-skin='v2'] .v2-head {
   position: sticky;
   top: 0;
-  max-width: 100%;
-  overflow: hidden;
-  /* Study C: one still wash at every width. No second loop. */
-  background: linear-gradient(180deg, var(--v2-sunk) 0%, var(--v2-bg) 72%);
+  background: var(--v2-sunk);
   border-bottom: 1px solid var(--v2-line);
+  box-shadow: var(--v2-e2);
 }
-/* The faded stencil. Inlined so the one-file page actually has the image. 20% brass, still, both widths. */
 html[data-skin='v2'] .v2-head::before {
   content: '';
   position: absolute;
-  inset: 0;
-  background: var(--v2-acc);
+  inset: auto 0 58px;
+  height: 68px;
   opacity: 0.2;
   pointer-events: none;
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='96' viewBox='0 0 480 96'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Cpath d='M-40 96 L40 0 M8 96 L88 0 M56 96 L136 0 M104 96 L184 0 M152 96 L232 0 M200 96 L280 0 M248 96 L328 0 M296 96 L376 0 M344 96 L424 0 M392 96 L472 0 M440 96 L520 0'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.8'%3E%3Ccircle cx='360' cy='48' r='18'/%3E%3Ccircle cx='360' cy='48' r='32' stroke-dasharray='2 7'/%3E%3Ccircle cx='86' cy='48' r='14'/%3E%3Ccircle cx='86' cy='48' r='26' stroke-dasharray='1 8'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='150' cy='22' r='2.2'/%3E%3Ccircle cx='214' cy='70' r='1.8'/%3E%3Ccircle cx='268' cy='18' r='1.6'/%3E%3C/g%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='96' viewBox='0 0 480 96'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.6'%3E%3Cpath d='M-40 96 L40 0 M8 96 L88 0 M56 96 L136 0 M104 96 L184 0 M152 96 L232 0 M200 96 L280 0 M248 96 L328 0 M296 96 L376 0 M344 96 L424 0 M392 96 L472 0 M440 96 L520 0'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.8'%3E%3Ccircle cx='360' cy='48' r='18'/%3E%3Ccircle cx='360' cy='48' r='32' stroke-dasharray='2 7'/%3E%3Ccircle cx='86' cy='48' r='14'/%3E%3Ccircle cx='86' cy='48' r='26' stroke-dasharray='1 8'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='150' cy='22' r='2.2'/%3E%3Ccircle cx='214' cy='70' r='1.8'/%3E%3Ccircle cx='268' cy='18' r='1.6'/%3E%3C/g%3E%3C/svg%3E");
-  -webkit-mask-size: 480px 100%;
-  mask-size: 480px 100%;
-  -webkit-mask-repeat: repeat-x;
-  mask-repeat: repeat-x;
-  -webkit-mask-position: left center;
-  mask-position: left center;
+  background: var(--v2-acc);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='80'%3E%3Ccircle cx='120' cy='40' r='84' fill='none' stroke='white' stroke-width='112' stroke-dasharray='.7 6'/%3E%3C/svg%3E") center no-repeat;
 }
+@media (max-width: 639px), (forced-colors: active) {
+  .v2-head::before { display: none; }
+}
+html[data-theme='contrast'] .v2-head::before { display: none; }
 /* The line is proof a real sale completed. Demo stays off: a rehearsal is not a sale. */
 html[data-skin='v2'] .v2-head[data-sale-complete='on']::after {
   content: '';
@@ -3849,7 +3845,7 @@ html[data-skin='v2'] .v2-demo > span {
 }
 html[data-skin='v2'] .v2-demo button {
   flex: none;
-  min-height: 44px;
+  min-height: 48px;
 }
 html[data-skin='v2'] .v2-till-status {
   margin-top: 12px;
@@ -4270,26 +4266,47 @@ html[data-skin='v2'] .v2-empty p {
   line-height: 1.5;
 }
 
-/* 5, 7, 8. The header as a shop sign: a letterpress hatch over the still wash, a brass-lit bevel,
-   and a six-pixel counter edge along the bottom — the strip of wood a till actually stands on. */
-html[data-skin='v2'] .v2-head {
-  border-bottom: 0;
-  box-shadow:
-    inset 0 1px 0 #ffffff12,
-    0 16px 28px -26px #000000;
-  background-image:
-    repeating-linear-gradient(90deg, #6d4a28 0 6px, #7a5430 6px 15px, #5f4022 15px 19px),
-    repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 4px),
-    linear-gradient(180deg, var(--v2-sunk) 0%, var(--v2-bg) 72%);
-  background-size:
-    100% 6px,
-    100% 100%,
-    100% 100%;
-  background-position:
-    left bottom,
-    left top,
-    left top;
-  background-repeat: no-repeat, repeat, no-repeat;
+html[data-skin='v2'] .v2-head-tools .chip {
+  border-radius: var(--v2-r-2);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--v2-card);
+}
+html[data-skin='v2'] .v2-head-tools [aria-label] { font-size: 19px; }
+html[data-skin='v2'] .v2-demo {
+  padding-inline: max(12px, (100% - 1112px) / 2);
+  background: var(--v2-paper);
+  color: var(--v2-paper-ink);
+}
+html[data-skin='v2'] .v2-demo :is(strong, button) { color: inherit; font-weight: 700; }
+html[data-skin='v2'] .v2-demo button {
+  border-color: currentColor;
+  font-size: 14px;
+  border-radius: 8px;
+  outline-color: currentColor;
+}
+html[data-skin='v2'] .v2-cats button[aria-pressed='true'] {
+  background: var(--v2-ink);
+  color: var(--v2-sunk);
+}
+html[data-skin='v2'] .v2-held { top: calc(var(--shell-head, 0px) + 12px); }
+html[data-skin='v2'] .v2-cart-heading { border-bottom: 1px dashed var(--v2-edge); padding-bottom: 10px; }
+@media (hover: hover) and (pointer: fine) {
+  html[data-skin='v2'] :is(.v2-tile, .v2-head-tools .chip):hover { border-color: var(--v2-ink); }
+}
+@media (max-width: 639px) {
+  html[data-skin='v2'] .v2-head-row { padding: 6px 10px; gap: 4px; }
+  html[data-skin='v2'] .v2-head-title { flex-direction: column; gap: 0; }
+  html[data-skin='v2'] .v2-head-sub { font-size: 11px; letter-spacing: 0; }
+  html[data-skin='v2'] .v2-head-tools { gap: 4px; }
+  html[data-skin='v2'] .v2-head-tools .chip { padding-inline: 6px; font-size: 12px; }
+  html[data-skin='v2'] .v2-find { gap: 4px; }
+  html[data-skin='v2'] .v2-find input { min-width: 7.5em; }
+  html[data-skin='v2'] .v2-find button { padding-inline: 8px; }
+}
+@media (max-width: 340px) {
+  html[data-skin='v2'] .v2-head-row { padding-inline: 6px; }
+  html[data-skin='v2'] .v2-head-tools button:not([aria-label]) { max-width: 84px; white-space: normal; line-height: 1.2; }
 }
 
 /* 2. The receipt is cream paper: ruled lines, an ink amount, a perforated bottom edge. Print keeps
@@ -4351,17 +4368,29 @@ html[data-skin='v2'] .v2-receipt::after {
   pointer-events: none;
 }
 
-/* 10. The landing scene: a counter, a till, a receipt and a coin, drawn in strokes. Decoration
-   only — the sentence above it carries every claim. */
-html[data-skin='v2'] .v2-scene {
-  display: block;
-  width: min(430px, 100%);
-  margin: 0 auto 10px;
-  color: var(--v2-acc);
-  opacity: 0.5;
+/* The counter engraving sits beside the pitch when there is room. */
+.v2-scene {
+  width: min(48%, 200px);
+  margin: 0 auto 12px;
+  color: var(--v2-chip);
 }
-html[data-skin='v2'] .v2-scene * {
-  vector-effect: non-scaling-stroke;
+html[data-skin='v2'] .v2-start .eyebrow { letter-spacing: .1em; font-size: 12px; text-transform: uppercase; }
+.v2-start-more[open] { width: 100%; text-align: left; }
+@media (max-width: 500px) {
+  .v2-start-actions .btn { width: 100%; }
+}
+@media (min-width: 1024px) {
+  html[data-skin='v2'] .v2-start {
+    display: grid;
+    grid-template-columns: 55% 45%;
+    max-width: none;
+    padding: 32px 0;
+    text-align: left;
+    border-bottom: 1px dashed var(--v2-edge);
+  }
+  .v2-scene { grid-area: 1 / 2 / 6; align-self: center; width: 92%; }
+  html[data-skin='v2'] .v2-start-line { margin-left: 0; max-width: 42ch; }
+  html[data-skin='v2'] .v2-start :is(.v2-start-actions, .v2-start-quiet) { justify-content: flex-start; }
 }
 
 /* High contrast is a plain page: no paper, no wood, no hatch, no gradient. */

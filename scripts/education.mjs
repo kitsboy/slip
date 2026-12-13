@@ -9,48 +9,11 @@
  * Regenerate with `npm run docs:education`. `docs:audit` fails if a manual card is missing here.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const entries = readFileSync(join(ROOT, 'src/manual/entries.ts'), 'utf8');
-const explainSrc = readFileSync(join(ROOT, 'src/core/explain.ts'), 'utf8');
-
-function blockAfter(source, id) {
-  const at = source.indexOf(`id: '${id}'`);
-  if (at < 0) return null;
-  const end = source.indexOf('\n  },', at);
-  return source.slice(at, end < 0 ? undefined : end);
-}
-
-function field(block, name) {
-  const m = block?.match(new RegExp(`${name}: '((?:[^'\\\\]|\\\\.)*)'`));
-  return m ? m[1].replace(/\\'/g, "'") : '';
-}
-
-function list(block, name) {
-  const m = block?.match(new RegExp(`${name}: \\[([\\s\\S]*?)\\]`));
-  if (!m) return [];
-  return [...m[1].matchAll(/'((?:[^'\\\\]|\\\\.)*)'/g)].map((x) => x[1].replace(/\\'/g, "'"));
-}
-
-const ids = [...entries.matchAll(/^\s*id: '([a-z0-9-]+)',/gm)].map((m) => m[1]);
-const cards = ids.map((id) => {
-  const b = blockAfter(entries, id);
-  return {
-    id,
-    title: field(b, 'title'),
-    why: field(b, 'why'),
-    limit: field(b, 'limit'),
-    steps: list(b, 'steps'),
-    group: field(b, 'group'),
-  };
-});
-
-const explains = [...explainSrc.matchAll(/^\s{2}([a-zA-Z]+): \{\n\s+title: '([^']+)',\n\s+plain:\n?\s*'([^']+)'/gm)].map(
-  (m) => ({ id: m[1], title: m[2], plain: m[3] }),
-);
+import { MANUAL as cards } from '../src/manual/entries.ts';
+import { EXPLANATIONS } from '../src/core/explain.ts';
+import { WORDS } from '../src/manual/words.ts';
+import { publishGuide } from './guide-output.mjs';
+const explains = Object.values(EXPLANATIONS);
 
 const LESSONS = [
   {
@@ -59,8 +22,8 @@ const LESSONS = [
     minutes: 3,
     cards: ['wallets', 'demo-link', 'explainer', 'glossary'],
     say: [
-      'slip is a till with no company behind it: no account, no server, no way to spend your money.',
-      'A wallet here is only a public address slip watches. The money goes to your wallet, not to slip.',
+      'slip is a Give A Bit till. No sign-up. Your own wallet receives the money.',
+      'A public wallet code lets slip make receiving addresses. Keep it private: it can reveal sales.',
       'If anything ever asks for a seed phrase, it is not slip.',
     ],
     check: ['They can say where the money lands.', 'They know slip cannot refund or move funds.'],
@@ -72,8 +35,8 @@ const LESSONS = [
     cards: ['till', 'lightning', 'livetest'],
     say: [
       'Seen means the payment is still in the queue. Paid means it is inside a block.',
-      'Only a mined payment produces a receipt — the app will not call a queued payment paid.',
-      'Cash? Press “I have the money”. The receipt will say a human confirmed it.',
+      'For an on-chain payment, check both the amount and the confirmation. Never rely on a customer screenshot.',
+      'A manual confirmation records your word, not a network check.',
     ],
     check: ['They can explain seen vs paid without notes.', 'They know the exact-amount warning matters.'],
   },
@@ -84,7 +47,7 @@ const LESSONS = [
     cards: ['history', 'anchor', 'verify', 'letter'],
     say: [
       'The day close counts completed sales only, split by how the money arrived.',
-      'Stamping a day gives you a digest: proof the books existed then, not proof of who wrote them.',
+      'A digest is a fingerprint of your books. Sending it for a timestamp is not yet proof.',
       'A receipt proof is a record the customer keeps; you can check one in seconds.',
     ],
     check: ['They can read a day close aloud.', 'They know stamped is not the same as confirmed.'],
@@ -96,8 +59,8 @@ const LESSONS = [
     cards: ['pair', 'backup', 'assist', 'selftest'],
     say: [
       'A handover note tells the next person what is in flight.',
-      'One encrypted file holds wallets, PIN, staff log and books.',
-      'Anything on screen that reads as noise can be switched off in Settings → Assistance.',
+      'Test your encrypted backup before you need it. It cannot restore the wallet that spends your coins.',
+      'Use Assistance to choose how much help appears on screen.',
     ],
     check: ['They can hand over and read the note.', 'They know where backups live and what is inside.'],
   },
@@ -124,7 +87,8 @@ for (const l of LESSONS) {
   lines.push('**Show:**');
   for (const id of l.cards) {
     const c = cards.find((x) => x.id === id);
-    if (c) lines.push(`- \`${id}\` — ${c.title}: ${c.why}`);
+    if (!c) throw new Error(`Unknown lesson card: ${id}`);
+    lines.push(`- \`${id}\` — ${c.title}: ${c.why}`);
   }
   lines.push('');
   lines.push('**Check before moving on:**');
@@ -137,7 +101,7 @@ lines.push('');
 for (const c of cards) {
   lines.push(`### ${c.title}  \`${c.id}\``);
   lines.push('');
-  lines.push(c.why);
+  lines.push(c.why, '', `**Say:** ${c.say}`, '', `**Tap:** ${c.where.join(' → ')}`);
   lines.push('');
   for (const s of c.steps) lines.push(`1. ${s}`);
   lines.push('');
@@ -149,12 +113,12 @@ lines.push('## Figures worth explaining on camera');
 lines.push('');
 lines.push('| Figure | One sentence |');
 lines.push('|---|---|');
-for (const e of explains) lines.push(`| ${e.title} | ${e.plain} |`);
+for (const e of explains) lines.push(`| ${e.title} | ${e.plain} ${e.caveat} |`);
 lines.push('');
 lines.push('## Claims we can safely make');
 lines.push('');
-lines.push('- “No server, no account, no keys.”');
-lines.push('- “Seen is not paid; only a mined payment becomes a receipt.”');
+lines.push('- “No slip account or spending keys. Online checks use outside services.”');
+lines.push('- “Seen is not paid. Check your own wallet if you are unsure.”');
 lines.push('- “The money goes to your wallet, not to slip.”');
 lines.push('- “Stamped means the digest was submitted — the Bitcoin attestation arrives later.”');
 lines.push('- “A manual line is a human\'s word, and the day close says how much of it was manual.”');
@@ -167,5 +131,10 @@ lines.push('- That a Silent Payment can be watched without the wallet\'s scan ke
 lines.push('- That a demo or a rehearsal involved real money.');
 lines.push('');
 
-writeFileSync(join(ROOT, 'docs/EDUCATION.md'), lines.join('\n'));
-console.log(`docs/EDUCATION.md written — ${cards.length} cards, ${LESSONS.length} lessons, ${explains.length} figures`);
+publishGuide('EDUCATION',lines);
+publishGuide('GLOSSARY',[
+  '# Plain words for the counter', '',
+  'Generated from the same words you can search in slip. Edit `src/manual/words.ts`, then run `npm run docs:sync`.', '',
+  '[Set up a wallet](MERCHANT_GUIDE.md) · [Practice a sale](TRIAL-KIT.md) · [Teach a teammate](EDUCATION.md)', '',
+  ...WORDS.flatMap(e=>[`## ${e.term}`, '', e.plain, '', `**In detail:** ${e.technical}`, '']),
+]);

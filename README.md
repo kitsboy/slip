@@ -13,6 +13,19 @@ their own bitcoin and wants to be paid in it without renting a payment processor
 account. One phone or tablet, one browser, no server. What "finished" means is written down in
 [`docs/VISION.md`](docs/VISION.md).
 
+## Try the till without paying
+
+Open [slip](https://slip.giveabit.io) → **See it with pretend sales**. In **Sell**, tap an item,
+then **Charge**. Don't pay the code. Watch the simulated result, then find the sale in **Books**.
+Choose **exit demo** before setting up your own shop.
+
+For your first counter, follow the [merchant guide](docs/MERCHANT_GUIDE.md) with a test wallet.
+Use only its public account code. Compare the whole first receiving address (0/0) in both places.
+If it differs, stop. **Seen** means wait; a customer's screenshot isn't confirmation.
+
+[Glossary](docs/GLOSSARY.md) · [Unaided Litecoin trial](docs/MERCHANT-TRIAL-LTC.md) ·
+[Check a receipt](docs/PROOF.md) · [Record a refund](docs/REFUNDS.md) · [Move one day](docs/DAY-HANDOFF.md)
+
 ## Where things stand
 
 **Start with [`AGENTS.md`](AGENTS.md) if you are an AI agent, and [`docs/VISION.md`](docs/VISION.md)
@@ -79,7 +92,7 @@ approved for release as a silent path.
 | Version stamping | every deploy carries a version, proven live by `scripts/deploy.sh` |
 | Index discipline | reserve at invoice creation, release on cancel, burn on display, gap-limit scan (`src/core/indexes.ts`) |
 | Print | white-background, black-text print/PDF variant for day sheets (`@media print`) |
-| Guided setup | five-screen wizard; the wallet step cannot be left until address 0/0 is confirmed (`src/core/settings.ts` gates) |
+| Guided setup | five-screen wizard; finishing requires a human check of address 0/0 (`src/core/settings.ts` gates) |
 | Till | catalog + cart + charge + QR + receipt; tip jar; index reserved per sale and burned when shown |
 | Payment detection | Esplora poll while a payment screen is open: `seen` (mempool) is never `paid` (mined) |
 | Standing requests | rent/subscriptions with a due date, request QR and a blunt 30-day budget clock |
@@ -106,7 +119,7 @@ approved for release as a silent path.
 | Parked tabs | Up to five held sales, resumed in one tap; repeat-last for the usual order |
 | Assistance | Twelve switches so the screen can be quiet; flip them in Settings |
 | Demo shop | `?demo=1`: a pretend café in its own drawer, zero network, auto-confirming sales |
-| Live 100 sat test | A real invoice on Lightning or signet, to prove a rail before you trust it |
+| Live 10,000 sat test | Signet uses test coins. Lightning requests 10,000 real sats. |
 | Find a sale | Amount, address ending, time or invoice id |
 | Quiet clock | Time, today's takings, last sale — for the gaps |
 | Customer page | `?explain=1`: what they are paying, who holds it |
@@ -182,11 +195,11 @@ you there; **History** is in [`docs/archive/`](docs/archive/) and never describe
 | [`DEV-RUNBOOK.md`](DEV-RUNBOOK.md) | gates, preview, publish, closeout |
 | [`CHANGELOG.md`](CHANGELOG.md) | every published version, its hash prefix and time |
 
-### Outside this repo
+### Plain words
 
 | Doc | For |
 |---|---|
-| [`../../MASTER-BRAIN/03-Projects/slip/SLIP-PLAN.md`](../../MASTER-BRAIN/03-Projects/slip/SLIP-PLAN.md) | the phase plan and what is deliberately deferred (private knowledge base, not shipped with the repo) |
+| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | Look up a wallet term in plain English |
 
 ## Develop
 
@@ -230,7 +243,7 @@ release against the published `SHA256SUMS` before you trust it with your till.
 
 - No seed phrase, private key or WIF is ever accepted — pasting one is rejected and wiped.
 - Works offline after first load: catalog, cart, tax, addresses, QR, history, reports.
-- "Paid" is only ever shown when slip actually observed the payment.
+- A manual payment is your statement, not an observation by slip. Offline, check your wallet before handing over goods.
 - Every payment method carries a verification badge (auto-verified / third-party / manual).
 - No analytics, no telemetry, no cookies, no third-party scripts at runtime.
 

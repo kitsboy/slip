@@ -18,12 +18,12 @@ node scripts/docs-audit.mjs --strict
 node scripts/contrast-audit.mjs --strict
 node scripts/lint-tokens.mjs
 node scripts/check-budget.mjs
-node scripts/tap-audit.mjs
 ```
 
-Start `npx vite preview --port 4181 --strictPort --host ::1` separately in a tracked
-background process; run `node tests/e2e/run-all.mjs 'http://[::1]:4181/'`.
-For shift changes also repeat `node tests/e2e/shifts.mjs 'http://[::1]:4181/'` at least
+Start `npx vite preview --port 4181 --strictPort --host 127.0.0.1` separately in a tracked
+background process; run `node tests/e2e/run-all.mjs 'http://127.0.0.1:4181/'`.
+Run `node scripts/tap-audit.mjs http://127.0.0.1:4181/` against that same build.
+For shift changes also repeat `node tests/e2e/shifts.mjs 'http://127.0.0.1:4181/'` at least
 five times, including closure, stale successor, recovery and interrupted-witness wipe.
 Storage changes require independent read-only review. Read counts from actual output.
 Stop only the preview PID you started.
@@ -38,6 +38,8 @@ Verify both origins' exact slip-version meta and live DOM, then run
 head; never report a prior green run as current CI.
 
 ## Documentation closeout
+
+Run `npm run docs:sync` after editing the manual, glossary, or explanations. Stage new paths first so the tree map sees them. The strict audit compares full teaching files, not just headings. When a merchant gets stuck, record the exact step without wallet data, fix the source card, add a regression check and repeat the task with a new reader. No usage tracking.
 
 Update LATEST-UPDATE (`npm run evidence`), docs/SESSION-LOG.md, architecture/privacy/merchant docs and
 `docs/NEXT-TEN.md`
