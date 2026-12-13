@@ -23,11 +23,8 @@ export interface ShopSettings {
    * party learning every address we watch and nobody learning anything.
    */
   readonly explorerUrl: string;
-  /**
-   * Optional rate source. Empty means "type the rate yourself", which is the safest default:
-   * a shop that sells against a number it did not choose is a shop that can be mispriced by a
-   * third party's outage.
-   */
+  /** A flat custom table is for exactly one coin. Empty URL selects public feeds. */
+  readonly rateCoin?: 'btc' | 'ltc';
   readonly rateEndpoint: string;
   /** True when the merchant wants slip to fetch the rate instead of typing it. */
   readonly autoRate: boolean;
@@ -323,7 +320,7 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
         }
         return url.replace(/\/+$/, '');
       })(),
-      // Auto-rate without an endpoint is a promise the app cannot keep, so it is off.
+      ...(input.rateCoin==='ltc'?{rateCoin:'ltc' as const}:{}),
       autoRate: Boolean(input.autoRate),
       // Unknown keys are dropped rather than trusted, so an older settings blob cannot switch on
       // a behaviour this build does not have.

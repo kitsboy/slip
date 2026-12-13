@@ -9,6 +9,7 @@
  * Usage: node tests/e2e/a11y.mjs [baseUrl]
  */
 
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 
@@ -21,7 +22,7 @@ const check = (n, ok, d = '') => {
 };
 
 const browser = await chromium.launch({ executablePath: chromePath(), args: ['--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 430, height: 1000 } });
+const page = await browser.newPage({ viewport: { width: 430, height: 1000 } }); await marketFixture(page);
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e).slice(0, 90)));
 
@@ -110,7 +111,7 @@ check('focus returns to the row that opened it', await page.evaluate(() => Boole
 
 // ── 4. Nothing on the screen is nameless ──────────────────────────────────────────────────────────
 // A fresh tab, so this reads one settled screen rather than whatever the earlier sale left mid-render.
-const clean = await browser.newPage();
+const clean = await browser.newPage(); await marketFixture(clean);
 await clean.goto(`${BASE}?cb=${Date.now()}&demo=1#sell`, { waitUntil: 'domcontentloaded' });
 await clean.waitForTimeout(900);
 const nameless = await clean.evaluate(() =>

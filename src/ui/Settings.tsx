@@ -54,7 +54,8 @@ export default function Settings() {
   const [receiptFooter, setReceiptFooter] = useState(loaded.settings.receiptFooter);
   const [explorerUrl, setExplorerUrl] = useState(loaded.settings.explorerUrl);
   const [rateEndpoint, setRateEndpoint] = useState(loaded.settings.rateEndpoint);
-  const [autoRate, setAutoRate] = useState(loaded.settings.autoRate);
+  const [rateCoin,setRateCoin]=useState<'btc'|'ltc'>(loaded.settings.rateCoin??'btc');
+  const [autoRate, setAutoRate] = useState(store.getItem(SETTINGS_KEY)?loaded.settings.autoRate:true);
   const [printWhenPaid, setPrintWhenPaid] = useState(loaded.settings.printWhenPaid);
   const [staff, setStaff] = useState<{ name: string; walletId: string }[]>([
     ...loaded.settings.staff,
@@ -90,7 +91,7 @@ export default function Settings() {
       tipPresetsBps: loaded.settings.tipPresetsBps,
       receiptFooter,
       explorerUrl,
-      rateEndpoint,
+      rateEndpoint,rateCoin,
       autoRate,
       printWhenPaid,
       staff,
@@ -189,7 +190,7 @@ export default function Settings() {
         tipPresetsBps: loaded.settings.tipPresetsBps,
         receiptFooter,
         explorerUrl,
-        rateEndpoint,
+        rateEndpoint,rateCoin,
         autoRate,
         staff,
         assist,
@@ -260,6 +261,7 @@ export default function Settings() {
             ))}
           </select>
         </label>
+        {currency!==loaded.settings.currency && <p className="text-sm text-warn">Review menu and parked prices before selling. Changing currency does not exchange shop prices. Old receipts keep their currency.</p>}
         <label className="block" htmlFor="st-tax">
           <span className="eyebrow">Tax %</span>
           <input
@@ -302,7 +304,7 @@ export default function Settings() {
 
       <div className={c11}>
         <label className="block" htmlFor="st-rate-endpoint">
-          <span className="eyebrow">Rate endpoint (empty = type the rate yourself)</span>
+          <span className="eyebrow">Custom price URL (optional, one coin; ignored in demo)</span>
           <input
             id="st-rate-endpoint"
             value={rateEndpoint}
@@ -312,6 +314,7 @@ export default function Settings() {
             className={c36}
           />
         </label>
+        {rateEndpoint.trim() && <label className="block">This custom feed prices<select className={c4} value={rateCoin} onChange={e=>setRateCoin(e.target.value==='ltc'?'ltc':'btc')}><option value="btc">BTC only</option><option value="ltc">LTC only</option></select></label>}
         <label className="mt-4 flex items-start gap-2 text-xs" htmlFor="st-auto-rate">
           <input
             id="st-auto-rate"
@@ -323,8 +326,7 @@ export default function Settings() {
           <span>
             Fetch the rate for me
             <span className="mt-0.5 block text-[11px] text-muted">
-              The quote is stamped with the minute it was read and refused after 10 minutes. If the
-              service is down you will be asked to type the rate, never sold a stale one.
+              Checks every minute. CoinGecko and backup price services see your IP, not your wallet. Quotes expire after three minutes. A custom feed replaces public feeds.
             </span>
           </span>
         </label>

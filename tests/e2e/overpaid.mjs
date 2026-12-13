@@ -6,13 +6,14 @@
  * These checks pin both halves of that: the note appears, and the money is counted once, at the ask.
  */
 
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 import { showPanel } from './_nav.mjs';
 
 const BASE = (process.argv[2] ?? 'http://127.0.0.1:4183/').replace(/\/$/, '');
 const browser = await chromium.launch({ executablePath: chromePath(), args: ['--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
+const page = await browser.newPage({ viewport: { width: 900, height: 900 } }); await marketFixture(page);
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e)));
 

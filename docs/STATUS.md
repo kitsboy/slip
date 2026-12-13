@@ -73,7 +73,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 
 ### Core only (built, not usable yet): `escpos`
 
-## Browser suites on disk (45)
+## Browser suites on disk (46)
 
 - `tests/e2e/a11y.mjs`
 - `tests/e2e/assist.mjs`
@@ -93,6 +93,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 - `tests/e2e/ledger.mjs`
 - `tests/e2e/live-check.mjs`
 - `tests/e2e/lock.mjs`
+- `tests/e2e/market.mjs`
 - `tests/e2e/next8.mjs`
 - `tests/e2e/offline.mjs`
 - `tests/e2e/onboarding.mjs`

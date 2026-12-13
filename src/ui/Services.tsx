@@ -58,8 +58,8 @@ const SERVICES: Service[] = [
     name: 'Rate feed, optional',
     status: 'shipped',
     detail:
-      'Point slip at a price endpoint and it fetches the rate itself, stamped with the minute it was read.',
-    guard: 'A quote older than ten minutes is refused, not used. Leaving the endpoint empty means you type the rate.',
+      'Automatic prices are checked every minute. Use the default feeds or a custom one for your coin.',
+    guard: 'Automatic quotes expire after three minutes. Switch off automatic prices for manual entry.',
   },
   {
     name: 'Silent Payments (BIP-352)',

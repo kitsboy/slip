@@ -1,3 +1,4 @@
+import { marketFixture } from './_market.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
@@ -11,7 +12,7 @@ function check(name,value,detail){assert.ok(value,`${name}: ${JSON.stringify(det
 try {
 for(const theme of ['dark','light']) for(const width of [320,390,768,1440]){
  const c=await browser.newContext({viewport:{width,height:900},colorScheme:theme,reducedMotion:'reduce',acceptDownloads:true});
- const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+ const p=await c.newPage(); await marketFixture(p);const errors=[];p.on('pageerror',e=>errors.push(String(e)));
  const u=new URL(base);u.searchParams.set('demo','1');await p.goto(u.href);await p.locator('#tl-search').waitFor();
  // Saved reading setting is still exercised in the existing site-polish suites; 24px is the maximum text size.
  await p.evaluate(()=>document.documentElement.style.fontSize='24px');
@@ -95,7 +96,7 @@ for(const theme of ['dark','light']) for(const width of [320,390,768,1440]){
 }
 // Exception fixtures are synthetic provider observations; no external requests or funds.
 for (const scenario of ['seen','expired','underpaid']) {
- const c=await browser.newContext({viewport:{width:390,height:900}}); const p=await c.newPage();
+ const c=await browser.newContext({viewport:{width:390,height:900}}); const p=await c.newPage(); await marketFixture(p);
  let receive=0; let providerHits=0; const appOrigin=new URL(base).origin;
  await c.route('https://**/*', r=>{
    // The fixture is for external providers, never the app document/assets on HTTPS.
@@ -120,7 +121,7 @@ for (const scenario of ['seen','expired','underpaid']) {
 
 // Native share outcomes are injected browser APIs, not claims of real OS delivery.
 for(const outcome of ['ok','cancel','fail']){
- const c=await browser.newContext();const p=await c.newPage();await p.addInitScript(mode=>{Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{if(mode!=='ok')throw new DOMException('test',mode==='cancel'?'AbortError':'NotAllowedError');}});},outcome);
+ const c=await browser.newContext();const p=await c.newPage(); await marketFixture(p);await p.addInitScript(mode=>{Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{if(mode!=='ok')throw new DOMException('test',mode==='cancel'?'AbortError':'NotAllowedError');}});},outcome);
  const u=new URL(base);u.searchParams.set('demo','1');await p.goto(u.href);await p.locator('.v2-tile').first().click();await p.locator('#tl-charge').click();await p.locator('.v2-receipt').waitFor({timeout:30000});
  await p.getByRole('button',{name:'Share receipt',exact:true}).click();const status=await p.locator('[data-receipt-handoff] [role="status"]').innerText();check('native share '+outcome,outcome==='ok'?/Delivery is not verified/.test(status):outcome==='cancel'?/cancelled/.test(status):/failed/.test(status),status);await c.close();
 }

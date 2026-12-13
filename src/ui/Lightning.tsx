@@ -9,39 +9,32 @@ import { c0, c4, c5, c6, c11, c13, c14 } from './classes';
  * guessing is how a till marks a coffee paid that never was.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMarketRate } from './useMarketRate';
+import { priceSale, SaleRate } from './SaleRate';
 import { createLedger } from '../core/ledger';
 import { fetchPayParams, lightningUri, parseLightningAddress, requestInvoice, verifyPayment } from '../core/providers/lnurl';
 import { loadSettings } from '../core/settings';
-import { fiatToAtoms, formatFiat, formatSats, parseFiat, parseRate } from '../core/money';
+import { formatFiat, formatSats, parseFiat } from '../core/money';
 import { renderQrSvg } from '../core/qr';
 import { isDemo, store as appStore } from '../core/storage';
 
-const DEMO_RATE: Readonly<Record<string, string>> = {
-  USD: '94000',
-  EUR: '86500',
-  GBP: '74200',
-};
-
-interface Live {
+interface Live extends ReturnType<typeof priceSale> {
   readonly address: string;
   readonly pr: string;
   readonly verifyUrl: string | null;
-  readonly sats: bigint;
-  readonly minor: bigint;
   readonly createdAt: string;
 }
 
 export default function Lightning() {
   const settings = loadSettings(appStore()).settings;
-  const ledger = createLedger(appStore());
+  const ledger = useMemo(() => createLedger(appStore()), []);
   // A demo shop has a pretend Lightning address already filled in: one less thing to invent before
   // a visitor can see the whole flow work. It resolves against the simulator, never the internet.
   const [address, setAddress] = useState(() => (isDemo ? 'till@demo.local' : ''));
   const [amount, setAmount] = useState('');
-  // A demo needs a price to turn pounds into sats, and a price is exactly what the simulated
-  // internet now answers for. Prefilling it keeps the demo to one press; it stays editable.
-  const [rate, setRate] = useState(() => (isDemo ? DEMO_RATE[loadSettings(appStore()).settings.currency] ?? '94000' : ''));
+  useEffect(()=>{ setAmount(''); },[settings.currency]);
+  const market = useMarketRate('btc', settings);
   const [memo, setMemo] = useState('');
   const [live, setLive] = useState<Live | null>(null);
   const [status, setStatus] = useState<string>('');
@@ -63,9 +56,9 @@ export default function Lightning() {
             index: null,
             amountAtoms: live.sats,
             amountMinor: live.minor,
-            currency: settings.currency,
-            rateMinorPerCoin: null,
-            rateAt: live.createdAt,
+            currency: live.currency,
+            rateMinorPerCoin: live.rateMinorPerCoin,
+            rateAt: live.rateAt,
             lines: [],
             createdAt: live.createdAt,
             expiresAt: live.createdAt,
@@ -85,7 +78,7 @@ export default function Lightning() {
     return () => {
       if (timer.current) window.clearInterval(timer.current);
     };
-  }, [live, settled, ledger, settings.currency]);
+  }, [live, settled, ledger]);
 
   async function generate() {
     setSettled(false);
@@ -95,31 +88,18 @@ export default function Lightning() {
       setStatus('that is not a Lightning address — it looks like name@wallet.example');
       return;
     }
-    let sats: bigint;
-    let minor: bigint;
     try {
-      if (amount.trim()) {
-        minor = parseFiat(amount, settings.currency).minor;
-        if (!rate.trim()) throw new Error('set a rate, or type the amount in sats');
-        sats = fiatToAtoms({ minor, currency: settings.currency }, parseRate(rate, settings.currency));
-      } else {
-        throw new Error('type an amount');
-      }
-    } catch (e) {
-      setStatus(e instanceof Error ? e.message : 'could not work out the amount');
-      return;
-    }
-
-    try {
+      const minor = parseFiat(amount, settings.currency).minor;
+      priceSale(market, settings.currency, minor);
       setStatus('asking the wallet for an invoice…');
       const params = await fetchPayParams(address);
-      const invoice = await requestInvoice(params, sats, memo.trim() ? { comment: memo.trim() } : {});
+      const price = priceSale(market, settings.currency, minor);
+      const invoice = await requestInvoice(params, price.sats, memo.trim() ? { comment: memo.trim() } : {});
       setLive({
         address,
         pr: invoice.pr,
         verifyUrl: invoice.verifyUrl,
-        sats,
-        minor,
+        ...price,
         createdAt: new Date().toISOString(),
       });
       setStatus(
@@ -159,21 +139,11 @@ export default function Lightning() {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             inputMode="decimal"
-            placeholder="4.50"
+            placeholder={settings.currency === 'JPY' ? '450' : '4.50'}
             className={c5}
           />
         </label>
-        <label className="block" htmlFor="ln-rate">
-          <span className="eyebrow">Rate per 1 BTC ({settings.currency})</span>
-          <input
-            id="ln-rate"
-            value={rate}
-            onChange={(e) => setRate(e.target.value)}
-            inputMode="decimal"
-            placeholder="60000.00"
-            className={c5}
-          />
-        </label>
+        <SaleRate id="ln-rate" currency={settings.currency} market={market} auto={settings.autoRate} />
         <label className="block" htmlFor="ln-memo">
           <span className="eyebrow">Note (optional)</span>
           <input
@@ -205,8 +175,9 @@ export default function Lightning() {
           <div className={c14}>
             <p className="figure text-sm text-ink">{formatSats(live.sats)}</p>
             <p>
-              {formatFiat({ minor: live.minor, currency: settings.currency })} · to {live.address}
+              {formatFiat({ minor: live.minor, currency: live.currency })} · to {live.address}
             </p>
+            <p>{live.description}</p>
             <p className="mt-1 break-all font-mono text-[11px]">{live.pr.slice(0, 64)}…</p>
             {isDemo && (
               <p className="mt-1 text-[11px] text-warn">

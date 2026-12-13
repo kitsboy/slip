@@ -14,8 +14,7 @@ export default function DemoBanner() {
       className={`flex flex-wrap items-center justify-between gap-2 border-b border-warn px-3 py-1.5 text-[11px] text-warn v2-demo`}
     >
       <span>
-        <strong className="text-[11px] uppercase tracking-[0.08em]">Demo</strong> — a pretend shop. Nothing leaves
-        this device, no money involved, simulated explorer.
+        <strong className="text-[11px] uppercase tracking-[0.08em]">Demo</strong> — a pretend shop. Live prices online. Payments and past sales are simulated. Never pay a demo QR.
       </span>
       <button
         type="button"

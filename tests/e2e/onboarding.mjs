@@ -11,6 +11,7 @@
  * Usage: node tests/e2e/onboarding.mjs [baseUrl]
  */
 
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 
@@ -31,7 +32,7 @@ const check = (n, ok, d = '') => {
   if (!ok) failures++;
 };
 
-const page = await context.newPage();
+const page = await context.newPage(); await marketFixture(page);
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e)));
 page.on('console', (m) => {
@@ -111,7 +112,7 @@ check('setup marks the shop onboarded (hero shows run setup again)', /run setup 
 // --- The timed metric: cold start to a chargeable sale in < 60s ------------
 const t0 = Date.now();
 const timed = await browser.newContext({ viewport: { width: 430, height: 1200 } });
-const tp = await timed.newPage();
+const tp = await timed.newPage(); await marketFixture(tp);
 await tp.goto(BASE.replace(/\/$/, '') + '/?demo=1#till', { waitUntil: 'domcontentloaded' });
 await tp.waitForSelector('[data-panel="till"]', { timeout: 15000 });
 await tp.waitForTimeout(1200);

@@ -9,6 +9,7 @@ import Services from './ui/Services';
 import Requests from './ui/Requests';
 import Settings from './ui/Settings';
 import Till from './ui/Till';
+import MarketBar from './ui/MarketBar';
 import Lightning from './ui/Lightning';
 import FediCard from './ui/FediCard';
 import { FEDI_CARD_ENABLED } from './core/fedi';
@@ -568,6 +569,7 @@ export default function App() {
               why="Ring up a customer"
               active={activeSection === 'sell'}
             >
+              <MarketBar settings={shop.settings} />
               <NextStep />
               <Till />
               <Lightning />
@@ -608,7 +610,7 @@ export default function App() {
                 <KeyCheck />
               </Advanced>
               <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-                <PriceCheck />
+                <PriceCheck key={shop.settings.currency} />
                 <AddressCheck />
               </div>
             </Group>

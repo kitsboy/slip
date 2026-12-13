@@ -77,7 +77,7 @@ page.on('console', (m) => {
   if (m.type() === 'error' && !/cdn-cgi|challenge-platform/.test(m.text())) errs.push(m.text());
 });
 await page.route('https://rates.example/prices', (route) =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ USD: 60_000 }) }),
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ time:Math.floor(Date.now()/1000),USD: 60_000 }) }),
 );
 await page.route('https://mempool.space/**', (route) =>
   route.fulfill({

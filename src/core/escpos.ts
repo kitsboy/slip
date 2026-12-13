@@ -18,6 +18,7 @@
 
 import { formatCoinAmount } from './money';
 import type { SaleRow } from './history';
+import { priceText } from './digital-receipt';
 import type { ShopSettings } from './settings';
 
 /** ESC/POS code page 16 = WPC1252 (Windows-1252). */
@@ -327,6 +328,7 @@ function render(sale: SaleRow, settings: ShopSettings, opts: EscposOptions): Ren
 
   const amount = clean(formatCoinAmount(sale.atoms, sale.coin));
   for (const line of wrap(amount, columns)) body.push(center(line, columns));
+  if (sale.price) body.push(...field('Asked', clean(priceText(sale.price, sale.coin)), columns));
   if (sale.refundedAtoms > 0n) {
     body.push(
       ...field('Refunded', clean(formatCoinAmount(sale.refundedAtoms, sale.coin)), columns),

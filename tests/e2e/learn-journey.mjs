@@ -1,3 +1,4 @@
+import { marketFixture } from './_market.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
@@ -7,7 +8,7 @@ try {
     viewport: { width: 360, height: 780 },
     isMobile: true,
     hasTouch: true,
-  });
+  }); await marketFixture(page);
   page.setDefaultTimeout(5500);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

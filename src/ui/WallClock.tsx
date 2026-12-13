@@ -9,14 +9,16 @@ import { c8, c42 } from './classes';
 
 import { useEffect, useMemo, useState } from 'react';
 import { createLedger } from '../core/ledger';
-import { formatSats } from '../core/money';
+import { formatCoinAmount } from '../core/money';
+import { createRepository } from '../core/accounts';
+import { dayClose } from '../core/history';
 import { loadSettings } from '../core/settings';
 import { store as appStore } from '../core/storage';
 
 export default function WallClock() {
   const [now, setNow] = useState(() => new Date());
   const [tick, setTick] = useState(0);
-  const settings = useMemo(() => loadSettings(appStore()).settings, []);
+  const settings = loadSettings(appStore()).settings;
   const ledger = useMemo(() => createLedger(appStore()), []);
 
   useEffect(() => {
@@ -32,7 +34,8 @@ export default function WallClock() {
   const today = now.toISOString().slice(0, 10);
   const invoices = useMemo(() => ledger.load().invoices, [ledger, tick]);
   const done = invoices.filter((i) => i.status === 'complete' && i.createdAt.slice(0, 10) === today);
-  const takings = done.reduce((s, i) => s + i.amountAtoms, 0n);
+  const accounts=createRepository(appStore()).load().accounts;
+  const close=dayClose(done,[],today,id=>accounts.find(a=>a.id===id)?.coin??'btc');
   const last = done.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0] ?? null;
 
   return (
@@ -46,7 +49,7 @@ export default function WallClock() {
       <dl className="mt-5 grid grid-cols-2 gap-3">
         <div className={c42}>
           <dt className={c8}>Today</dt>
-          <dd className="figure mt-1 text-lg">{formatSats(takings)}</dd>
+          <dd className="figure mt-1 text-lg">{close.coins.map(coin=>formatCoinAmount(close.byCoin[coin].grossAtoms,coin)).join(' · ')}</dd>
         </div>
         <div className={c42}>
           <dt className={c8}>Last sale</dt>

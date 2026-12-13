@@ -14,6 +14,7 @@
  * on this host ships no `BarcodeDetector`, so nothing here can prove that a phone's camera reads a
  * printed QR — that stays on the trial sheet for a human with paper.
  */
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 import { encode } from 'uqr';
@@ -81,7 +82,7 @@ const browser = await chromium.launch({
 
 // ── 2. No decoder: the field says so ────────────────────────────────────────────────────────────
 {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } }); await marketFixture(page);
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));
   await page.goto(`${BASE}?demo=1#verify`, { waitUntil: 'domcontentloaded' });
@@ -123,7 +124,7 @@ const browser = await chromium.launch({
     Object.defineProperty(window, 'BarcodeDetector', { value: FakeDetector, configurable: true });
   }, PROOF);
 
-  const page = await context.newPage();
+  const page = await context.newPage(); await marketFixture(page);
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));
   await page.goto(`${BASE}?demo=1#verify`, { waitUntil: 'domcontentloaded' });

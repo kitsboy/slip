@@ -1,6 +1,6 @@
 # Privacy
 
-Short version: **nothing leaves the device unless you configure it to.**
+Short version: **Your books stay local. Online prices and payment checks contact outside services.**
 
 ## What is stored, and where
 
@@ -26,12 +26,7 @@ cross-device sync. Nothing is uploaded anywhere by slip. Backups are files **you
 
 ## What leaves the device
 
-Nothing, by default. With no rate endpoint, no explorer of your own and no Lightning address
-configured, the page makes **one** network request: fetching itself. What you add changes that, and the
-footer counts it from the browser's own performance log rather than from a promise in this file.
-
-The page tells you this itself — the footer reads `network requests to other servers: 0`,
-counted from the browser's own performance log rather than from a promise in a README.
+The landing page does not need price data. The demo and new guided setups offer automatic market prices. Existing real shops keep their choice. When enabled, the visible app checks roughly every minute. CoinGecko receives a fixed BTC and LTC table request for USD, CAD, JPY, EUR, GBP and AUD. If necessary slip tries mempool.space (BTC) or litecoinspace.org (LTC). Providers see your IP and timing, not a wallet address, cart or selected fiat in the default price request. The footer counts outside requests.
 
 Payment detection needs a chain data provider (an explorer), and **you** choose it — a public default
 per network, or your own Esplora / Electrs / mempool instance in Settings. The trade-off, plainly: **a
@@ -40,11 +35,9 @@ instead:
 
 - point slip at your own Esplora / Electrs / mempool instance in Settings;
 - invoices can be created with no network at all; detection simply pauses and says so;
-- the rate feed is optional: leave it empty and you type the rate, and any fetched rate is stamped with
-  its minute and refused once stale. Nothing polls a price in the background.
+- turn off **Fetch the rate for me** and save to use manual prices. A custom price URL replaces the public feeds outside demo. Only use a feed for the coin you sell.
 
-The demo (`?demo=1`) answers every one of those calls inside the page — prices, invoice, settlement,
-day stamp and explorer — so a person can learn the till without a single request leaving the device.
+Demo payments, explorer, calendar and Lightning calls stay simulated. The only external API requests permitted by the demo are the fixed price tables. No demo code should be paid.
 
 ## Third parties in the delivery path
 

@@ -10,7 +10,9 @@
 
 import { overpaidBy, type Invoice } from './orders';
 
-import { formatCoinAmount } from './money';
+import { formatCoinAmount, formatFiat } from './money';
+import { CURRENCIES } from './currencies';
+import { receiptPrice, priceText } from './digital-receipt';
 import { daySequences } from './day-sequence';
 import { dayKey } from './day-close';
 import type { Coin } from './network';
@@ -25,6 +27,7 @@ export interface RefundLike {
 }
 
 export interface SaleRow {
+  readonly price?: ReturnType<typeof receiptPrice>;
   readonly id: string;
   readonly receiptNumber?: string;
   readonly status?: string;
@@ -92,6 +95,7 @@ export function toRow(invoice: Invoice, refunds: readonly RefundLike[], coin: Co
     .reduce((sum, r) => sum + r.atoms, 0n);
   return {
     id: invoice.id,
+    price: receiptPrice(invoice),
     receiptNumber: invoice.receiptNumber,
     coin,
     at: invoice.createdAt,
@@ -292,20 +296,25 @@ export interface CloseReport {
   readonly lines: readonly string[];
 }
 
-/**
- * The Z-report: a plain-text sheet, one line per sale plus totals. Text, not HTML, so it can be
- * printed, pasted into an email or written to a till roll without a renderer.
- *
- * With two chains in one day there is no single total. Atoms of Litecoin and atoms of Bitcoin are
- * different money, and adding them produces a number that is true of nothing — so the report prints a
- * block per coin and says out loud that they are kept apart.
- */
-export function closeReport(close: DayClose, shopName: string, currency: string): CloseReport {
+/** Gross invoice prices, never a conversion of net coin takings or refunds. */
+export function grossPrices(rows: readonly SaleRow[]): string {
+  const sums = new Map<string, bigint>();
+  for (const { price } of rows) {
+    if (!price || !Object.hasOwn(CURRENCIES, price.currency)) return '';
+    sums.set(price.currency, (sums.get(price.currency) ?? 0n) + BigInt(price.minor));
+  }
+  return Array.from(sums, ([currency, minor]) => formatFiat({ currency, minor })).join(' · ');
+}
+
+/** Plain-text Z-report. Legacy callers may pass a shop currency; only invoice currencies apply. */
+export function closeReport(close: DayClose, shopName: string, _currency?: string): CloseReport {
   const words = (atoms: bigint, coin: Coin) => formatCoinAmount(atoms, coin);
   const lines: string[] = [shopName || 'slip', `Day close — ${close.date}`, ''];
   const mixed = close.coins.length > 1;
 
   lines.push(`Sales: ${close.count}`);
+  const prices = grossPrices(close.rows);
+  if (prices) lines.push(`Asked before refunds: ${prices}`);
   if (mixed) {
     lines.push(
       `Coins in this day: ${close.coins.map((c) => (c === 'ltc' ? 'Litecoin' : 'Bitcoin')).join(' and ')} — kept apart, never added.`,
@@ -319,7 +328,7 @@ export function closeReport(close: DayClose, shopName: string, currency: string)
     lines.push(
       `${mixed ? '' : 'Gross: '}${words(t.grossAtoms, coin)}`,
       `Refunded: ${words(t.refundedAtoms, coin)}`,
-      `Net: ${words(t.netAtoms, coin)}  ${currency}`,
+      `Net: ${words(t.netAtoms, coin)}`,
       '',
       `On-chain: ${words(t.byRail.onchain, coin)}`,
       `Lightning: ${words(t.byRail.lightning, coin)}`,
@@ -336,17 +345,19 @@ export function closeReport(close: DayClose, shopName: string, currency: string)
 
   if (close.rows.length > 0) lines.push('', ...close.rows.map((r) => {
     const amount = words(r.netAtoms, r.coin);
-    return `${r.at.slice(11, 16)}  ${(r.receiptNumber ?? r.id).padEnd(20)}  ${amount.padStart(16)}  ${r.rail}${r.manual ? ' (manual)' : ''}`;
+    const price = r.price ? `  Asked: ${priceText(r.price, r.coin)}` : '';
+    return `${r.at.slice(11, 16)}  ${(r.receiptNumber ?? r.id).padEnd(20)}  ${amount.padStart(16)}  ${r.rail}${r.manual ? ' (manual)' : ''}${price}`;
   }));
 
-  const overRows = close.rows.filter((r) => r.overpaidAtoms > 0n);
-  if (overRows.length > 0) {
+  for (const coin of close.coins) {
+    const overRows = close.rows.filter((r) => r.coin === coin && r.overpaidAtoms > 0n);
+    if (!overRows.length) continue;
     const extra = overRows.reduce((sum, r) => sum + r.overpaidAtoms, 0n);
     lines.push(
       '',
       `${overRows.length} sale${overRows.length === 1 ? '' : 's'} arrived ABOVE the ask, ${words(
         extra,
-        overRows[0]!.coin,
+        coin,
       )} more in total. The money is real and in the wallet; check the customer meant it.`,
     );
   }

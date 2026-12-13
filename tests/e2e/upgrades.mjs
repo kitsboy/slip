@@ -1,3 +1,4 @@
+import { marketFixture } from './_market.mjs';
 import assert from 'node:assert/strict';
 import { showPanel } from './_nav.mjs';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +10,7 @@ try {
   const c = await browser.newContext({ viewport: { width: 320, height: 900 } });
   const errors = [];
   c.on('page', (p) => p.on('pageerror', (e) => errors.push(String(e))));
-  const p = await c.newPage();
+  const p = await c.newPage(); await marketFixture(p);
   const url = new URL(base);
   url.searchParams.set('demo', '1');
   await p.goto(url.href);
@@ -36,7 +37,7 @@ try {
   }, decoder);
   assert.equal(decoded, link, 'receipt QR must actually decode to customer link');
   assert.equal(new URL(link).search, '?receipt=1');
-  const receipt = await c.newPage();
+  const receipt = await c.newPage(); await marketFixture(receipt);
   await receipt.goto(link);
   await receipt.locator('[data-digital-receipt]').waitFor();
   assert.match(await receipt.locator('main').innerText(), /Unsigned customer-held record/);
@@ -51,7 +52,7 @@ try {
       `receipt overflow ${width}`,
     );
   }
-  const display=await c.newPage(); const du=new URL(base);du.search='display=1&demo=1';await display.goto(du.href);await display.locator('.v2-display-idle').waitFor();
+  const display=await c.newPage(); await marketFixture(display); const du=new URL(base);du.search='display=1&demo=1';await display.goto(du.href);await display.locator('.v2-display-idle').waitFor();
   await p.evaluate(()=>{const ch=new BroadcastChannel('slip-display');ch.postMessage({kind:'pay',uri:'litecoin:ltc1qfixture?amount=1',sats:'100000000',shop:'Customer shop',label:'PRIVATE SHOP LABEL',status:'manual'});ch.close();});
   await display.getByText('Marked paid by merchant — not observed by slip').waitFor();
   assert.match(await display.locator('main').innerText(),/1 LTC/);assert.doesNotMatch(await display.locator('main').innerText(),/PRIVATE SHOP LABEL|sats/);
@@ -59,7 +60,7 @@ try {
   await display.setViewportSize({width:320,height:900});await display.screenshot({path:process.env.TMPDIR+'/slip-customer-320.png',fullPage:true});
   await receipt.setViewportSize({width:320,height:900});await receipt.screenshot({path:process.env.TMPDIR+'/slip-receipt-320.png',fullPage:true});
   const fresh = await browser.newContext();
-  const isolated = await fresh.newPage();
+  const isolated = await fresh.newPage(); await marketFixture(isolated);
   await isolated.goto(link);
   await isolated.locator('[data-digital-receipt]').waitFor();
   assert.match(await isolated.locator('main').innerText(), /Receipt/);

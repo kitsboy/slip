@@ -96,6 +96,19 @@ describe('the books keep two coins apart', () => {
     }
   });
 
+  it('keeps original gross prices and excess payments separate after a settings change', () => {
+    const close = dayClose([
+      { ...paid(BTC, 10000n, 10), currency: 'JPY', amountMinor: 1500n, rateMinorPerCoin: 15000000n, receivedAtoms: 11000n },
+      { ...paid(LTC, 400000n, 11), receivedAtoms: 420000n },
+    ], [], DAY, coins);
+    const text = closeReport(close, 'Cafe', 'EUR').lines.join('\n');
+    expect(text).not.toContain('EUR');
+    expect(text).toContain('Asked before refunds: 1.00 USD · 1,500 JPY');
+    expect(text).toContain('15,000,000 JPY/BTC');
+    expect(text).toContain('1,000 sats more');
+    expect(text).toContain('0.0002 LTC more');
+  });
+
   it('the CSV carries the coin and the amount in it', () => {
     const csv = salesCsv(dayClose(invoices, [], DAY, coins).rows);
     const [header, ...rows] = csv.split('\n');

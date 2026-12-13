@@ -69,11 +69,9 @@ describe('the demo internet', () => {
     expect(later.settled).toBe(true);
   });
 
-  it('quotes a price locally instead of reaching the network', async () => {
+  it('never passes an arbitrary price URL or wallet query out of demo',async()=>{
     install();
-    const res = await fetch('https://mempool.space/api/v1/prices');
-    const body = (await res.json()) as { USD: number };
-    expect(body.USD).toBeGreaterThan(1_000);
+    for(const url of ['https://example.org/prices','https://mempool.space/api/v1/prices?address=private']) expect((await fetch(url)).status).toBe(404);
   });
 
   it('refuses an endpoint it does not simulate rather than letting it out', async () => {

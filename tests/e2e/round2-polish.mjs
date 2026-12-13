@@ -1,3 +1,4 @@
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 import { mkdirSync } from 'node:fs';
@@ -8,7 +9,7 @@ let failures=0, checks=0;
 function check(name,ok,detail){checks++;console.log(`${ok?'PASS':'FAIL'} ${name} ${JSON.stringify(detail??'')}`);if(!ok)failures++;}
 for(const theme of ['dark','light']) for(const width of [320,390,768,1440]){
  const context=await browser.newContext({viewport:{width,height:844},colorScheme:theme,reducedMotion:'reduce'});
- const page=await context.newPage(); const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ const page=await context.newPage(); await marketFixture(page); const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  const url=new URL(base);url.searchParams.set('demo','1');await page.goto(String(url));await page.locator('#tl-search').waitFor();
  const name=`${theme}/${width}`;
  await page.locator('#tl-search').fill('Espresso');await page.getByRole('button',{name:'Clear search',exact:true}).click();

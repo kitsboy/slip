@@ -49,7 +49,7 @@ _Set up the counter or practise with pretend money._
 
 > Before you buy anything or paste a real wallet, use the demo shop. It is a pretend café with pretend money: ring up a coffee, watch it settle in seconds, try the Lightning card, and see what a sale looks like when it is paid, seen, or marked by hand. The demo keeps its own drawer, so nothing you practise here appears in your real books.
 
-- **End card limit:** Demo payments are simulated. Never ask a customer to pay a demo code.
+- **End card limit:** Market prices come from public feeds. Demo history and payments are simulated. Never pay a demo code.
 
 ### Quiet clock mode
 

@@ -99,8 +99,11 @@ Nothing here needs a node, a channel or a credential — and nothing here can sp
 
 ## 3d. Let slip fetch the rate
 
-**Setup → Settings → Fetch the rate for me → Save settings**. Leave the switch off to type rates yourself. The quote is stamped with the minute it was read and **refused after ten
-minutes**; if the endpoint is down you will be asked to type the rate, never sold a stale one.
+1. **Setup → Settings → Currency**. Choose USD (default), CAD, JPY, EUR, GBP or AUD. Finish an open sale first. Check the menu again after changing: prices are not automatically exchanged. Yen has no cents.
+2. Turn on **Fetch the rate for me**, leave the custom URL empty, then **Save settings**. Demo uses public prices by default. Existing shops keep their choice.
+3. In **Sell**, check the BTC price, currency, source and time. The till uses the coin of your receiving wallet. A quote is a snapshot, not a guaranteed exchange price. The app checks each minute while open and rejects prices older than three minutes. Already issued payments keep the original price.
+4. **Price unavailable?** Check your connection and clock. Tap **Refresh**. If you must use a manual price, verify the coin and currency yourself, then type the price per whole coin. Never reuse an old price blindly. Never pay a demo code.
+
 
 ## 3e. A second screen for the customer
 

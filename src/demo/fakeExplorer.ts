@@ -1,15 +1,5 @@
-/**
- * A simulated internet, so the demo never touches the network.
- *
- * The banner promises that nothing leaves the device. That promise has to hold for every request the
- * app can make — not only the explorer: a Lightning address typed into the till, a price lookup, a
- * day stamp to a public calendar. So in demo mode this wrapper intercepts *all* off-origin requests
- * and answers them locally. Anything it does not recognise gets a clean 404 rather than a silent
- * trip to the real internet.
- *
- * Every response is generated here. The shop is pretend, and it says so.
- */
-
+import { PUBLIC_MARKETS } from '../core/providers/market';
+// Only anonymous fixed public price-table GETs leave demo. Payments and lookups are simulated.
 const PAID_AFTER_MS = 4_000;
 const DEMO_TILL_ADDRESS = 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu';
 const DEMO_LNURL_HOST = 'https://demo.lnurl.local';
@@ -39,18 +29,6 @@ function stats(funded: bigint): unknown {
   return {
     chain_stats: { funded_txo_sum: Number(funded), spent_txo_sum: 0, tx_count: funded > 0n ? 1 : 0 },
     mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0, tx_count: 0 },
-  };
-}
-
-/** A price that drifts slowly, so the demo looks alive without ever being a real quote. */
-function prices(): unknown {
-  const hour = Math.floor(Date.now() / 3_600_000);
-  const usd = 94_000 + ((hour * 137) % 2_400);
-  return {
-    time: Math.floor(Date.now() / 1000),
-    USD: usd,
-    EUR: Math.round(usd * 0.92),
-    GBP: Math.round(usd * 0.79),
   };
 }
 
@@ -132,7 +110,7 @@ export function installFakeExplorer(): () => void {
     const parsed = new URL(url, window.location.origin);
     const path = parsed.pathname;
 
-    if (path.includes('/api/v1/prices') || path.endsWith('/prices')) return json(prices());
+
     if (path.includes('/.well-known/lnurlp/')) return json(payRequest());
     if (path.startsWith('/lnurlp/callback')) return invoice(parsed);
     if (path.startsWith('/lnurlp/verify/')) return verify(parsed);
@@ -147,7 +125,10 @@ export function installFakeExplorer(): () => void {
 
   const wrapped = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    const sameOrigin = url.startsWith('/') || url.startsWith(window.location.origin);
+    if (PUBLIC_MARKETS.includes(url) && typeof input === 'string' && !init?.body && (!init?.method||init.method==='GET')) {
+      return original(url,{signal:init?.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+    }
+    const sameOrigin = new URL(url,window.location.href).origin === window.location.origin;
     if (sameOrigin && !url.includes('/api/')) return original(input, init);
     return Promise.resolve(answer(url, init));
   }) as typeof window.fetch;

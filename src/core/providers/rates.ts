@@ -62,6 +62,7 @@ export interface RateQuote {
   readonly ageSeconds: number;
   /** True when the quote must not be used for pricing. Authoritative — see ageQuote(). */
   readonly stale: boolean;
+  readonly maxAgeSeconds?:number;
 }
 
 /**
@@ -242,7 +243,7 @@ export function parsePriceResponse(json: unknown, currency: string, now: Date, s
  * and no network to protect. Any other http URL would let a coffee-shop hotspot rewrite the
  * price of every sale, so it is refused before a request is made.
  */
-function assertEndpointAllowed(endpoint: string): void {
+export function assertEndpointAllowed(endpoint: string): void {
   let url: URL;
   try {
     url = new URL(endpoint);
@@ -384,7 +385,7 @@ export function ageQuote(quote: RateQuote, now: Date): RateQuote {
   }
 
   const diffMs = now.getTime() - fetchedMs;
-  const stale = diffMs > MAX_AGE_SECONDS * 1000 || diffMs < 0;
+  const stale = diffMs > (quote.maxAgeSeconds ?? MAX_AGE_SECONDS) * 1000 || diffMs < 0;
 
   return { ...quote, ageSeconds: Math.round(diffMs / 1000), stale };
 }

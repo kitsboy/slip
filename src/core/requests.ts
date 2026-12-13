@@ -60,6 +60,8 @@ export function markRequestPaid(request: StandingRequest, paidAt = new Date()): 
 export interface BudgetClock {
   /** Completed takings in the last 30 days, in atoms. */
   readonly in30dAtoms: bigint;
+  readonly inMinor: bigint;
+  readonly dueMinor: bigint;
   /** Sum of the requests that fall due in the next 30 days, in atoms (best effort). */
   readonly out30dAtoms: bigint;
   /** Days of runway if outflow continues — null when there is no outflow to divide by. */
@@ -78,21 +80,21 @@ export function budgetClock(
   atomsPerFiatMinor = 0n,
 ): BudgetClock {
   const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
-  const in30d = invoices
-    .filter((i) => i.status === 'complete' && i.createdAt >= since)
-    .reduce((sum, i) => sum + i.amountAtoms, 0n);
+  const paid = invoices.filter(i=>i.status==='complete' && i.createdAt>=since && i.createdAt<=now.toISOString());
+  const in30d = paid.reduce((sum,i)=>sum+i.amountAtoms,0n);
+  const inMinor = paid.reduce((sum,i)=>sum+i.amountMinor,0n);
 
   const horizon = new Date(now.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
   const out = requests
     .filter((r) => r.nextDue <= horizon)
     .reduce((sum, r) => sum + r.amountMinor, 0n);
 
-  const outAtoms = atomsPerFiatMinor > 0n ? (out * atomsPerFiatMinor) / 1_000_000n : out;
+  const outAtoms = atomsPerFiatMinor > 0n ? (out * atomsPerFiatMinor) / 1_000_000n : 0n;
 
   return {
-    in30dAtoms: in30d,
+    in30dAtoms: in30d,inMinor,dueMinor:out,
     out30dAtoms: outAtoms,
-    runwayDays: outAtoms > 0n ? Number((in30d * 30n) / outAtoms) : null,
+    runwayDays: out > 0n && new Set([...paid,...requests].map(r=>r.currency)).size===1 ? Number((inMinor * 30n) / out) : null,
     dueNow: requests.filter((r) => isDue(r, now)).length,
   };
 }

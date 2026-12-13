@@ -17,6 +17,8 @@ account. One phone or tablet, one browser, no server. What "finished" means is w
 
 Open [slip](https://slip.giveabit.io) → **See it with pretend sales**. In **Sell**, tap an item,
 then **Charge**. Don't pay the code. Watch the simulated result, then find the sale in **Books**.
+USD is the starting currency. **Setup → Settings → Currency → Fetch the rate for me → Save settings** offers USD, CAD, JPY, EUR, GBP and AUD. The demo checks public price services; [what they see](PRIVACY.md).
+
 Choose **exit demo** before setting up your own shop.
 
 For your first counter, follow the [merchant guide](docs/MERCHANT_GUIDE.md) with a test wallet.
@@ -118,7 +120,7 @@ approved for release as a silent path.
 | Book seal | Today's digest in the footer, changing as sales land |
 | Parked tabs | Up to five held sales, resumed in one tap; repeat-last for the usual order |
 | Assistance | Twelve switches so the screen can be quiet; flip them in Settings |
-| Demo shop | `?demo=1`: a pretend café in its own drawer, zero network, auto-confirming sales |
+| Demo shop | `?demo=1`: a pretend café in its own drawer, real market prices online, simulated sales and sample history |
 | Live 10,000 sat test | Signet uses test coins. Lightning requests 10,000 real sats. |
 | Find a sale | Amount, address ending, time or invoice id |
 | Quiet clock | Time, today's takings, last sale — for the gaps |

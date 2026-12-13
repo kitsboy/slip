@@ -31,7 +31,7 @@ interface Seen {
 
 export default function Watchlist() {
   const ledger = useMemo(() => createLedger(appStore()), []);
-  const settings = useMemo(() => loadSettings(appStore()).settings, []);
+  const settings = loadSettings(appStore()).settings;
   const [watches, setWatches] = useState<Watch[]>(() => ledger.load().watches);
   const [label, setLabel] = useState('');
   const [address, setAddress] = useState('');

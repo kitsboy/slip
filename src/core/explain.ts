@@ -32,7 +32,7 @@ export const EXPLANATIONS: Readonly<Record<ExplainId, Explanation>> = {
   rate: {
     title: 'The rate you entered',
     plain: 'How many of your currency one whole bitcoin is worth right now. Every price on the till is worked out from this one number.',
-    caveat: 'slip can fetch it for you, but it will never quietly use an old one: after ten minutes it asks you again.',
+    caveat: 'slip can fetch it for you, but it will never quietly use an old one: automatic quotes expire after three minutes.',
   },
   charge: {
     title: 'The amount to ask for',

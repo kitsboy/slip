@@ -682,21 +682,21 @@ button {
    --------------------------------------------------------------------------- */
 
 html[data-skin='v2'] {
-  --v2-bg: #24201c;
-  --v2-card: #322c26;
-  --v2-sunk: #1a1613;
-  --v2-raised: #3a342e;
-  --v2-ink: #f7f2ea;
-  --v2-ink-2: #e4d9cc;
-  --v2-edge: #9a9084;
-  --v2-line: #5c534a;
-  --v2-acc: #f0a32a;
-  --v2-on-acc: #1a1612;
-  --v2-chip: #f0a32a;
-  --v2-yours: #e8a0b4;
-  --v2-good: #76cf8a;
-  --v2-warn: #e8d34f;
-  --v2-bad: #fb8276;
+  --v2-bg: #1a303b;
+  --v2-card: #223d49;
+  --v2-sunk: #112631;
+  --v2-raised: #294652;
+  --v2-ink: #fff9ee;
+  --v2-ink-2: #c5dce1;
+  --v2-edge: #91abb6;
+  --v2-line: #405e69;
+  --v2-acc: #ffb959;
+  --v2-on-acc: #221706;
+  --v2-chip: #ffb959;
+  --v2-yours: #ffacbc;
+  --v2-good: #8be6ab;
+  --v2-warn: #ffe27d;
+  --v2-bad: #ff9f98;
   --v2-qr-fg: #000000;
   --v2-qr-bg: #ffffff;
   color-scheme: dark;
@@ -743,21 +743,21 @@ html[data-skin='v2'] {
 }
 
 html[data-skin='v2'][data-theme='dark'] {
-  --v2-bg: #17130f;
-  --v2-card: #211c17;
-  --v2-sunk: #100d09;
-  --v2-raised: #2b2520;
-  --v2-ink: #f1eee9;
-  --v2-ink-2: #b4b1aa;
-  --v2-edge: #89867f;
-  --v2-line: #3b3732;
-  --v2-acc: #f0a32a;
-  --v2-on-acc: #100d09;
-  --v2-chip: #f0a32a;
-  --v2-yours: #e8a0b4;
-  --v2-good: #76cf8a;
-  --v2-warn: #e8d34f;
-  --v2-bad: #fb8276;
+  --v2-bg: #0c1421;
+  --v2-card: #152234;
+  --v2-sunk: #080f1b;
+  --v2-raised: #203047;
+  --v2-ink: #f8f6f1;
+  --v2-ink-2: #b9c9dd;
+  --v2-edge: #8196b1;
+  --v2-line: #334860;
+  --v2-acc: #ffb959;
+  --v2-on-acc: #221706;
+  --v2-chip: #ffb959;
+  --v2-yours: #ffacbc;
+  --v2-good: #8be6ab;
+  --v2-warn: #ffe27d;
+  --v2-bad: #ff9f98;
   --v2-qr-fg: #000000;
   --v2-qr-bg: #ffffff;
   color-scheme: dark;
@@ -838,14 +838,9 @@ html[data-skin='v2']:not([data-theme='contrast']) {
   --slip-good: var(--v2-good);
   --slip-warn: var(--v2-warn);
   --slip-bad: var(--v2-bad);
-}
-
-html[data-skin='v2']:not([data-theme='dark']):not([data-theme='contrast']) {
-  --slip-accent: #f0a32a;
-}
-
-html[data-skin='v2'][data-theme='dark'] {
-  --slip-accent: #f0a32a;
+  --slip-accent: #ffb959;
+  --slip-pending: #a8ceff;
+  --v2-sea: #83e7df;
 }
 
 html[data-skin='v2'] .v2-btn {
@@ -2379,6 +2374,9 @@ html[data-skin='v2'] .v2-paid {
 }
 
 html[data-skin='v2'][data-theme='contrast'] {
+  --v2-sunk: #000000;
+  --v2-raised: #000000;
+  --v2-line: #ffffff;
   --v2-bg: #000000;
   --v2-card: #000000;
   --v2-ink: #ffffff;
@@ -3873,7 +3871,7 @@ html[data-skin='v2'] .v2-till-status {
   html[data-skin='v2'] .v2-two > .v2-sale {
     display: contents;
   }
-  html[data-skin='v2'] .v2-two > .v2-sale > * {
+  html[data-skin='v2'] :where(.v2-two > .v2-sale) > * {
     order: 6;
   }
   html[data-skin='v2'] .v2-catalog {
@@ -4388,9 +4386,58 @@ html[data-skin='v2'] .v2-start .eyebrow { letter-spacing: .1em; font-size: 12px;
     text-align: left;
     border-bottom: 1px dashed var(--v2-edge);
   }
-  .v2-scene { grid-area: 1 / 2 / 6; align-self: center; width: 92%; }
+  .v2-scene { grid-area: 1 / 2 / 5; align-self: center; width: 92%; }
   html[data-skin='v2'] .v2-start-line { margin-left: 0; max-width: 42ch; }
   html[data-skin='v2'] .v2-start :is(.v2-start-actions, .v2-start-quiet) { justify-content: flex-start; }
+}
+
+/* Sea marks guidance and selection; brass stays with money and the next action.
+   The lighter counter stays low-glare. Never tint the payment or receipt plate. */
+html[data-skin='v2'] {
+  --v2-guide: var(--v2-sea, var(--v2-ink));
+}
+html[data-skin='v2'] .v2-start {
+  padding: clamp(16px, 3vw, 36px);
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-r-3);
+  background: var(--v2-card);
+}
+html[data-skin='v2']:not([data-theme='contrast']) .v2-start {
+  background: radial-gradient(ellipse at 85% 0%, #37b6b426, transparent 60%), var(--v2-card);
+}
+html[data-skin='v2'] .v2-start :is(.eyebrow, summary, .v2-scene g) { color: var(--v2-guide); }
+html[data-skin='v2'] .v2-scene g { stroke: currentColor; }
+html[data-skin='v2'] .v2-start-quiet { row-gap: 0; grid-column: 1 / -1; }
+html[data-skin='v2'] .v2-start-more > summary { min-height: 48px; padding-block: 12px; }
+html[data-skin='v2'] .v2-start-actions .btn-secondary { border-color: var(--v2-guide); }
+html[data-skin='v2'] .v2-head-tools .chip { color: var(--v2-ink); border-color: var(--v2-edge); }
+html[data-skin='v2'] .v2-head-tools a.chip { color: var(--v2-guide); }
+html[data-skin='v2'] [data-panel='till'] > button[aria-pressed] {
+  font-size: 14px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: var(--v2-r-full);
+}
+html[data-skin='v2'] :is([data-panel='till'] > button, .v2-cats button)[aria-pressed='true'] {
+  background: var(--v2-guide);
+  color: var(--v2-sunk);
+  border-color: var(--v2-guide);
+}
+html[data-skin='v2'] :is(.v2-tools > summary, .v2-cart-heading, .v2-review-sale) { color: var(--v2-guide); }
+html[data-skin='v2'] .v2-tile svg { stroke: var(--v2-guide); }
+html[data-skin='v2'] .v2-tile .figure { color: var(--v2-chip); border-color: var(--v2-line); }
+@media (min-width: 760px) {
+  html[data-skin='v2'] [data-panel='till'] > button[aria-pressed] { float: right; margin-left: 12px; }
+  html[data-skin='v2'] .v2-till-status { min-height: 48px; }
+  html[data-skin='v2'] .v2-till-title { clear: both; }
+}
+@media (max-width: 639px) {
+  html[data-skin='v2'] .v2-start { padding-inline: 12px; margin-block: 0 16px; }
+  html[data-skin='v2'] .v2-start-line { font-size: 16px; text-wrap: pretty; }
+  html[data-skin='v2'] .v2-start-title { font-size: clamp(28px, 8vw, 38px); }
+  html[data-skin='v2'] .v2-scene { width: min(38%, 132px); }
+  html[data-skin='v2'] .v2-start-actions { margin-top: 16px; }
+  html[data-skin='v2'] [data-panel='till'] > button[aria-pressed] { order: 0; margin-top: 4px; }
 }
 
 /* High contrast is a plain page: no paper, no wood, no hatch, no gradient. */

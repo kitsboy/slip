@@ -9,6 +9,7 @@
  * Usage: node tests/e2e/info.mjs [baseUrl]
  */
 
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 import { showPanel } from './_nav.mjs';
@@ -29,7 +30,7 @@ context.on('request', (req) => {
   if (/\/videos\/.*\.mp4/.test(req.url())) videoRequests.push(req.url());
 });
 
-const page = await context.newPage();
+const page = await context.newPage(); await marketFixture(page);
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e)));
 

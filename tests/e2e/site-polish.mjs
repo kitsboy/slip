@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,7 @@ function check(name, ok, detail) {
 for (const theme of ['dark', 'light']) {
   for (const width of [320, 390, 768, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: width < 400 ? 844 : 960 }, colorScheme: theme, reducedMotion: 'reduce' });
-    const page = await context.newPage();
+    const page = await context.newPage(); await marketFixture(page);
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     for (const section of ['sell', 'money', 'books', 'setup', 'more', 'learn']) {
@@ -84,7 +85,7 @@ for (const theme of ['dark', 'light']) {
     check(`${theme}/${width}: customer instructions follow large text`, await guide.locator('ol').evaluate(el => parseFloat(getComputedStyle(el).fontSize)) >= 17);
     if (out) await page.screenshot({ animations: 'disabled', path: join(out, `${width}-explainer-${theme}.png`) });
     const fresh = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: theme, reducedMotion: 'reduce' });
-    const welcome = await fresh.newPage();
+    const welcome = await fresh.newPage(); await marketFixture(welcome);
     await welcome.goto(base);
     await welcome.getByRole('button', { name: /set up my shop/i }).click();
     const next = welcome.getByRole('button', { name: 'Continue', exact: true });

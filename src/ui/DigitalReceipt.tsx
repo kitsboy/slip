@@ -1,5 +1,5 @@
-import { readReceipt } from '../core/digital-receipt';
-import { formatCoinAmount, formatFiat } from '../core/money';
+import { priceText, readReceipt } from '../core/digital-receipt';
+import { formatCoinAmount } from '../core/money';
 export default function DigitalReceipt() {
   const r = readReceipt(location.hash);
   return (
@@ -9,13 +9,18 @@ export default function DigitalReceipt() {
         <>
           <p className="figure mt-4">{formatCoinAmount(BigInt(r.atoms), r.coin)}</p>
           <span className="v2-rule" aria-hidden />
-          <p>{formatFiat({ minor: BigInt(r.minor), currency: r.currency })}</p>
+          <p>{priceText(r, r.coin)}</p>
           <p role="status" className="v2-receipt-status mt-4">
             {r.status}
           </p>
           <p>{r.network ?? 'Network not recorded in this older receipt'}</p>
           {r.network && !r.network.endsWith('mainnet') && <p>Test coins have no monetary value.</p>}
-          {r.split?.map(leg => <div key={leg.reference} className="mt-4"><h2>Split sale — second leg</h2><p>{formatCoinAmount(BigInt(leg.atoms), leg.coin)} · {leg.network}</p><p>{leg.status}</p><p>Receipt {leg.reference}</p><p className="break-all">{leg.address}</p></div>)}
+          {r.split?.map(leg => <div key={leg.reference} className="mt-4">
+            <h2>Split sale — second leg</h2>
+            <p>{formatCoinAmount(BigInt(leg.atoms), leg.coin)} · {leg.network}</p>
+            {leg.price && <p>{priceText(leg.price, leg.coin)}</p>}
+            <p>{leg.status}</p><p>Receipt {leg.reference}</p><p className="break-all">{leg.address}</p>
+          </div>)}
           {r.split && <p>Split sale: both legs listed separately. No cross-coin combined total.</p>}
           <p className="mt-4">Receipt {r.reference}</p>
           <p>{r.at} UTC</p>

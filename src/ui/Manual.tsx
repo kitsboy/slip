@@ -173,7 +173,7 @@ export default function Manual() {
         <div className="mt-3 rounded-xl border border-warn/50 bg-warn/5 p-3" data-panel="demo-link">
           <p className="text-xs">
             <strong>Try it without a wallet.</strong> Practise a sale in the demo café. Payments are
-            simulated and stay out of your real books.
+            simulated and stay out of your real books. Prices come from public feeds.
           </p>
           <a
             href="?demo=1"

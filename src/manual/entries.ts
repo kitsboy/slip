@@ -83,7 +83,7 @@ export const MANUAL: readonly ManualEntry[] = [
     where: ['Sell', 'Till'],
     steps: [
       'For a real first sale, leave the demo and turn off rehearsal in Setup → Settings → Assistance. Save settings.',
-      'Choose your checked wallet. Check the rate: the price of one whole BTC or LTC in your shop currency, not the sale price.',
+      'Check source and age. Tap Refresh if needed. Automatic quotes expire after three minutes. Choose your checked wallet. Check the rate: the price of one whole BTC or LTC in your shop currency, not the sale price.',
       'Tap items or enter Custom amount. It adds to any items already selected. Check the total, then tap Charge.',
       'At Pay exactly, have the customer scan with their wallet and check the coin and amount. Keep the sale open.',
       'Seen on its way means wait. Check the receipt for Paid — seen on chain, then tap Next sale.',
@@ -105,7 +105,7 @@ export const MANUAL: readonly ManualEntry[] = [
     where: ['Sell', 'Lightning'],
     steps: [
       'Enter your Lightning address, such as name@wallet.example.',
-      'Enter the sale amount and rate per 1 BTC, then tap Request invoice.',
+      'Enter the sale amount and check the rate per 1 BTC, then tap Request invoice.',
       'Show the QR and keep the screen open until it says Settled.',
       'No verify URL? Check the matching invoice in your own wallet before handing anything over.',
     ],
@@ -125,7 +125,7 @@ export const MANUAL: readonly ManualEntry[] = [
     where: ['Money in', 'New standing request'],
     steps: [
       'Enter a name, wallet, amount and schedule, then tap add request.',
-      'When due, enter the rate and tap show request QR.',
+      'When due, check the rate and tap show request QR.',
       'Check your wallet before tapping mark paid to update the schedule.',
     ],
     script:
@@ -267,7 +267,7 @@ export const MANUAL: readonly ManualEntry[] = [
     ],
     script:
       'Before you buy anything or paste a real wallet, use the demo shop. It is a pretend café with pretend money: ring up a coffee, watch it settle in seconds, try the Lightning card, and see what a sale looks like when it is paid, seen, or marked by hand. The demo keeps its own drawer, so nothing you practise here appears in your real books.',
-    limit: 'Demo payments are simulated. Never ask a customer to pay a demo code.',
+    limit: 'Market prices come from public feeds. Demo history and payments are simulated. Never pay a demo code.',
     code: ['src/demo/scenario.ts', 'src/demo/fakeExplorer.ts'],
     tests: ['tests/assist.test.ts'],
     group: 'start',
@@ -493,7 +493,7 @@ export const MANUAL: readonly ManualEntry[] = [
     where: ['Setup', 'Settings'],
     steps: [
       'Enter your shop details, currency and tax rate.',
-      'Leave Fetch the rate for me off to type your own price per coin on Sell.',
+      'Turn on Fetch the rate for me. Leave the URL empty for public prices. Check USD, CAD, JPY, EUR, GBP or AUD. Recheck menu prices after switching.',
       'Tap Save settings, then check the currency on Sell.',
     ],
     script:

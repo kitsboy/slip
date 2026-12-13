@@ -33,7 +33,7 @@ Paths are relative to the repo root, but older rows were written against `/root/
 | **Pairing** | Wallet material moved between devices as a QR/text code; imports arrive **unchecked** | live | `core/pair.ts`, `ui/Pair.tsx` |
 | **Watchlist** | Any address, labelled, checked on demand with the read time shown | live | `ui/Watchlist.tsx` |
 | **Customer screen** | `?display=1` window showing only the QR, amount and status, over BroadcastChannel | live | `ui/CustomerDisplay.tsx` |
-| **Rate feed** | Optional fetch from a configurable endpoint, stamped with its minute, refused after 10 minutes | live | `providers/rates.ts` |
+| **Rate feed** | Timestamped BTC and LTC quotes refreshed every minute, expire after three minutes; explicit manual fallback | live | `core/providers/market.ts`, `ui/useMarketRate.ts` |
 | Explorer choice | Public defaults per network; own Esplora endpoint in Settings | live | `providers/esplora.ts` |
 | Offline behaviour | Invoices can be created offline; detection pauses and says so | live | `ui/Till.tsx` |
 | Agent surface | `window.slip` read-only: wallets, invoices, requests, today's takings, events | live | `main.tsx` |
@@ -108,11 +108,10 @@ Paths are relative to the repo root, but older rows were written against `/root/
 | D-79 show technical names | Settings → Plain language | brings back xpub, LNURL, mempool, descriptor, BIP-85; nothing is ever deleted |
 | D-80 glossary | Learn | everyday terms, each meaning one sentence; exact names behind the technical switch |
 | D-80 try before you paste | hero | "See it with pretend sales" opens the demo in a new tab |
-| D-81 demo covers every pipe | `?demo=1` | prices, Lightning invoice + settlement, day stamp, explorer all answered locally; nothing leaves the device |
+| D-81 demo covers every pipe | `?demo=1` | public prices online; Lightning, settlement, day stamp and explorer simulated locally |
 | D-82 the demo tells the truth | `?demo=1` | no invented balances, split legs registered, simulated stamp labelled, pretend invoice labelled |
 | D-83 a blocked action stays focusable | Till, wizard | `aria-disabled`, not `disabled`, so a keyboard reaches the action and hears why |
 | D-84 which wallet do you use | Setup → Wallets | eight guides, Lightning-only wallets routed to the Lightning card |
 | D-84 text size and spacing | Setup → Settings | `normal/large`, `comfortable/compact`, applied to `<html>` |
 | A till you can leave | Settings → Till lock | a PIN locks the whole app, not a drawer; the copy says it is a curtain, not encryption |
 | A sale above the ask | receipt, Books, day close, CSV | named in words; the totals stay at the amount asked for |
-

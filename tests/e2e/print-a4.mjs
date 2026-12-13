@@ -10,6 +10,7 @@
  * Usage: node tests/e2e/print-a4.mjs [baseUrl]
  */
 
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 import { showPanel } from './_nav.mjs';
@@ -18,7 +19,7 @@ const BASE = process.argv[2] ?? 'http://127.0.0.1:4181/';
 const CHROME = chromePath();
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
 const context = await browser.newContext({ viewport: { width: 430, height: 1400 } });
-const page = await context.newPage();
+const page = await context.newPage(); await marketFixture(page);
 
 let failures = 0;
 const check = (n, ok, d = '') => {

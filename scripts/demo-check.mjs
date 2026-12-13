@@ -34,6 +34,7 @@ await page.goto(`${BASE}?demo=1`, { waitUntil: 'domcontentloaded' });
 // its till is on screen — that is what the shop is here to show.
 await page.waitForSelector('[data-panel="till"]', { timeout: 30_000 });
 check('the demo shop opens', true);
+await page.locator('[data-market=current]').waitFor({timeout:20000});
 
 // --- on-chain pipe: add an item, charge, and let the simulated explorer confirm it.
 await page.locator('button:has-text("Espresso")').first().click().catch(() => {});
@@ -46,11 +47,11 @@ const waitForText = async (pattern, tries = 50) => {
   return false;
 };
 
-const paid = await waitForText(/paid|complete|confirmed/i);
+const paid=await page.locator('.v2-receipt').waitFor({timeout:25000}).then(()=>true).catch(()=>false);
 check('an on-chain sale reaches paid', paid);
 
 // --- Lightning pipe: the card is pre-filled with a demo address in demo mode.
-await page.goto(`${BASE}?demo=1#lightning`, { waitUntil: 'domcontentloaded' });
+await page.evaluate(()=>{globalThis.location.hash='lightning'});
 await page.waitForSelector('[data-panel="lightning"]', { timeout: 20_000 });
 const address = await page.locator('#ln-addr').inputValue();
 check('the demo fills in a Lightning address', address.length > 3, address);
@@ -71,13 +72,12 @@ check('a Lightning invoice is issued in the demo', qr);
 const settled = await waitForText(/settled/i);
 check('the simulated Lightning payment settles', settled);
 
-// --- price pipe: the rate lookup answers locally.
-const priced = await page.evaluate(async () => {
-  const res = await fetch('https://mempool.space/api/v1/prices');
-  const body = await res.json();
-  return typeof body.USD === 'number' && body.USD > 1000;
-});
-check('the price lookup is answered by the demo', priced);
+// --- observed public feed, not the browser-test fixture.
+const price=page.locator('[data-market=current]');
+await price.waitFor({timeout:20000});
+const value=await price.getAttribute('data-price-minor');
+const age=Date.now()-Date.parse(await price.getAttribute('data-quote-time'));
+check('fresh BTC price on screen',BigInt(value)>0n && age>=0 && age<=180000,await price.innerText());
 
 // --- the day stamp pipe: a calendar POST must not reach the internet.
 const stamped = await page.evaluate(async () => {
@@ -89,7 +89,7 @@ const stamped = await page.evaluate(async () => {
 });
 check('the day stamp calendar answers locally', stamped);
 
-check('nothing left the device', escaped.length === 0, escaped.slice(0, 3).join(' | '));
+check('only public market tables left the device', escaped.length>0 && escaped.every(u=>['https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,litecoin&vs_currencies=usd,cad,jpy,eur,gbp,aud&include_last_updated_at=true','https://mempool.space/api/v1/prices','https://litecoinspace.org/api/v1/prices'].includes(u)), escaped.slice(0, 3).join(' | '));
 
 await browser.close();
 

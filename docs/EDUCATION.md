@@ -118,7 +118,7 @@ Avoid charging twice when the customer says they paid but the payment is not sho
 **Tap:** Sell → Till
 
 1. For a real first sale, leave the demo and turn off rehearsal in Setup → Settings → Assistance. Save settings.
-1. Choose your checked wallet. Check the rate: the price of one whole BTC or LTC in your shop currency, not the sale price.
+1. Check source and age. Tap Refresh if needed. Automatic quotes expire after three minutes. Choose your checked wallet. Check the rate: the price of one whole BTC or LTC in your shop currency, not the sale price.
 1. Tap items or enter Custom amount. It adds to any items already selected. Check the total, then tap Charge.
 1. At Pay exactly, have the customer scan with their wallet and check the coin and amount. Keep the sale open.
 1. Seen on its way means wait. Check the receipt for Paid — seen on chain, then tap Next sale.
@@ -135,7 +135,7 @@ Coffee-sized sales belong on Lightning, and they can still land in your own wall
 **Tap:** Sell → Lightning
 
 1. Enter your Lightning address, such as name@wallet.example.
-1. Enter the sale amount and rate per 1 BTC, then tap Request invoice.
+1. Enter the sale amount and check the rate per 1 BTC, then tap Request invoice.
 1. Show the QR and keep the screen open until it says Settled.
 1. No verify URL? Check the matching invoice in your own wallet before handing anything over.
 
@@ -150,7 +150,7 @@ Money that arrives on a schedule still needs a due date and an address.
 **Tap:** Money in → New standing request
 
 1. Enter a name, wallet, amount and schedule, then tap add request.
-1. When due, enter the rate and tap show request QR.
+1. When due, check the rate and tap show request QR.
 1. Check your wallet before tapping mark paid to update the schedule.
 
 **Limit:** Mark paid updates the reminder; it does not collect money or verify a transfer.
@@ -255,7 +255,7 @@ A pretend café so a stranger can take a sale before owning a wallet.
 1. Try the Lightning card too: the address is pre-filled and settles in about four seconds.
 1. Press exit demo when you are done. Your real books are untouched — the demo has its own drawer.
 
-**Limit:** Demo payments are simulated. Never ask a customer to pay a demo code.
+**Limit:** Market prices come from public feeds. Demo history and payments are simulated. Never pay a demo code.
 
 ### Find a sale  `findsale`
 
@@ -422,7 +422,7 @@ The shop’s name, currency, tax, explorer and rate source in one place.
 **Tap:** Setup → Settings
 
 1. Enter your shop details, currency and tax rate.
-1. Leave Fetch the rate for me off to type your own price per coin on Sell.
+1. Turn on Fetch the rate for me. Leave the URL empty for public prices. Check USD, CAD, JPY, EUR, GBP or AUD. Recheck menu prices after switching.
 1. Tap Save settings, then check the currency on Sell.
 
 **Limit:** An empty rate endpoint does not turn off automatic prices. Use Fetch the rate for me to choose.
@@ -431,7 +431,7 @@ The shop’s name, currency, tax, explorer and rate source in one place.
 
 | Figure | One sentence |
 |---|---|
-| The rate you entered | How many of your currency one whole bitcoin is worth right now. Every price on the till is worked out from this one number. slip can fetch it for you, but it will never quietly use an old one: after ten minutes it asks you again. |
+| The rate you entered | How many of your currency one whole bitcoin is worth right now. Every price on the till is worked out from this one number. slip can fetch it for you, but it will never quietly use an old one: automatic quotes expire after three minutes. |
 | The amount to ask for | The price in satoshis, rounded up so you are never short by a fraction of a coin. Rounding up by less than a satoshi is not a fee slip takes — slip takes nothing. |
 | Satoshis | The smallest unit of bitcoin: one hundred million of them make one bitcoin. A sat is money; treat the number with the same care as a bank balance. |
 | Payment status | Seen means the money is in the queue. Paid means it is inside a block and cannot be taken back easily. Only a mined payment becomes a receipt. slip will not call a queued payment paid. |

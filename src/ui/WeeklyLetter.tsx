@@ -7,13 +7,14 @@
 
 import { useMemo, useState } from 'react';
 import { createLedger } from '../core/ledger';
+import {createRepository} from '../core/accounts';
 import { weeklyLetter } from '../core/letter';
 import { loadSettings } from '../core/settings';
 import { store as appStore } from '../core/storage';
 import { openPrintable, escapeHtml } from './print';
 
 export default function WeeklyLetter() {
-  const settings = useMemo(() => loadSettings(appStore()).settings, []);
+  const settings = loadSettings(appStore()).settings;
   const ledger = useMemo(() => createLedger(appStore()), []);
   const [note, setNote] = useState<string | null>(null);
 
@@ -26,12 +27,14 @@ export default function WeeklyLetter() {
         return 0;
       }
     })();
-    return weeklyLetter({
-      invoices: data.invoices,
-      refunds: data.refunds,
-      parkedTabs: tabs,
-      shopName: settings.businessName,
+    const accounts=createRepository(appStore()).load().accounts;
+    const parts=(['btc','ltc'] as const).flatMap(coin=>{
+      const invoices=data.invoices.filter(i=>(accounts.find(a=>a.id===i.walletId)?.coin??'btc')===coin);
+      if(!invoices.length && (coin==='ltc'||data.invoices.length))return [];
+      const ids=new Set(invoices.map(i=>i.id));
+      return [{coin,...weeklyLetter({coin,invoices,refunds:data.refunds.filter(r=>ids.has(r.invoiceId)),parkedTabs:0,shopName:settings.businessName})}];
     });
+    return {title:parts[0]!.title,lines:[...parts.flatMap(p=>[p.coin.toUpperCase(),...p.lines]),...(tabs?[`${tabs} parked sales`]:[])]};
   }, [ledger, settings.businessName]);
 
   function print() {
@@ -49,8 +52,8 @@ export default function WeeklyLetter() {
       <p className="eyebrow">Weekly letter</p>
       <h2 className="panel-title mt-1">{letter.title}</h2>
       <ul className="mt-2 space-y-1 text-xs leading-relaxed">
-        {letter.lines.map((line) => (
-          <li key={line} className="text-muted">
+        {letter.lines.map((line,index) => (
+          <li key={index} className="text-muted">
             {line}
           </li>
         ))}

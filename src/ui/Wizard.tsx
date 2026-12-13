@@ -20,6 +20,7 @@ import {
   gateFor,
   nextStep,
   previousStep,
+  loadSettings,
   saveSettings,
   sanitizeSettings,
   type ShopSettings,
@@ -56,7 +57,9 @@ function refusalCopy(kind: SecretKind): string {
 export default function Wizard({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<WizardStep>(1);
   const [businessName, setBusinessName] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [prior]=useState(()=>loadSettings(appStore()).settings);
+  const [autoRate,setAutoRate]=useState(()=>appStore().getItem('slip.settings.v1')?prior.autoRate:true);
+  const [currency, setCurrency] = useState(prior.currency);
   const [taxPercent, setTaxPercent] = useState('0');
   const [label, setLabel] = useState('Front counter');
   const [networkId, setNetworkId] = useState<NetworkId>('btc-signet');
@@ -113,12 +116,13 @@ export default function Wizard({ onDone }: { onDone: () => void }) {
   const settings: ShopSettings = useMemo(
     () =>
       sanitizeSettings({
+        ...prior,autoRate,
         businessName,
         currency,
         taxBps: Math.round(Number(taxPercent || '0') * 100),
         tipPresetsBps: [0, 1000, 1500, 2000],
       }).settings,
-    [businessName, currency, taxPercent],
+    [businessName, currency, taxPercent, prior,autoRate],
   );
 
   const state: WizardState = useMemo(
@@ -181,6 +185,7 @@ export default function Wizard({ onDone }: { onDone: () => void }) {
     } catch {
       /* nothing to clear */
     }
+    window.dispatchEvent(new Event('slip:settings-changed'));
     onDone();
   }
 
@@ -310,6 +315,7 @@ export default function Wizard({ onDone }: { onDone: () => void }) {
                 ))}
               </select>
             </label>
+            <label className="flex min-h-12 items-center gap-2 text-sm"><input type="checkbox" checked={autoRate} onChange={e=>setAutoRate(e.target.checked)} />Use live prices. Your feed or CoinGecko and backup price services see your IP, not your wallet.</label>
             <label className="block" htmlFor="wz-tax">
               <span className="eyebrow">Tax % (0 if none)</span>
               <input

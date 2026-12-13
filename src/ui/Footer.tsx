@@ -6,7 +6,7 @@
  * centred, which made it look like it belonged to a different site — so every measurement here
  * comes from the page's own container rather than from the viewport.
  *
- *  - **Nothing phones home** — the live count of requests to other servers, counted by the reader's
+ *  - **Outside requests** — the live count of requests to other servers, counted by the reader's
  *    own browser. It is the strongest claim slip makes, so it stays on the visible summary line
  *    with its number: folding the proof away must not fold away the proof.
  *  - **This build** — the version, today's book seal, whether this copy is online, the clip that
@@ -39,7 +39,7 @@ export default function Footer() {
       <details className="v2-foot-more" data-foot-more>
         <summary className="v2-foot-summary">
           <span className="v2-foot-summary-claim">
-            <span className="v2-foot-kicker">Nothing phones home</span>
+            <span className="v2-foot-kicker">Outside requests</span>
             <RequestCounter brief />
           </span>
           <span className="v2-foot-summary-tail">
@@ -49,8 +49,8 @@ export default function Footer() {
         </summary>
 
         <div className="v2-foot-wrap">
-          <section className="v2-foot-proof" aria-label="Nothing phones home">
-            <p className="v2-foot-kicker">Nothing phones home</p>
+          <section className="v2-foot-proof" aria-label="Outside requests">
+            <p className="v2-foot-kicker">Outside requests</p>
             <RequestCounter hero />
             <p className="v2-foot-note">
               slip itself ships no analytics, no fonts from elsewhere, no CDN, no cookies and no

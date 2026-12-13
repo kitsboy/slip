@@ -13,13 +13,13 @@ import { c0, c1, c3, c4, c6, c7, c15, c19, c24, c26, c36, c38 } from './classes'
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { resolveInvoice, sameInvoice, type Invoice } from '../core/orders';
 import ConfirmButton from './ConfirmButton';
-import { readReceipt } from '../core/digital-receipt';
+import { priceText, readReceipt } from '../core/digital-receipt';
 import { sequenceDay } from '../core/day-sequence';
 import { adoptDay, describeAdopt, exportDay, readDayBundle } from '../core/handoff';
 import { closeDay, dayFingerprint, unresolved, unclosedDays } from '../core/day-close';
 import { createLedger, fromWire } from '../core/ledger';
 import { createRepository } from '../core/accounts';
-import { closeReport, dayClose, daysWithSales, salesCsv, type SaleRow } from '../core/history';
+import { closeReport, dayClose, daysWithSales, grossPrices, salesCsv, type SaleRow } from '../core/history';
 import { findSales } from '../core/findsale';
 import {
   METHOD_LABEL,
@@ -60,7 +60,7 @@ function backupNudgeText(at: string | null): string {
 
 export default function History() {
   const ledger = useMemo(() => createLedger(appStore()), []);
-  const settings = useMemo(() => loadSettings(appStore()).settings, []);
+  const settings = loadSettings(appStore()).settings;
   const [version, setVersion] = useState(0);
   const todayIso = today();
   const [date, setDate] = useState(todayIso);
@@ -164,8 +164,7 @@ export default function History() {
     for (const row of seq.rows) byId.set(row.id, row.ordinal);
     return { ordinalOf: (id: string) => byId.get(id) ?? null, total: seq.total };
   }, [close.rows, date]);
-  /** The counter's coin, used wherever one number has to stand for the day. */
-  const dayCoin = close.coins[0] ?? 'btc';
+  const prices = useMemo(() => grossPrices(close.rows), [close.rows]);
   /** A day with two coins gets two numbers, never one blended sentence. */
   const perCoin = (pick: (t: (typeof close.byCoin)['btc']) => bigint) =>
     close.coins.map((c) => formatCoinAmount(pick(close.byCoin[c]), c)).join(' + ');
@@ -380,7 +379,7 @@ export default function History() {
   }
 
   function printClose(page: 'roll' | 'a4' = 'roll') {
-    const report = closeReport(close, settings.businessName, settings.currency);
+    const report = closeReport(close, settings.businessName);
     const rows = report.lines
       .map((line) => {
         const cut = line.indexOf(': ');
@@ -414,7 +413,8 @@ export default function History() {
           (r) =>
             `<tr class="sale"><td class="c0">${escapeHtml(r.at.slice(11, 16))}</td>` +
             `<td class="c1">${escapeHtml(r.receiptNumber ?? r.id)}</td>` +
-            `<td class="c2">${escapeHtml(formatCoinAmount(r.netAtoms, r.coin))}</td>` +
+            `<td class="c2">${escapeHtml(formatCoinAmount(r.netAtoms, r.coin))}` +
+            (r.price ? `<br><small>Asked: ${escapeHtml(priceText(r.price, r.coin))}</small>` : '') + '</td>' +
             `<td class="c3">${escapeHtml(r.rail)}</td>` +
             `<td class="c4">${
               sequence.ordinalOf(r.id) === null
@@ -563,6 +563,7 @@ export default function History() {
             {formatCoinAmount(close.netAtoms, close.coins[0] ?? 'btc')}
           </p>
         )}
+        {prices && <p className={c24}>Asked before refunds: {prices}</p>}
         {<span className="v2-rule v2-rule-tight" aria-hidden />}
         {close.cancelledCount > 0 && (
           <p className="mt-1 text-xs text-muted" data-cancelled>
@@ -708,15 +709,15 @@ export default function History() {
       <div className={`mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 v2-leaders`} data-books-rails>
         {(
           [
-            ['on-chain', close.byRail.onchain],
-            ['lightning', close.byRail.lightning],
-            ['manual', close.byRail.manual],
-            ['other', close.byRail.other],
-          ] as ReadonlyArray<readonly [string, bigint]>
+            ['on-chain', perCoin(t => t.byRail.onchain)],
+            ['lightning', perCoin(t => t.byRail.lightning)],
+            ['manual', perCoin(t => t.byRail.manual)],
+            ['other', perCoin(t => t.byRail.other)],
+          ] as const
         ).map(([k, v]) => (
           <div key={k} className={c7}>
             <span className="eyebrow">{k}</span>
-            <p className="figure mt-0.5 text-[11px]">{formatCoinAmount(v, dayCoin)}</p>
+            <p className="figure mt-0.5 text-[11px]">{v}</p>
           </div>
         ))}
       </div>
@@ -890,6 +891,7 @@ export default function History() {
                     ? ` · over by ${formatCoinAmount(row.overpaidAtoms, row.coin)}`
                     : ''}
                   {row.receiptNumber ?? row.id}
+                  {row.price && ` · Asked: ${priceText(row.price, row.coin)}`}
                 </p>
                 {row.refundedAtoms < row.atoms && (
                   <button

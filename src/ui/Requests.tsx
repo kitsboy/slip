@@ -9,6 +9,8 @@ import { c0, c4, c5, c6, c7, c8, c9, c10 } from './classes';
 
 import { useEffect, useMemo, useState } from 'react';
 import { createRepository, deriveForAccount, statusOf, type CounterAccount } from '../core/accounts';
+import { useMarketRate } from './useMarketRate';
+import { priceSale, SaleRate } from './SaleRate';
 import { createLedger } from '../core/ledger';
 import { burnInvoiceIndex, createInvoice } from '../core/orders';
 import EmptyState from './EmptyState';
@@ -21,7 +23,7 @@ import {
   type Cadence,
   type StandingRequest,
 } from '../core/requests';
-import { fiatToAtoms, formatFiat, formatSats, parseFiat, parseRate } from '../core/money';
+import { formatCoinAmount, formatFiat, parseFiat } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { paymentUri, renderQrSvg } from '../core/qr';
 import { store as appStore } from '../core/storage';
@@ -30,16 +32,22 @@ import AwaitingStrip from './AwaitingStrip';
 import Sheet from './Sheet';
 
 export default function Requests() {
-  const settings = useMemo(() => loadSettings(appStore()).settings, []);
+  const settings = loadSettings(appStore()).settings;
   const ledger = useMemo(() => createLedger(appStore()), []);
   const accounts = useMemo<CounterAccount[]>(() => createRepository(appStore()).load().accounts, []);
 
   const [label, setLabel] = useState('');
   const [walletId, setWalletId] = useState(accounts.find((a) => statusOf(a) === 'ready')?.id ?? '');
   const [amount, setAmount] = useState('');
+  useEffect(()=>{ setAmount('');setPricingRequest(null); },[settings.currency]);
   const [cadence, setCadence] = useState<Cadence>('monthly');
-  const [rate, setRate] = useState('');
-  const [showing, setShowing] = useState<{ request: StandingRequest; address: string; sats: bigint } | null>(null);
+  const [pricingRequest, setPricingRequest] = useState<StandingRequest | null>(null);
+  const coin = accounts.find((a) => a.id === (pricingRequest?.walletId ?? walletId))?.coin ?? 'btc';
+  const currency = pricingRequest?.currency ?? settings.currency;
+  const market = useMarketRate(coin, { ...settings, currency });
+  const [showing, setShowing] = useState<{
+    request: StandingRequest; address: string; sats: bigint; description: string; coin: typeof coin;
+  } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [refundsOpen, setRefundsOpen] = useState(false);
   const [booksRev, setBooksRev] = useState(0);
@@ -50,7 +58,7 @@ export default function Requests() {
   }, []);
 
   const data = useMemo(() => ledger.load(), [ledger, booksRev]);
-  const clock = budgetClock(data.invoices, data.requests);
+  const clock = budgetClock(data.invoices.filter(i=>i.currency===settings.currency), data.requests.filter(r=>r.currency===settings.currency));
 
   async function add() {
     const wallet = accounts.find((a) => a.id === walletId);
@@ -88,30 +96,30 @@ export default function Requests() {
       setNote('that wallet no longer exists');
       return;
     }
-    if (!rate.trim()) {
-      setNote('set a rate first — a request needs a sats amount to draw a QR');
+    if (wallet.coin !== coin || request.currency !== currency) {
+      setPricingRequest(request);
+      setNote(`Check the ${wallet.coin.toUpperCase()}/${request.currency} rate above, then show the QR again.`);
       return;
     }
     try {
-      const rateMinor = parseRate(rate, settings.currency);
-      const sats = fiatToAtoms({ minor: request.amountMinor, currency: request.currency }, rateMinor);
-      const created = await ledger.transaction(ledger => {
-      const book = ledger.book(wallet.id);
-      const created = createInvoice({
-        wallet,
-        book,
-        amountAtoms: sats,
-        amountMinor: request.amountMinor,
-        currency: request.currency,
-        rateMinorPerCoin: rateMinor,
-        buildAddress: (index) => deriveForAccount(wallet, index),
-        note: `request:${request.id}`,
+      const issued = await ledger.transaction(ledger => {
+        const price = priceSale(market, request.currency, request.amountMinor, wallet.coin);
+        const created = createInvoice({
+          wallet,
+          book: ledger.book(wallet.id),
+          amountAtoms: price.sats,
+          amountMinor: price.minor,
+          currency: price.currency,
+          rateMinorPerCoin: price.rateMinorPerCoin,
+          buildAddress: (index) => deriveForAccount(wallet, index),
+          note: `request:${request.id}`,
+        });
+        const invoice = { ...created.invoice, rateAt: price.rateAt };
+        ledger.setBook(wallet.id, burnInvoiceIndex(invoice, created.book));
+        ledger.putInvoice(invoice);
+        return { request, address: invoice.address, sats: price.sats, description: price.description, coin: wallet.coin };
       });
-      ledger.setBook(wallet.id, burnInvoiceIndex(created.invoice, created.book));
-      ledger.putInvoice(created.invoice);
-      return created;
-      });
-      setShowing({ request, address: created.invoice.address, sats });
+      setShowing(issued);
       setNote(null);
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'could not build the request');
@@ -150,7 +158,7 @@ export default function Requests() {
           <select
             id="rq-wallet"
             value={walletId}
-            onChange={(e) => setWalletId(e.target.value)}
+            onChange={(e) => { setPricingRequest(null); setWalletId(e.target.value); }}
             className={c4}
           >
             {accounts.map((a) => (
@@ -167,7 +175,7 @@ export default function Requests() {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             inputMode="decimal"
-            placeholder="900.00"
+            placeholder={settings.currency === 'JPY' ? '900' : '900.00'}
             className={c5}
           />
         </label>
@@ -184,17 +192,7 @@ export default function Requests() {
             <option value="monthly">Monthly</option>
           </select>
         </label>
-        <label className="block" htmlFor="rq-rate">
-          <span className="eyebrow">Rate per 1 BTC ({settings.currency})</span>
-          <input
-            id="rq-rate"
-            value={rate}
-            onChange={(e) => setRate(e.target.value)}
-            inputMode="decimal"
-            placeholder="60000.00"
-            className={c5}
-          />
-        </label>
+        <SaleRate id="rq-rate" coin={coin} currency={currency} market={market} auto={settings.autoRate} />
       </fieldset>
 
       <button
@@ -216,8 +214,8 @@ export default function Requests() {
 
       <dl className={`mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 v2-leaders`}>
         {[
-          ['In (30d)', formatSats(clock.in30dAtoms)],
-          ['Committed (30d)', formatFiat({ minor: clock.out30dAtoms, currency: settings.currency })],
+          ['In (30d)', formatFiat({minor:clock.inMinor,currency:settings.currency})],
+          ['Committed (30d)', formatFiat({ minor: clock.dueMinor, currency: settings.currency })],
           ['Runway', clock.runwayDays === null ? '—' : `${clock.runwayDays} days`],
           ['Due now', String(clock.dueNow)],
         ].map(([k, v]) => (
@@ -228,8 +226,7 @@ export default function Requests() {
         ))}
       </dl>
       <p className={c9}>
-        A blunt clock: completed takings over 30 days against requests due in the next 30. It is a
-        sanity check, not accounting.
+        Only {settings.currency}: gross sales in the last 30 days against requests due by the next 30 days. Runway compares those amounts, not your wallet balance.
       </p>
 
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
@@ -297,7 +294,7 @@ export default function Requests() {
                       className="v2-qr-box"
                       dangerouslySetInnerHTML={{
                         __html: renderQrSvg(
-                          paymentUri(accounts.find((a) => a.id === r.walletId)?.coin === 'ltc' ? 'litecoin' : 'bitcoin', {
+                          paymentUri(showing.coin === 'ltc' ? 'litecoin' : 'bitcoin', {
                             address: showing.address,
                             amountSats: showing.sats,
                             label: r.label,
@@ -311,8 +308,9 @@ export default function Requests() {
                         <AddressText address={showing.address} />
                       </p>
                       <p className="mt-1">
-                        <span className="figure text-ink">{formatSats(showing.sats)}</span> · {r.label}
+                        <span className="figure text-ink">{formatCoinAmount(showing.sats, showing.coin)}</span> · {showing.request.label}
                       </p>
+                      <p>{showing.description}</p>
                       <p className="mt-1 text-warn">
                         Pay the exact amount, on the {r.walletLabel} wallet&apos;s network. A fresh
                         address was reserved for this request.

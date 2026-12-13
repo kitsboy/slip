@@ -32,5 +32,14 @@ it('carries only customer fields in the fragment and validates them', () => {
   }
   const demo=receiptLink(invoice,'Shop','btc','https://example.com/',true,'btc-signet');
   expect(readReceipt(new URL(demo).hash)?.status).toContain('Simulated');
+  const yen = { ...invoice, currency: 'JPY', amountMinor: 1500n, rateMinorPerCoin: 15000000n };
+  const split = receiptLink(yen, 'Shop', 'btc', 'https://example.com/', false, 'btc-mainnet',
+    { invoice, coin: 'ltc', network: 'ltc-mainnet' });
+  history.replaceState(null, '/', new URL(split).hash);
+  const rendered = renderToStaticMarkup(createElement(DigitalReceipt));
+  expect(rendered).toContain('1,500 JPY');
+  expect(rendered).toContain('15,000,000 JPY/BTC');
+  expect(rendered).toContain('0.10 USD');
+  expect(readReceipt(new URL(split).hash.replace('JPY', 'XYZ'))).toBeNull();
   history.replaceState(null,'/','/');
 });

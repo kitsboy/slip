@@ -10,6 +10,7 @@
  *
  * Usage: node tests/e2e/range-refund.mjs [baseUrl]
  */
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 import { showPanel } from './_nav.mjs';
@@ -35,7 +36,7 @@ const cells = (line) => {
 
 const browser = await chromium.launch({ executablePath: chromePath(), args: ['--no-sandbox'] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, acceptDownloads: true });
-const page = await context.newPage();
+const page = await context.newPage(); await marketFixture(page);
 const errs = [];
 page.on('pageerror', (e) => errs.push(String(e)));
 

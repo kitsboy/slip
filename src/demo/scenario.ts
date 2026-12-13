@@ -61,6 +61,7 @@ export function demoScenario(now = new Date()): {
     const d = new Date(at);
     d.setUTCHours(hour, (i * 7) % 60, 0, 0);
     const amount = 350 + ((i * 137) % 2100);
+    const atoms = (BigInt(amount)*100_000_000n + 5_999_999n)/6_000_000n;
     const rail = i % 7 === 0 ? 'ln' : i % 11 === 0 ? 'manual' : 'chain';
     return {
       id: `inv_demo_${String(i).padStart(2, '0')}`,
@@ -68,10 +69,10 @@ export function demoScenario(now = new Date()): {
       walletLabel: rail === 'manual' ? 'Back bar' : 'Front counter',
       address: 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu',
       index: i,
-      amountAtoms: String(amount * 100),
+      amountAtoms: String(atoms),
       // A few arrived over the ask, including one today, so the demo shows what slip says when
       // that happens rather than describing it.
-      receivedAtoms: i % 13 === 0 ? String(amount * 100 + Math.round(amount * 100 * 0.08)) : null,
+      receivedAtoms: i % 13 === 0 ? String(atoms + (atoms * 8n + 50n) / 100n) : null,
       amountMinor: String(amount),
       currency: 'USD',
       rateMinorPerCoin: '6000000',
@@ -110,7 +111,7 @@ export function demoScenario(now = new Date()): {
       receiptFooter: 'Thank you — this is a demo',
       explorerUrl: '',
       rateEndpoint: '',
-      autoRate: false,
+      autoRate: true,
       staff: [{ name: 'Ana', walletId: 'w2' }],
       assist: {
         explainNumbers: true,
@@ -184,6 +185,12 @@ export function demoScenario(now = new Date()): {
 /** Write the demo shop into the demo drawer. Idempotent; never touches real keys. */
 export async function seedDemo(now = new Date()): Promise<void> {
   const s = store();
+  // Existing demo drawers predate market data. Upgrade once; later opt-outs stick.
+  if (!s.getItem('demo.market.v1')) {
+    const saved=s.getItem('slip.settings.v1');
+    if(saved){try { const old=JSON.parse(saved);s.setItem('slip.settings.v1',JSON.stringify({...old,autoRate:true})); }catch { /* Leave corrupt settings for recovery. */ }}
+    s.setItem('demo.market.v1','1');
+  }
   if (s.getItem('slip.accounts.v1')) return;
   const scenario = demoScenario(now);
   s.setItem('slip.accounts.v1', JSON.stringify(scenario.accounts));

@@ -49,15 +49,17 @@ import {
   formatCoinAmount,
   formatFiat,
   formatSats,
+  minorUnitsOf,
   parseFiat,
-  parseRate,
 } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { fetchAddressActivity, targetFor } from '../core/providers/esplora';
 import { paymentUri, renderQrSvg } from '../core/qr';
 import { cancelInvoice, takingsToday } from '../core/orders';
 import { formatProof, type ReceiptProof } from '../core/proof';
-import { fetchRate, requireFresh, type RateQuote } from '../core/providers/rates';
+import { useMarketRate } from './useMarketRate';
+import { ageQuote, type RateQuote } from '../core/providers/rates';
+import { MAX_MARKET_AGE } from '../core/providers/market';
 import { publishToDisplay, openCustomerDisplay } from './CustomerDisplay';
 import {
   closeTab,
@@ -99,17 +101,15 @@ interface CartLine {
 
 const POLL_MS = 10_000;
 
-/**
- * One rate request per minute per (coin, currency, endpoint).
- *
- * React's StrictMode mounts effects twice in development and a re-render can remount the
- * panel; without this the till would ask the same price feed several times a minute, which is
- * both a privacy leak and a way to get rate-limited at exactly the wrong moment.
- */
-const RATE_CACHE = new Map<string, { at: number; promise: Promise<RateQuote> }>();
+function expired(quote: RateQuote, now: Date): boolean {
+  return quote.stale || ageQuote(quote, now).stale ||
+    now.getTime() - Date.parse(quote.fetchedAt) > MAX_MARKET_AGE * 1000;
+}
 
 /** Parked sales and the last completed one, both local to this device. */
 const TABS_KEY = 'slip.tabs.v1';
+type TillTab = ParkedTab & { currency?: string };
+type TillSale = RepeatSale & { currency?: string };
 const LAST_SALE_KEY = 'slip.lastSale.v1';
 
 function qrSvg(text: string, scale = 8): string {
@@ -133,16 +133,6 @@ export default function Till() {
       setBusyCounter(!busyCounter);
     } catch { setStatus('Could not remember counter mode. Resolve the device save warning.'); }
   }
-  // The rate you last charged at. Offered back with its age on the face of it, never dressed up
-  // as a live quote — a shop should not re-type a number it already decided, nor trust a stale one.
-  const [rate, setRate] = useState(() => {
-    try {
-      const saved = appStore().getItem('rate:last');
-      return saved ? (JSON.parse(saved) as { value: string }).value : '';
-    } catch {
-      return '';
-    }
-  });
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [receipt, setReceipt] = useState<Invoice | null>(null);
   const [status, setStatus] = useState<string>('');
@@ -181,22 +171,6 @@ export default function Till() {
     return () => clearTimeout(timer);
   }, [receipt, settings.printWhenPaid]);
   const [staffId, setStaffId] = useState<string>('');
-  const [quote, setQuote] = useState<RateQuote | null>(null);
-  const [rateFailed, setRateFailed] = useState<string | null>(null);
-  /** The loading state of the price line. Without it a slow price source looks like a dead till. */
-  const [rateBusy, setRateBusy] = useState(false);
-  const [rateNote, setRateNote] = useState<string>(() => {
-    try {
-      const saved = appStore().getItem('rate:last');
-      if (!saved) return '';
-      const { at } = JSON.parse(saved) as { at?: string };
-      if (!at) return 'you set this last time';
-      const hours = Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 3_600_000));
-      return hours < 1 ? 'you set this less than an hour ago' : `you set this ${hours}h ago`;
-    } catch {
-      return '';
-    }
-  });
   const [proof, setProof] = useState<ReceiptProof | null>(null);
   /** A split sale's second leg: its own address, its own QR, its own status. */
   const [leg2, setLeg2] = useState<Invoice | null>(null);
@@ -215,16 +189,16 @@ export default function Till() {
   const [shift, setShift] = useState<OpenShift | null>(null);
   const [shiftBusy, setShiftBusy] = useState(false);
   const [shiftError, setShiftError] = useState<string | null>(null);
-  const [tabs, setTabs] = useState<ParkedTab[]>(() => {
+  const [tabs, setTabs] = useState<TillTab[]>(() => {
     try {
-      return JSON.parse(appStore().getItem(TABS_KEY) ?? '[]') as ParkedTab[];
+      return JSON.parse(appStore().getItem(TABS_KEY) ?? '[]') as TillTab[];
     } catch {
       return [];
     }
   });
-  const [lastSale, setLastSale] = useState<RepeatSale | null>(() => {
+  const [lastSale, setLastSale] = useState<TillSale | null>(() => {
     try {
-      return JSON.parse(appStore().getItem(LAST_SALE_KEY) ?? 'null') as RepeatSale | null;
+      return JSON.parse(appStore().getItem(LAST_SALE_KEY) ?? 'null') as TillSale | null;
     } catch {
       return null;
     }
@@ -234,6 +208,23 @@ export default function Till() {
 
   const ledger = useMemo<LedgerRepository>(() => createLedger(appStore()), []);
   const wallet = wallets.find((w) => w.id === walletId) ?? null;
+
+  const payee = tipJar && staffId ? wallets.find((w) => w.id === staffId) : wallet;
+  const coin = payee?.coin ?? wallet?.coin ?? 'btc';
+  const coinName = coin === 'ltc' ? 'Litecoin' : 'Bitcoin';
+  const { rate, setRate, quote, busy: rateBusy, error: rateFailed, refresh, manual } = useMarketRate(coin, settings);
+  const market = manual ? null : quote;
+  const stale = market && expired(market, new Date());
+  const rateMinor = parseFiatSafe(rate, settings.currency);
+  const validRate = rateMinor !== null && rateMinor > 0n && (manual ||
+    (market && !stale && market.currency === settings.currency && market.minorPerCoin === rateMinor));
+  // Expire the preview even when the counter is idle. Recheck on the press too (sleeping tabs).
+  useEffect(() => {
+    if (!market || stale || invoice) return;
+    const delay = Date.parse(market.fetchedAt) + MAX_MARKET_AGE * 1000 + 1 - Date.now();
+    const timer = window.setTimeout(() => setTick(n => n + 1), Math.max(0, delay));
+    return () => window.clearTimeout(timer);
+  }, [market, stale, invoice]);
 
   /** The coin a given wallet takes, falling back to the counter's own wallet. */
   const coinOf = (id?: string) => wallets.find((w) => w.id === id)?.coin ?? wallet?.coin ?? 'btc';
@@ -287,7 +278,18 @@ export default function Till() {
   useEffect(() => {
     reload();
     const onChange = () => reload();
-    const onSettings = () => setSettings(loadSettings(appStore()).settings);
+    const onSettings = () => {
+      const next = loadSettings(appStore()).settings;
+      if (next.currency !== settings.currency) {
+        // Catalog prices are unlabelled minor units. Never reinterpret an open cart as a new currency.
+        setCart([]);
+        setCustom('');
+        setUndone(null);
+        setPadOpen(false);
+        setStatus(`Currency changed to ${next.currency}. Cart cleared. Check item prices before selling; they are not converted.`);
+      }
+      setSettings(next);
+    };
     window.addEventListener('slip:settings-changed', onSettings);
     window.addEventListener('slip:data-changed', onChange);
     const onNet = () => setOnline(navigator.onLine);
@@ -298,9 +300,8 @@ export default function Till() {
       window.removeEventListener('slip:settings-changed', onSettings);
       window.removeEventListener('online', onNet);
       window.removeEventListener('offline', onNet);
-      if (poller.current) window.clearInterval(poller.current);
     };
-  }, [reload]);
+  }, [reload, settings.currency]);
 
   function invoiceCoin(i: Invoice): 'btc' | 'ltc' {
     return createRepository(appStore()).load().accounts.find(a => a.id === i.walletId)?.coin ?? 'btc';
@@ -392,63 +393,6 @@ export default function Till() {
     return () => window.removeEventListener('slip:swept', onSwept);
   }, []);
 
-  /**
-   * The rate, when the merchant asked slip to fetch one. The quote is stored with its age and
-   * refused once it is stale: selling against a ten-minute-old price is how a shop loses money
-   * to a quiet outage, and the UI must say so rather than quietly using it.
-   */
-  useEffect(() => {
-    const coin = wallet?.coin ?? 'btc';
-    if (!settings.autoRate) {
-      setQuote(null);
-      setRateNote('');
-      return;
-    }
-    const key = `${coin}|${settings.currency}|${settings.rateEndpoint}`;
-
-    // Deduplicate on the PROMISE rather than on the result: a remount that reaches here while
-    // the first request is still in flight must join it, not start a second one. Cancelling on
-    // unmount would otherwise throw the answer away and cost a second request.
-    let entry = RATE_CACHE.get(key);
-    if (!entry || Date.now() - entry.at > 60_000) {
-      entry = {
-        at: Date.now(),
-        promise: fetchRate({
-          coin,
-          currency: settings.currency,
-          ...(settings.rateEndpoint ? { endpoint: settings.rateEndpoint } : {}),
-        }),
-      };
-      RATE_CACHE.set(key, entry);
-    }
-
-    let cancelled = false;
-    setRateBusy(true);
-    const current = entry;
-    current.promise
-      .then((q) => {
-        if (cancelled) return;
-        setQuote(q);
-        setRate((prev) => prev.trim() || (Number(q.minorPerCoin) / 100).toFixed(2));
-        setRateFailed(null);
-        setRateBusy(false);
-        setRateNote(`fetched ${q.fetchedAt.slice(11, 16)} UTC from ${q.source}`);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        // A failed fetch must not stay cached as a failure: the next attempt deserves a try.
-        RATE_CACHE.delete(key);
-        setQuote(null);
-        setRateFailed(e instanceof Error ? e.message : 'the rate service did not answer');
-        setRateBusy(false);
-        setRateNote('');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [settings.autoRate, settings.currency, settings.rateEndpoint, wallet?.coin]);
-
   const visible = useMemo(() => {
     const filtered = category === 'All' ? items : items.filter((i) => i.category === category);
     return searchItems(filtered, query);
@@ -485,34 +429,33 @@ export default function Till() {
   const totals = useMemo(() => {
     if (!wallet) return null;
     const lines = cart.map((l) => ({
-      unitMinor: l.item.priceCurrency === 'SATS' ? l.item.priceMinor : l.item.priceMinor,
+      unitMinor: l.item.priceMinor,
       priceCurrency: l.item.priceCurrency,
       quantity: BigInt(l.quantity),
     }));
     const customMinor = custom.trim() ? parseFiatSafe(custom, settings.currency) : null;
+    if (custom.trim() && customMinor === null) return null;
     if (customMinor !== null)
       lines.push({ unitMinor: customMinor, priceCurrency: 'FIAT' as const, quantity: 1n });
     if (lines.length === 0) return null;
 
     try {
-      const rateMinor = rate.trim() ? parseRate(rate, settings.currency) : undefined;
       return computeTotals({
         currency: settings.currency,
         lines,
         ...(settings.taxBps > 0
           ? { tax: { rateBps: BigInt(settings.taxBps), inclusive: settings.taxInclusive } }
           : {}),
-        ...(rateMinor !== undefined ? { rateMinorPerCoin: rateMinor } : {}),
+        ...(validRate && rateMinor ? { rateMinorPerCoin: rateMinor } : {}),
       });
     } catch {
       return null;
     }
-  }, [cart, custom, rate, settings, wallet]);
+  }, [cart, custom, rateMinor, validRate, settings, wallet]);
 
   const chargeSats = useMemo(() => {
-    if (!totals || !rate.trim()) return null;
+    if (!totals || !validRate || !rateMinor) return null;
     try {
-      const rateMinor = parseRate(rate, settings.currency);
       return fiatToAtoms(
         { minor: totals.roundedTotalMinor, currency: settings.currency },
         rateMinor,
@@ -520,7 +463,7 @@ export default function Till() {
     } catch {
       return null;
     }
-  }, [totals, rate, settings.currency]);
+  }, [totals, rateMinor, validRate, settings.currency]);
 
   // Removing a line completely is destructive, so it leaves a way back for a moment.
   const [undone, setUndone] = useState<{ item: CatalogItem; quantity: number } | null>(null);
@@ -550,7 +493,8 @@ export default function Till() {
 
   function parkCurrent() {
     if (!wallet) return;
-    const draft: ParkedTab = {
+    const draft: TillTab = {
+      currency: settings.currency,
       id: `tab_${Date.now().toString(36)}`,
       label: '',
       lines: cart.map((l) => toTabLine(l.item, l.quantity)),
@@ -571,7 +515,11 @@ export default function Till() {
     setStatus('parked — tap it above to resume');
   }
 
-  function resumeTab(tab: ParkedTab) {
+  function resumeTab(tab: TillTab) {
+    if (tab.currency && tab.currency !== settings.currency) {
+      setStatus(`Switch back to ${tab.currency} to resume this sale.`);
+      return;
+    }
     const lines: CartLine[] = [];
     const missing: string[] = [];
     for (const line of tab.lines) {
@@ -592,6 +540,10 @@ export default function Till() {
 
   function repeatLast() {
     if (!repeatable(lastSale)) return;
+    if (lastSale.currency && lastSale.currency !== settings.currency) {
+      setStatus(`Switch back to ${lastSale.currency} to repeat this sale.`);
+      return;
+    }
     const lines: CartLine[] = [];
     for (const line of lastSale.lines) {
       const item = items.find((i) => i.id === line.itemId);
@@ -603,13 +555,6 @@ export default function Till() {
     setStatus('last sale loaded — check the total, then charge');
   }
 
-  // A demo shop has no rate to type and nobody to ask: prefill a plausible one so the walkthrough
-  // reaches a QR in two taps. It is still an ordinary, visible, editable field.
-  useEffect(() => {
-    // Matches the simulated quote, so the figure on screen is the figure that would be charged.
-    if (isDemo && rate.trim() === '') setRate('94000.00');
-  }, [rate]);
-
   async function charge() {
     if (isWriteFailed()) {
       setStatus(
@@ -617,45 +562,22 @@ export default function Till() {
       );
       return;
     }
-    // Before the sale exists, remember the rate it was priced at — with the moment, so next time
-    // the screen can say how old it is instead of implying it is fresh.
-    try {
-      const trimmed = rate.trim();
-      if (trimmed)
-        appStore().setItem(
-          'rate:last',
-          JSON.stringify({ value: trimmed, at: new Date().toISOString() }),
-        );
-    } catch {
-      /* private mode: the rate simply is not remembered */
-    }
     // Browsers only allow audio after a gesture. Prime it on the press that starts the sale, so the
     // cue that matters later is not the one the browser refuses.
     primeAudio();
-    // In tip-jar mode a named staff member's own wallet takes the money, so their tips land in
-    // their wallet and not the shop's. It is the same watch-only rule either way.
-    const payee = tipJar && staffId ? (wallets.find((w) => w.id === staffId) ?? wallet) : wallet;
-    if (!payee || !totals || chargeSats === null) return;
+    if (!payee || statusOf(payee) !== 'ready' || !totals || !chargeSats || !validRate || !rateMinor) return;
+    const now = new Date();
+    if (market && expired(market, now)) {
+      setTick(n => n + 1);
+      return;
+    }
+    // Both legs use the exact displayed price and original quote time, not the next poll.
+    const rateAt = market?.fetchedAt ?? now.toISOString();
     if (compareStopped) {
       setStatus(
         'The addresses did not match. Open Setup and check address 0/0. slip will not take a sale until they match.',
       );
       return;
-    }
-
-    // Nobody should have to open the till before their first customer. Not awaited: the sale is the
-    // important thing, and the log line is written beside it.
-    void ensureShiftOpen();
-
-    // A fetched rate that has gone stale is refused, not used: the merchant needs to see the
-    // price move before a customer is quoted it.
-    if (settings.autoRate && quote) {
-      try {
-        requireFresh(quote);
-      } catch (e) {
-        setStatus(e instanceof Error ? e.message : 'the rate is stale — refresh it first');
-        return;
-      }
     }
 
     // Split: a percentage of this sale is billed to a second wallet, with its own address.
@@ -670,12 +592,17 @@ export default function Till() {
       return BigInt(n);
     })();
     const leg2Atoms = leg2Wallet && pct > 0n ? (chargeSats * pct) / 100n : 0n;
-    if (leg2Atoms > 0n && leg2Atoms >= chargeSats) {
+    if (split && (!leg2Wallet || leg2Wallet.coin !== coin || statusOf(leg2Wallet) !== 'ready')) {
+      setStatus(`Choose another checked ${coinName} wallet for the split.`);
+      return;
+    }
+    if (split && (leg2Atoms <= 0n || leg2Atoms >= chargeSats)) {
       setStatus('a split needs two positive amounts — adjust the percentage');
       return;
     }
     const primaryAtoms = chargeSats - leg2Atoms;
 
+    void ensureShiftOpen();
     rememberRecoverySale({
       kind: 'unsubmitted cart',
       createdAt: new Date().toISOString(),
@@ -693,7 +620,6 @@ export default function Till() {
       // A rehearsal shows the real QR and the real flow, but reserves no index and writes no
       // books: a practice sale must not become a sale. The first address is used because it is
       // already public to the merchant and nothing new is revealed.
-      const now = new Date();
       setInvoice({
         id: `inv_rehearsal_${now.getTime().toString(36)}`,
         walletId: payee.id,
@@ -703,8 +629,8 @@ export default function Till() {
         amountAtoms: chargeSats,
         amountMinor: totals.roundedTotalMinor,
         currency: settings.currency,
-        rateMinorPerCoin: parseRate(rate, settings.currency),
-        rateAt: now.toISOString(),
+        rateMinorPerCoin: rateMinor,
+        rateAt,
         lines: [],
         createdAt: now.toISOString(),
         expiresAt: new Date(now.getTime() + 15 * 60_000).toISOString(),
@@ -730,6 +656,7 @@ export default function Till() {
 
     try {
       const { created, secondInvoice } = await ledger.transaction((ledger) => {
+        if (market && expired(market, new Date())) throw new Error('Price expired. Refresh or type a price in Tools.');
         const book = ledger.book(payee.id);
         const created = createInvoice({
           wallet: payee,
@@ -737,7 +664,7 @@ export default function Till() {
           amountAtoms: primaryAtoms,
           amountMinor: (totals.roundedTotalMinor * primaryAtoms) / chargeSats,
           currency: settings.currency,
-          rateMinorPerCoin: parseRate(rate, settings.currency),
+          rateMinorPerCoin: rateMinor,
           lines,
           buildAddress: (index) => deriveForAccount(payee, index),
           note: tipJar
@@ -747,7 +674,7 @@ export default function Till() {
         // The address is about to reach a payer, so the index is burned now — not at
         // creation, so an abandoned cart never consumes one.
         ledger.setBook(payee.id, burnInvoiceIndex(created.invoice, created.book));
-        ledger.putInvoice(created.invoice);
+        ledger.putInvoice({ ...created.invoice, rateAt });
         // In the demo the explorer is simulated: it needs to know the amount so it can "confirm"
         // after a few seconds and the walkthrough can show the whole sequence.
         let secondInvoice: Invoice | null = null;
@@ -759,12 +686,12 @@ export default function Till() {
             amountMinor:
               totals.roundedTotalMinor - (totals.roundedTotalMinor * primaryAtoms) / chargeSats,
             currency: settings.currency,
-            rateMinorPerCoin: parseRate(rate, settings.currency),
+            rateMinorPerCoin: rateMinor,
             buildAddress: (index) => deriveForAccount(leg2Wallet, index),
             note: `split with ${payee.label}`,
           });
           ledger.setBook(leg2Wallet.id, burnInvoiceIndex(second.invoice, second.book));
-          ledger.putInvoice(second.invoice);
+          ledger.putInvoice({ ...second.invoice, rateAt });
           // Both legs are real addresses to the payer, so both must be registered: an unregistered
           // leg used to fall back to a made-up 100,000 sats, or hang for ever on 'waiting'.
           secondInvoice = second.invoice;
@@ -1208,7 +1135,8 @@ export default function Till() {
     if (receipt) {
       // Remember what was sold, so the next identical order is one tap. Local only.
       if (cart.length > 0 || custom.trim() !== '') {
-        const sale: RepeatSale = {
+        const sale: TillSale = {
+          currency: receipt.currency,
           lines: cart.map((l) => toTabLine(l.item, l.quantity)),
           custom,
           totalMinor: receipt.amountMinor.toString(),
@@ -1424,7 +1352,7 @@ export default function Till() {
               </button>
 
               <p className="mt-3 text-xs leading-relaxed text-warn">
-                · Pay the exact amount, on the <span className="text-ink">{wallet?.networkId}</span>{' '}
+                · Pay the exact amount, on the <span className="text-ink">{invoiceNetwork(invoice)}</span>{' '}
                 network.
                 {!online && (
                   <span className="text-bad"> · Offline: detection paused, money is not lost.</span>
@@ -1445,15 +1373,16 @@ export default function Till() {
                 </ul>
               </details>
 
-              <p className={c6}>
-                {formatFiat({ minor: invoice.amountMinor, currency: invoice.currency })} at the rate
-                you entered
-                {invoice.rateAt ? ` · rate read ${invoice.rateAt.slice(11, 16)} UTC` : ''}
-              </p>
             </div>
           </div>
         )}
 
+        {shown.rateMinorPerCoin !== null && (
+          <p className={c6}>
+            Locked price: {formatFiat({ minor: shown.rateMinorPerCoin, currency: shown.currency })} per {coinOf(shown.walletId).toUpperCase()}
+            {shown.rateAt ? ` · ${shown.rateAt.slice(11, 16)} UTC` : ''}
+          </p>
+        )}
         <p className="v2-notice" data-payment-next>{paymentGuidance(invoice, invoiceCoin(invoice))}{leg2 && <span className="block" data-leg2-guidance>{leg2.walletLabel}: {paymentGuidance(leg2, invoiceCoin(leg2))}</span>}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button
@@ -1674,6 +1603,7 @@ export default function Till() {
   }
 
   // --- sale building --------------------------------------------------------
+  const blocked = !wallet || !payee || statusOf(payee) !== 'ready' || !totals || !chargeSats || compareStopped;
   const cats = ['All', ...categories(items)];
   const walletTakings = wallet ? takingsToday(ledger.load().invoices, wallet.id) : 0n;
 
@@ -1790,8 +1720,8 @@ export default function Till() {
                           >
                             {tabLabel(tab)} ·{' '}
                             {formatFiat({
-                              minor: tabSubtotalMinor(tab),
-                              currency: settings.currency,
+                              minor: tabSubtotalMinor({ ...tab, custom: '' }) + (parseFiatSafe(tab.custom, tab.currency ?? settings.currency) ?? 0n),
+                              currency: tab.currency ?? settings.currency,
                             })}
                           </button>
                           <button
@@ -1862,6 +1792,7 @@ export default function Till() {
                     <button type="button" className="btn btn-secondary" onClick={() => setPadOpen(true)}>Keypad</button>
                     <a className="btn btn-secondary" href="#tl-cart" onClick={e => { e.preventDefault(); document.getElementById('tl-cart')?.focus(); }}>Edit sale</a>
                     <ScanToCart
+                      key={settings.currency}
                       items={items}
                       currency={settings.currency}
                       onPick={addLine}
@@ -1944,7 +1875,7 @@ export default function Till() {
                 {
                   <label className="v2-price mt-2 block" htmlFor="tl-rate">
                     <span className="eyebrow">
-                      What one {wallet?.coin === 'ltc' ? 'Litecoin' : 'Bitcoin'} is worth
+                      What one {coinName} is worth
                     </span>
                     <span className="v2-price-in">
                       <input
@@ -1961,8 +1892,8 @@ export default function Till() {
                           if (charge && !charge.disabled) charge.focus();
                         }}
                         inputMode="decimal"
-                        placeholder="60000.00"
-                        aria-label={`What one ${wallet?.coin === 'ltc' ? 'Litecoin' : 'Bitcoin'} is worth (${settings.currency})`}
+                        placeholder="Enter price"
+                        aria-label={`What one ${coinName} is worth (${settings.currency})`}
                       />
                       <span className="v2-unit" aria-hidden>
                         {settings.currency}
@@ -1970,6 +1901,12 @@ export default function Till() {
                     </span>
                   </label>
                 }
+                {settings.autoRate && (
+                  <button type="button" className="btn btn-secondary mt-1" disabled={rateBusy}
+                    onClick={() => void refresh()}>
+                    {rateBusy ? 'Refreshing…' : manual ? 'Use live price' : 'Refresh price'}
+                  </button>
+                )}
                 <div className={c25}>
                   <label className="block" htmlFor="tl-custom">
                     <span className="eyebrow">
@@ -1981,7 +1918,7 @@ export default function Till() {
                         value={custom}
                         onChange={(e) => setCustom(e.target.value)}
                         inputMode="decimal"
-                        placeholder="12.50"
+                        placeholder={minorUnitsOf(settings.currency) === 0 ? '12' : '12.50'}
                         className={c5}
                       />
                       {
@@ -2069,13 +2006,13 @@ export default function Till() {
                       <span className="eyebrow">Second wallet</span>
                       <select
                         id="tl-split-wallet"
-                        value={splitWalletId}
+                        value={wallets.some(w => w.id === splitWalletId && w.coin === coin && w.id !== payee?.id && statusOf(w) === 'ready') ? splitWalletId : ''}
                         onChange={(e) => setSplitWalletId(e.target.value)}
                         className={c4}
                       >
                         <option value="">— choose —</option>
                         {wallets
-                          .filter((w) => w.id !== walletId)
+                          .filter((w) => w.id !== payee?.id && w.coin === coin && statusOf(w) === 'ready')
                           .map((w) => (
                             <option key={w.id} value={w.id}>
                               {w.label}
@@ -2097,7 +2034,7 @@ export default function Till() {
                 )}
               </details>
 
-              {rateBusy && !rateNote && !rateFailed && (
+              {rateBusy && !manual && (
                 // The loading state of the price line. A price source that is slow is not a broken till,
                 // and silence in this spot used to read as one.
                 <p
@@ -2109,25 +2046,25 @@ export default function Till() {
                   <span>Asking the price source… you can still type a rate in Tools.</span>
                 </p>
               )}
-              {rateNote && (
+              {(manual || market) && (
                 <p className="mt-1 flex items-center gap-2 text-[11px] text-muted">
-                  {quote && settings.assist.freshnessRings && (
-                    <FreshnessRing fetchedAt={quote.fetchedAt} />
+                  {market && settings.assist.freshnessRings && (
+                    <FreshnessRing fetchedAt={market.fetchedAt} />
                   )}
-                  <span>{rateNote}</span>
+                  <span>{market ? `${stale ? 'Expired · ' : ''}fetched ${market.fetchedAt.slice(11, 16)} UTC from ${market.source}` : 'Manual price'}</span>
                 </p>
               )}
-              {rateFailed && (
+              {rateFailed && !manual && !rateBusy && (
                 <Failure
-                  coin={wallet?.coin === 'ltc' ? 'Litecoin' : 'Bitcoin'}
+                  coin={coinName}
                   kind={
                     rateFailed === 'offline' || /network|fetch|offline/i.test(rateFailed)
                       ? 'network'
                       : 'rate'
                   }
-                  what="The price service did not answer, so slip has no rate to price this sale with."
-                  safe="Nothing was taken. A rate is only a number for the receipt — no money moves on it."
-                  next="Type the rate yourself in Tools, or open Setup and point slip at a different price source."
+                  what="Could not refresh the price."
+                  safe="Existing invoices keep their original price."
+                  next="Refresh or type a price in Tools."
                   detail={rateFailed}
                 />
               )}
@@ -2188,7 +2125,8 @@ export default function Till() {
                 >
                   <span className="flex-1">
                     {undone.item.name} removed — {undone.quantity} ×{' '}
-                    {formatFiat({ minor: undone.item.priceMinor, currency: settings.currency })}
+                    {undone.item.priceCurrency === 'SATS' ? formatSats(undone.item.priceMinor)
+                      : formatFiat({ minor: undone.item.priceMinor, currency: settings.currency })}
                   </span>
                   <button
                     type="button"
@@ -2230,7 +2168,7 @@ export default function Till() {
                   </p>
                   {
                     <p className="v2-rate-line">
-                      Price used: {rate.trim() === '' ? 'not set' : `${rate} ${settings.currency}`}
+                      Price used: {validRate ? `${rate} ${settings.currency}` : 'not set'}
                     </p>
                   }
                 </div>
@@ -2255,7 +2193,7 @@ export default function Till() {
                       <>
                         <span className="v2-sats">
                           <span className="v2-roll" key={String(chargeSats)}>
-                            <Explain id="charge">≈ {formatCoinAmount(chargeSats, wallet?.coin ?? 'btc')}</Explain>
+                            <Explain id="charge">≈ {formatCoinAmount(chargeSats, coin)}</Explain>
                           </span>
                         </span>
                         <span className="v2-fiat">
@@ -2267,19 +2205,16 @@ export default function Till() {
                       </>
                     ) : (
                       <>
-                        <span className="v2-sats">{formatCoinAmount(0n, wallet?.coin ?? 'btc')}</span>
-                        <span className="v2-fiat">0.00 {settings.currency}</span>
+                        <span className="v2-sats">{formatCoinAmount(0n, coin)}</span>
+                        <span className="v2-fiat">{formatFiat({ minor: totals?.roundedTotalMinor ?? 0n, currency: settings.currency })}</span>
                       </>
                     )}
                   </p>
                 }
                 {
                   <p className="v2-rate-line">
-                    {rate.trim() === ''
-                      ? wallet?.coin === 'ltc'
-                        ? 'Litecoin price not set'
-                        : 'Bitcoin price not set'
-                      : `${rate} ${settings.currency} per ${wallet?.coin === 'ltc' ? 'Litecoin' : 'Bitcoin'}`}
+                    {stale ? 'Price expired' : !validRate ? `${coinName} price not set`
+                      : `${rate} ${settings.currency} per ${coinName}${manual ? ' · manual' : ''}`}
                   </p>
                 }
                 {/* Refused is not the same as absent. A disabled button cannot be reached by a keyboard or
@@ -2290,24 +2225,24 @@ export default function Till() {
                   type="button"
                   id="tl-charge"
                   onClick={() => {
-                    if (!wallet || !totals || chargeSats === null || compareStopped) return;
+                    if (blocked) return;
                     charge();
                   }}
                   aria-disabled={
-                    !wallet || !totals || chargeSats === null || compareStopped || undefined
+                    blocked || undefined
                   }
                   aria-describedby={
-                    !wallet || !totals || chargeSats === null || compareStopped
+                    blocked
                       ? 'tl-charge-blocker'
                       : undefined
                   }
                   className={`btn btn-primary flex-1 sm:flex-none v2-charge${
-                    !wallet || !totals || chargeSats === null || compareStopped ? ' v2-blocked' : ''
+                    blocked ? ' v2-blocked' : ''
                   }`}
                 >
                   {settings.assist.rehearsal ? 'Rehearse' : 'Charge'}
                   {totals && chargeSats !== null && (
-                    <span className="sr-only"> {formatSats(chargeSats)}</span>
+                    <span className="sr-only"> {formatCoinAmount(chargeSats, coin)}</span>
                   )}
                 </button>
                 <button
@@ -2325,10 +2260,10 @@ export default function Till() {
                   Customer screen
                 </button>
                 <span className="text-[11px] text-muted">
-                  today on this wallet: <span className="figure">{formatSats(walletTakings)}</span>
+                  today on this wallet: <span className="figure">{formatCoinAmount(walletTakings, wallet?.coin)}</span>
                 </span>
                 {/* A greyed button with no reason is a dead end. Say what is missing, and where. */}
-                {(!wallet || !totals || chargeSats === null || compareStopped) && (
+                {(blocked) && (
                   <div className="w-full" id="tl-charge-blocker" data-charge-blocker>
                     {compareStopped ? (
                       <Failure
@@ -2337,7 +2272,7 @@ export default function Till() {
                         safe="Nothing was taken and nothing was sent. slip is watch-only, so a wrong match cannot move money — it can only mislabel a payment."
                         next="Open Setup, Wallets, and check that the wallet you added is the one you meant. There is no skip."
                       />
-                    ) : !wallet ? (
+                    ) : !payee || statusOf(payee) !== 'ready' ? (
                       <Failure
                         kind="wallet"
                         what="No wallet is attached to this till, so slip has no address to show a customer."
@@ -2346,9 +2281,12 @@ export default function Till() {
                       />
                     ) : (
                       <p className="text-xs text-warn">
-                        {!totals
-                          ? 'Add an item or type an amount first.'
-                          : 'Set what one Bitcoin is worth first.'}
+                        {stale ? 'Price expired. Refresh or type a price in Tools.'
+                          : custom.trim() && parseFiatSafe(custom, settings.currency) === null
+                            ? `Check the custom amount in ${settings.currency}.`
+                            : !cart.length && !custom.trim() ? 'Add an item or type an amount first.'
+                              : !validRate ? `Set what one ${coinName} is worth first. Open Tools to enter a checked price.`
+                                : 'Check the sale total. It must be positive.'}
                       </p>
                     )}
                   </div>
@@ -2363,6 +2301,7 @@ export default function Till() {
           </div>
 
           <AmountPad
+            key={settings.currency}
             currency={settings.currency}
             open={padOpen}
             onClose={() => setPadOpen(false)}

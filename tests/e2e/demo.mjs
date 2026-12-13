@@ -6,6 +6,7 @@
  * Usage: node tests/e2e/demo.mjs [baseUrl]
  */
 
+import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
 import { chromePath } from './_chrome.mjs';
 
@@ -13,7 +14,7 @@ const BASE = process.argv[2] ?? 'http://127.0.0.1:4181/';
 const CHROME = chromePath();
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
 const context = await browser.newContext({ viewport: { width: 430, height: 1400 } });
-const page = await context.newPage();
+const page = await context.newPage(); await marketFixture(page);
 
 let failures = 0;
 const check = (n, ok, d = '') => {
@@ -41,8 +42,8 @@ check('the demo announces itself', /DEMO — a pretend shop/i.test(await body())
 await page.locator('button:has-text("Espresso")').first().click();
 await page.waitForTimeout(200);
 const rate = await page.locator('#tl-rate').inputValue();
-// The prefill now matches the simulated quote (94,000), so the figure shown is the figure charged.
-check('the demo fills a rate so nobody has to type one', rate.startsWith('94000'), rate);
+await page.locator('[data-market=current]').waitFor();
+check('the demo fills a rate so nobody has to type one', rate === '51234.56', rate);
 
 await page.getByRole('button', { name: /^charge/i }).click();
 await page.waitForSelector('text=Pay exactly');
@@ -61,7 +62,7 @@ const keys = await page.evaluate(() => Object.keys(window.localStorage));
 check('demo data lives in its own drawer', keys.some((k) => k.startsWith('slip.demo.')), keys.join(','));
 check('no real shop data was created by the demo', !keys.includes('slip.accounts.v1') && !keys.includes('slip.ledger.v1'), keys.join(','));
 
-check('the demo never reached the internet', external.length === 0, external.slice(0, 3).join(' | '));
+check('only price tables leave the demo', external.length > 0 && external.every(url=>url.startsWith('https://api.coingecko.com/api/v3/simple/price?')), external.slice(0, 3).join(' | '));
 check('no runtime errors from slip', errs.length === 0, errs.join(' | '));
 
 // Leaving wipes the demo drawer and returns to the real app.

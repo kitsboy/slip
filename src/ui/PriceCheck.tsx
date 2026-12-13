@@ -8,6 +8,9 @@ import { c0, c4, c5, c8, c16, c22, c40 } from './classes';
  * described: every figure below comes from `core/money.ts`, integer-only.
  */
 
+import { useMarketRate } from './useMarketRate';
+import {loadSettings} from '../core/settings';
+import {store} from '../core/storage';
 import { useMemo, useState } from 'react';
 import {
   computeTotals,
@@ -22,9 +25,10 @@ import { CURRENCIES } from '../core/currencies';
 const COMMON = ['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'JPY', 'CHF', 'MXN', 'KWD', 'VND'];
 
 export default function PriceCheck() {
-  const [price, setPrice] = useState('4.50');
-  const [currency, setCurrency] = useState('USD');
-  const [rate, setRate] = useState('60000.00');
+  const {settings}=loadSettings(store());
+  const [price, setPrice] = useState(settings.currency==='JPY'?'450':'4.50');
+  const [currency, setCurrency] = useState(settings.currency);
+  const {rate,setRate,quote,manual,refresh}=useMarketRate('btc',{...settings,currency});
   const [taxBps, setTaxBps] = useState('0');
   const [tipBps, setTipBps] = useState('0');
 
@@ -89,7 +93,7 @@ export default function PriceCheck() {
         </label>
         <label className="block" htmlFor="pc-rate">
           <span className={c22}>
-            Rate (per 1 BTC)
+            Rate (per 1 BTC) · {manual?'manual':quote?.source??'enter rate'}
           </span>
           <input
             id="pc-rate"
@@ -100,6 +104,7 @@ export default function PriceCheck() {
             className={c5}
           />
         </label>
+        {settings.autoRate && <button type="button" className="min-h-12 text-accent" onClick={refresh}>Refresh calculator rate</button>}
         <label className="block" htmlFor="pc-tax">
           <span className={c22}>Tax (bps)</span>
           <input

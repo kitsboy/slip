@@ -8,24 +8,29 @@ import { c0, c5, c9, c11, c12, c13, c14 } from './classes';
  * whole app is built on.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useMarketRate } from './useMarketRate';
+import { priceSale, SaleRate } from './SaleRate';
 import { createLedger } from '../core/ledger';
 import { checkSilentPaymentAddress, silentPaymentCapability, silentPaymentUri } from '../core/silentpay';
-import { fiatToAtoms, formatFiat, formatSats, parseFiat, parseRate } from '../core/money';
+import { formatFiat, formatSats, parseFiat } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { renderQrSvg } from '../core/qr';
 import { ScanField } from './Scan';
 import { store as appStore } from '../core/storage';
 
 export default function SilentPay() {
-  const settings = useMemo(() => loadSettings(appStore()).settings, []);
+  const settings = loadSettings(appStore()).settings;
   const ledger = useMemo(() => createLedger(appStore()), []);
   const cap = silentPaymentCapability();
 
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
-  const [rate, setRate] = useState('');
-  const [shown, setShown] = useState<{ uri: string; sats: bigint; minor: bigint } | null>(null);
+  useEffect(()=>{ setAmount(''); },[settings.currency]);
+  const market = useMarketRate('btc', settings);
+  const [shown, setShown] = useState<(ReturnType<typeof priceSale> & {
+    uri: string; address: string; network: 'testnet' | 'mainnet'; createdAt: string;
+  }) | null>(null);
   const [note, setNote] = useState<{ kind: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
 
   const check = address.trim() ? checkSilentPaymentAddress(address) : null;
@@ -38,9 +43,11 @@ export default function SilentPay() {
     }
     try {
       const minor = parseFiat(amount, settings.currency).minor;
-      if (!rate.trim()) throw new Error('set a rate, or nothing can be priced in sats');
-      const sats = fiatToAtoms({ minor, currency: settings.currency }, parseRate(rate, settings.currency));
-      setShown({ uri: silentPaymentUri(address, sats), sats, minor });
+      const price = priceSale(market, settings.currency, minor);
+      setShown({
+        ...price, uri: silentPaymentUri(address, price.sats), address: address.trim(),
+        network: c.network === 'btc-testnet' ? 'testnet' : 'mainnet', createdAt: new Date().toISOString(),
+      });
       setNote(null);
     } catch (e) {
       setNote({ kind: 'bad', text: e instanceof Error ? e.message : 'could not price that sale' });
@@ -52,17 +59,17 @@ export default function SilentPay() {
     const now = new Date();
     const invoice = {
       id: `inv_sp_${now.getTime().toString(36)}`,
-      walletId: 'sp1:' + address.slice(0, 16),
+      walletId: 'sp1:' + shown.address.slice(0, 16),
       walletLabel: 'Silent Payments',
-      address,
+      address: shown.address,
       index: null,
       amountAtoms: shown.sats,
       amountMinor: shown.minor,
-      currency: settings.currency,
-      rateMinorPerCoin: null,
-      rateAt: now.toISOString(),
+      currency: shown.currency,
+      rateMinorPerCoin: shown.rateMinorPerCoin,
+      rateAt: shown.rateAt,
       lines: [],
-      createdAt: now.toISOString(),
+      createdAt: shown.createdAt,
       expiresAt: now.toISOString(),
       status: 'complete' as const,
       seenAt: null,
@@ -110,21 +117,11 @@ export default function SilentPay() {
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             inputMode="decimal"
-            placeholder="12.50"
+            placeholder={settings.currency === 'JPY' ? '1250' : '12.50'}
             className={c5}
           />
         </label>
-        <label className="block" htmlFor="sp-rate">
-          <span className="eyebrow">Rate per 1 BTC ({settings.currency})</span>
-          <input
-            id="sp-rate"
-            value={rate}
-            onChange={(e) => setRate(e.target.value)}
-            inputMode="decimal"
-            placeholder="60000.00"
-            className={c5}
-          />
-        </label>
+        <SaleRate id="sp-rate" currency={settings.currency} market={market} auto={settings.autoRate} />
       </div>
 
       <button
@@ -149,9 +146,10 @@ export default function SilentPay() {
           />
           <div className={c14}>
             <p className="figure text-sm text-ink">{formatSats(shown.sats)}</p>
-            <p>{formatFiat({ minor: shown.minor, currency: settings.currency })} · sp1 destination</p>
+            <p>{formatFiat({ minor: shown.minor, currency: shown.currency })} · sp1 destination</p>
+            <p>{shown.description}</p>
             <p className="mt-1 text-warn">
-              Pay on the {check?.network === 'btc-testnet' ? 'testnet' : 'mainnet'} network, exact amount.
+              Pay on the {shown.network} network, exact amount.
               The customer&apos;s wallet derives a fresh one-time address from this — that is the privacy
               Silent Payments buys.
             </p>

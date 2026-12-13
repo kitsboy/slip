@@ -12,7 +12,9 @@
 import type { Invoice } from './orders';
 import type { Refund } from './refunds';
 
+import { formatCoinAmount } from './money';
 export interface LetterInput {
+  readonly coin?: 'btc'|'ltc';
   readonly invoices: readonly Invoice[];
   readonly refunds: readonly Refund[];
   readonly parkedTabs: number;
@@ -30,6 +32,7 @@ export interface Letter {
 const DAY = 86_400_000;
 
 export function weeklyLetter(input: LetterInput): Letter {
+  const fmt=(amount:bigint)=>input.coin==='ltc'?formatCoinAmount(amount,'ltc'):`${amount} sats`;
   const now = input.now ?? new Date();
   const start = new Date(now.getTime() - 7 * DAY);
   const startIso = start.toISOString();
@@ -56,12 +59,12 @@ export function weeklyLetter(input: LetterInput): Letter {
   lines.push(
     week.length === 0
       ? 'No sales this week — the books are empty, which is its own kind of information.'
-      : `${week.length} sale${week.length === 1 ? '' : 's'}, ${net} sats net after refunds.`,
+      : `${week.length} sale${week.length === 1 ? '' : 's'}, ${fmt(net)} net after refunds.`,
   );
-  if (refunded > 0n) lines.push(`Refunds: ${refunded} sats recorded (slip moved nothing — you did).`);
+  if (refunded > 0n) lines.push(`Refunds: ${fmt(refunded)} recorded (slip moved nothing — you did).`);
   if (manual.length > 0) {
     lines.push(
-      `${manual.length} sale${manual.length === 1 ? '' : 's'} confirmed by a human rather than observed: that is ${manual.reduce((s, i) => s + i.amountAtoms, 0n)} sats of your own word.`,
+      `${manual.length} sale${manual.length === 1 ? '' : 's'} confirmed by a human rather than observed: that is ${fmt(manual.reduce((s, i) => s + i.amountAtoms, 0n))} of your own word.`,
     );
   }
   if (busiest) lines.push(`Busiest hour: ${String(busiest[0]).padStart(2, '0')}:00 UTC, ${busiest[1]} sale${busiest[1] === 1 ? '' : 's'}.`);
