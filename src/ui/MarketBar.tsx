@@ -1,9 +1,26 @@
 import { useMarketRate } from './useMarketRate';
-import type { ShopSettings } from '../core/settings';
+import { loadSettings, saveSettings, type ShopSettings } from '../core/settings';
+import { store } from '../core/storage';
+import { useState } from 'react';
 import { formatFiat } from '../core/money';
 export default function MarketBar({ settings }: { settings: ShopSettings }) {
   const { quote, busy, error, refresh } = useMarketRate('btc', settings);
   const { currency, autoRate } = settings;
+  const [warning, setWarning] = useState('');
+  function enable() {
+    const current = loadSettings(store());
+    if (
+      current.warnings.length ||
+      current.settings.rateEndpoint ||
+      current.settings.currency !== currency
+    ) {
+      setWarning('Check your saved feed and currency in Settings first.');
+      return;
+    }
+    saveSettings(store(), { ...current.settings, autoRate: true });
+    setWarning('');
+    window.dispatchEvent(new Event('slip:settings-changed'));
+  }
   return (
     <div
       data-market={quote ? 'current' : autoRate ? 'waiting' : 'manual'}
@@ -24,13 +41,24 @@ export default function MarketBar({ settings }: { settings: ShopSettings }) {
                   : 'Manual pricing'}
           </strong>
         </div>
-        <div className="text-xs text-muted break-all">
+        <div className="text-xs text-muted break-words">
           {quote
             ? `${quote.source} · ${new Date(quote.fetchedAt).toLocaleTimeString()} · ${quote.ageSeconds}s ago`
-            : (error ?? 'Turn on “Fetch the rate for me” in Settings.')}
+            : (error ??
+              (autoRate
+                ? 'Checking price…'
+                : warning ||
+                  (settings.rateEndpoint
+                    ? 'Check your custom feed in Settings.'
+                    : 'Online price services see your IP, not your wallet.')))}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
+        {!autoRate && !settings.rateEndpoint && (
+          <button type="button" className="btn btn-primary" onClick={enable}>
+            Use live prices
+          </button>
+        )}
         {autoRate && (
           <button
             type="button"

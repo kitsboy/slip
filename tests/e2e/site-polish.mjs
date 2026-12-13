@@ -50,7 +50,7 @@ for (const theme of ['dark', 'light']) {
       const bg = getComputedStyle(el).backgroundColor;
       return { bg, expected: getComputedStyle(document.documentElement).getPropertyValue('--v2-acc').trim(), primaries: [...document.querySelectorAll('#money button')].filter(b => b.getClientRects().length && getComputedStyle(b).backgroundColor === bg).length };
     });
-    check(`${theme}/${width}: request has one brass primary`, brass.bg === 'rgb(240, 163, 42)' && brass.primaries === 1, brass);
+    check(`${theme}/${width}: request has one brass primary`, brass.bg === `rgb(${brass.expected.slice(1).match(/../g).map(n=>parseInt(n,16)).join(', ')})` && brass.primaries === 1, brass);
     // Largest built-in text setting applied through the real Settings control.
     const text = page.locator('#st-size');
     const setupUrl = new URL(base); setupUrl.searchParams.set('demo', '1'); setupUrl.hash = 'settings';

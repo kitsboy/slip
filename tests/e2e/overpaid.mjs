@@ -60,7 +60,7 @@ if (sheet) {
   const row = text.split('\n').find(line=>line.includes(number)) ?? 'row missing';
   check(
     'the printed day close counts the sale at the ask, not the excess',
-    /Sales\s+5/.test(text) && row.includes('35,000 sats') && !/37,800/.test(text),
+    /Sales\s+5/.test(text) && row.includes('5,834 sats') && !row.includes('6,301 sats'),
     row,
   );
   await sheet.close();

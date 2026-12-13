@@ -11,7 +11,7 @@ import { c0, c4, c5, c11, c15, c17, c18, c22, c32, c36, c39, c43, c45 } from './
  * written into the shift log *before* the data goes, so a wiped device cannot look virgin.
  */
 
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import { CURRENCIES } from '../core/currencies';
 import {
   ASSIST_GROUPS,
@@ -56,6 +56,11 @@ export default function Settings() {
   const [rateEndpoint, setRateEndpoint] = useState(loaded.settings.rateEndpoint);
   const [rateCoin,setRateCoin]=useState<'btc'|'ltc'>(loaded.settings.rateCoin??'btc');
   const [autoRate, setAutoRate] = useState(store.getItem(SETTINGS_KEY)?loaded.settings.autoRate:true);
+  useEffect(()=>{
+    const sync=()=>setAutoRate(loadSettings(appStore()).settings.autoRate);
+    window.addEventListener('slip:settings-changed',sync);
+    return ()=>window.removeEventListener('slip:settings-changed',sync);
+  },[]);
   const [printWhenPaid, setPrintWhenPaid] = useState(loaded.settings.printWhenPaid);
   const [staff, setStaff] = useState<{ name: string; walletId: string }[]>([
     ...loaded.settings.staff,

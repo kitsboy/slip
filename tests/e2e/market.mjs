@@ -50,7 +50,10 @@ try {
       text,
       Number(row[code.toLowerCase()] ?? row[code]).toFixed(code === 'JPY' ? 0 : 2),
     );
-    for(const id of ['#ln-rate','#rq-rate','#sp-rate','#pc-rate']) { if (await page.locator(id).count()) assert.equal(await page.locator(id).inputValue(),text,id); }
+    for (const id of ['#ln-rate', '#rq-rate', '#sp-rate', '#pc-rate']) {
+      if (await page.locator(id).count())
+        assert.equal(await page.locator(id).inputValue(), text, id);
+    }
     assert.equal(await bar.getAttribute('data-price-minor'), text.replace('.', ''));
     assert.ok(Date.now() - Date.parse(stamp) <= 180000);
     console.log(code, text, stamp);
@@ -85,6 +88,16 @@ try {
       .first()
       .click();
     assert.equal(await page.locator('#tl-rate').inputValue(), '');
+  }
+  if (!real) {
+    await page.unrouteAll({ behavior: 'wait' });
+    await marketFixture(page);
+    await page.goto(process.argv[2]);
+    await page.getByRole('button', { name: 'Use live prices', exact: true }).click();
+    await bar.waitFor();
+    assert.equal(await page.locator('#st-auto-rate').isChecked(), true);
+    assert.equal(await bar.getAttribute('data-price-minor'), '5123456');
+    assert.match(await page.locator('[data-readiness]').textContent(), /51234\.56 USD/);
   }
   assert.deepEqual(errors, []);
 } finally {

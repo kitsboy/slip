@@ -45,12 +45,6 @@ await panel.waitFor({ state: 'visible' });
 // every eighth sale on the same UTC day), and the screen publishes its own count and net as
 // data attributes — the printed sheet has to agree with those, not with a number typed here.
 const dayCount = await panel.getAttribute('data-close-count');
-const shopCurrency = await page.evaluate(() => {
-  const key = Object.keys(window.localStorage).find(
-    (k) => k.startsWith('slip.demo.') && k.includes('settings'),
-  );
-  return key ? JSON.parse(window.localStorage.getItem(key)).currency : '';
-});
 const screenTotals = (await panel.locator('[data-books-totals]').innerText())
   .replace(/\s+/g, ' ')
   .trim();
@@ -156,11 +150,11 @@ const printed = await sheet.evaluate(() => {
 
 check('the sheet is set for A4 paper, not for a window', printed.a4);
 check('the day total is on the printed sheet', printed.moneyFound, printed.text.slice(0, 160));
-// The sheet prints the net and then the shop's own currency, so the two are compared as one string.
+// Crypto totals must never acquire a fiat suffix.
 check(
   'the printed total is the screen total',
-  printed.moneyText.replace(/\s+/g, ' ').trim() === `${screenNet} ${shopCurrency}`.trim(),
-  `"${printed.moneyText}" vs "${screenNet} ${shopCurrency}"`,
+  printed.moneyText.replace(/\s+/g, ' ').trim() === screenNet,
+  `"${printed.moneyText}" vs "${screenNet}"`,
 );
 check(
   'the printed sheet lists every sale of the day',

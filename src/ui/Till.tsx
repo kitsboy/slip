@@ -57,6 +57,7 @@ import { fetchAddressActivity, targetFor } from '../core/providers/esplora';
 import { paymentUri, renderQrSvg } from '../core/qr';
 import { cancelInvoice, takingsToday } from '../core/orders';
 import { formatProof, type ReceiptProof } from '../core/proof';
+import { SaleRate,priceSale } from './SaleRate';
 import { useMarketRate } from './useMarketRate';
 import { ageQuote, type RateQuote } from '../core/providers/rates';
 import { MAX_MARKET_AGE } from '../core/providers/market';
@@ -465,6 +466,20 @@ export default function Till() {
     }
   }, [totals, rateMinor, validRate, settings.currency]);
 
+  const otherWallet=split?wallets.find(w=>w.id===splitWalletId && w.id!==payee?.id):undefined;
+  const mixedSplit=!!otherWallet && otherWallet.coin!==coin;
+  const otherMarket=useMarketRate(otherWallet?.coin??coin,settings);
+  // Split fiat first. BTC and LTC atoms never share a denominator or a price.
+  function previewSplit(){
+    if(!mixedSplit || !totals || !rateMinor || !validRate || !/^\d{1,2}$/.test(splitPercent))return null;
+    const minor=(totals.roundedTotalMinor*BigInt(splitPercent)+50n)/100n;
+    const first=totals.roundedTotalMinor-minor;
+    if(first<=0n||minor<=0n)return null;
+    try{return {first,atoms:fiatToAtoms({minor:first,currency:settings.currency},rateMinor),second:priceSale(otherMarket,settings.currency,minor,otherWallet.coin)};}catch{return null;}
+  }
+  const pair=previewSplit();
+  const chargeLabel=pair&&otherWallet?`${formatCoinAmount(pair.atoms,coin)} + ${formatCoinAmount(pair.second.sats,otherWallet.coin)}`:mixedSplit?'Check both prices':formatCoinAmount(chargeSats??0n,coin);
+
   // Removing a line completely is destructive, so it leaves a way back for a moment.
   const [undone, setUndone] = useState<{ item: CatalogItem; quantity: number } | null>(null);
   const [padOpen, setPadOpen] = useState(false);
@@ -591,16 +606,19 @@ export default function Till() {
       if (!Number.isInteger(n) || n <= 0 || n >= 100) return 0n;
       return BigInt(n);
     })();
-    const leg2Atoms = leg2Wallet && pct > 0n ? (chargeSats * pct) / 100n : 0n;
-    if (split && (!leg2Wallet || leg2Wallet.coin !== coin || statusOf(leg2Wallet) !== 'ready')) {
-      setStatus(`Choose another checked ${coinName} wallet for the split.`);
+    if(mixedSplit && (!pair || !previewSplit() || settings.assist.rehearsal)){
+      setStatus('Check both prices, choose a split with two positive amounts and leave rehearsal for a two-coin sale.');return;
+    }
+    const leg2Atoms = pair?pair.second.sats:leg2Wallet && pct > 0n ? (chargeSats * pct) / 100n : 0n;
+    if (split && (!leg2Wallet || statusOf(leg2Wallet) !== 'ready')) {
+      setStatus(`Choose another checked wallet for the split.`);
       return;
     }
-    if (split && (leg2Atoms <= 0n || leg2Atoms >= chargeSats)) {
+    if (split && (leg2Atoms <= 0n || (!pair && leg2Atoms >= chargeSats))) {
       setStatus('a split needs two positive amounts — adjust the percentage');
       return;
     }
-    const primaryAtoms = chargeSats - leg2Atoms;
+    const primaryAtoms = pair?.atoms ?? (chargeSats - leg2Atoms);
 
     void ensureShiftOpen();
     rememberRecoverySale({
@@ -611,7 +629,8 @@ export default function Till() {
       rate,
       cart,
       custom,
-      totalAtoms: chargeSats,
+      totalAtoms: primaryAtoms,
+      ...(pair?{secondAtoms:pair.second.sats,secondRate:pair.second.rateMinorPerCoin}:{}),
       splitWalletId: leg2Wallet?.id ?? null,
       splitPercent: leg2Wallet ? splitPercent : null,
     });
@@ -656,13 +675,14 @@ export default function Till() {
 
     try {
       const { created, secondInvoice } = await ledger.transaction((ledger) => {
+        if (mixedSplit && !previewSplit()) throw new Error('Refresh the second price.');
         if (market && expired(market, new Date())) throw new Error('Price expired. Refresh or type a price in Tools.');
         const book = ledger.book(payee.id);
         const created = createInvoice({
           wallet: payee,
           book,
           amountAtoms: primaryAtoms,
-          amountMinor: (totals.roundedTotalMinor * primaryAtoms) / chargeSats,
+          amountMinor: pair?.first ?? (totals.roundedTotalMinor * primaryAtoms) / chargeSats,
           currency: settings.currency,
           rateMinorPerCoin: rateMinor,
           lines,
@@ -684,14 +704,14 @@ export default function Till() {
             book: ledger.book(leg2Wallet.id),
             amountAtoms: leg2Atoms,
             amountMinor:
-              totals.roundedTotalMinor - (totals.roundedTotalMinor * primaryAtoms) / chargeSats,
+              pair?.second.minor ?? totals.roundedTotalMinor - (totals.roundedTotalMinor * primaryAtoms) / chargeSats,
             currency: settings.currency,
-            rateMinorPerCoin: rateMinor,
+            rateMinorPerCoin: pair?.second.rateMinorPerCoin ?? rateMinor,
             buildAddress: (index) => deriveForAccount(leg2Wallet, index),
             note: `split with ${payee.label}`,
           });
           ledger.setBook(leg2Wallet.id, burnInvoiceIndex(second.invoice, second.book));
-          ledger.putInvoice({ ...second.invoice, rateAt });
+          ledger.putInvoice({ ...second.invoice, rateAt:pair?.second.rateAt??rateAt });
           // Both legs are real addresses to the payer, so both must be registered: an unregistered
           // leg used to fall back to a made-up 100,000 sats, or hang for ever on 'waiting'.
           secondInvoice = second.invoice;
@@ -2006,13 +2026,13 @@ export default function Till() {
                       <span className="eyebrow">Second wallet</span>
                       <select
                         id="tl-split-wallet"
-                        value={wallets.some(w => w.id === splitWalletId && w.coin === coin && w.id !== payee?.id && statusOf(w) === 'ready') ? splitWalletId : ''}
+                        value={wallets.some(w => w.id === splitWalletId && w.id !== payee?.id && statusOf(w) === 'ready') ? splitWalletId : ''}
                         onChange={(e) => setSplitWalletId(e.target.value)}
                         className={c4}
                       >
                         <option value="">— choose —</option>
                         {wallets
-                          .filter((w) => w.id !== payee?.id && w.coin === coin && statusOf(w) === 'ready')
+                          .filter((w) => w.id !== payee?.id && statusOf(w) === 'ready')
                           .map((w) => (
                             <option key={w.id} value={w.id}>
                               {w.label}
@@ -2020,6 +2040,7 @@ export default function Till() {
                           ))}
                       </select>
                     </label>
+                    {mixedSplit && <SaleRate key={otherWallet.id} id="tl-second-rate" currency={settings.currency} coin={otherWallet.coin} market={otherMarket} auto={settings.autoRate}/>}
                     <label className="block" htmlFor="tl-split-pct">
                       <span className="eyebrow">Percent to the second wallet</span>
                       <input
@@ -2193,7 +2214,7 @@ export default function Till() {
                       <>
                         <span className="v2-sats">
                           <span className="v2-roll" key={String(chargeSats)}>
-                            <Explain id="charge">≈ {formatCoinAmount(chargeSats, coin)}</Explain>
+                            <Explain id="charge">≈ {chargeLabel}</Explain>
                           </span>
                         </span>
                         <span className="v2-fiat">
@@ -2242,7 +2263,7 @@ export default function Till() {
                 >
                   {settings.assist.rehearsal ? 'Rehearse' : 'Charge'}
                   {totals && chargeSats !== null && (
-                    <span className="sr-only"> {formatCoinAmount(chargeSats, coin)}</span>
+                    <span className="sr-only"> {chargeLabel}</span>
                   )}
                 </button>
                 <button

@@ -68,9 +68,11 @@ try {
   const p=await c.newPage();await p.goto(base);await add(p,'BTC split',zpub,'btc-mainnet');await add(p,'LTC split',xpub,'ltc-mainnet');
   await showPanel(p,'till');await p.locator('#tl-custom').fill('10');await p.locator('#tl-rate').fill('100');await p.locator('#tl-split').check();
   // Select BTC as second if the most recently added LTC became primary: test both actual coin identities.
-  const option=p.locator('#tl-split-wallet option[value]:not([value=""])').first();await p.locator('#tl-split-wallet').selectOption(await option.getAttribute('value'));await p.locator('#tl-split-pct').fill('40');await p.locator('#tl-charge').click();await p.locator('.v2-split-codes').waitFor();
+  const option=p.locator('#tl-split-wallet option[value]:not([value=""])').first();await p.locator('#tl-split-wallet').selectOption(await option.getAttribute('value'));await p.locator('#tl-second-rate').fill('50');await p.locator('#tl-split-pct').fill('40');await p.locator('#tl-charge').click();await p.locator('.v2-split-codes').waitFor();
   const state=await p.evaluate(()=>({invoices:JSON.parse(localStorage.getItem('slip.ledger.v1')).invoices,accounts:JSON.parse(localStorage.getItem('slip.accounts.v1')).accounts}));
   const legs=['BTC split','LTC split'].map(label=>state.invoices.find(i=>i.walletLabel===label));
+  assert.equal(legs[0].amountAtoms,'6000000');assert.equal(legs[1].amountAtoms,'8000000');
+  assert.equal(legs[0].amountMinor,'600');assert.equal(legs[1].amountMinor,'400');
   for(let i=0;i<2;i++) {
     const invoice=legs[i];const a=state.accounts.find(a=>a.id===invoice.walletId);const scheme=a.networkId.startsWith('ltc')?'litecoin':'bitcoin';
     await check(p.locator('.v2-split-codes article .v2-qr-box svg').nth(i),scheme,invoice.address,invoice.amountAtoms,invoice.walletLabel+(i===0?' · giveabit.io':''),`split ${i+1} compact ${a.networkId}`);
