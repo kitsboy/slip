@@ -16,7 +16,7 @@
 import { chromium } from 'playwright';
 import { chromePath } from '../tests/e2e/_chrome.mjs';
 
-const BASE = (process.argv[2] ?? 'http://127.0.0.1:4183/').replace(/\/$/, '');
+const BASE = (process.argv[2] ?? 'http://127.0.0.1:4181/').replace(/\/$/, '');
 const FLOOR = 44;
 const TARGET = 48;
 /** Money-path controls carry the higher floor: the primary, the charge bar, the amount keys. */

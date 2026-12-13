@@ -14,9 +14,10 @@
 | browser suites | 33/33 suites passed |
 <!-- evidence:end -->
 
-Live release: **v0.31.76** — the proofs batch. Every number this file used to repeat by hand now lives in
-the measured block at the top, written by `node scripts/release-evidence.mjs`. If the two disagree, the
-block is right and the prose is a bug.
+Every number this file used to repeat by hand now lives in the measured block at the top, written by
+`node scripts/release-evidence.mjs` from the commit, the test run and the live hosts. If the prose and
+the block disagree, the block is right and the prose is a bug. Rewrite it with `npm run evidence`; never
+type a version, a test count or a suite count here.
 
 ## Six things that can fail loudly
 
@@ -131,6 +132,6 @@ proves the document, not the paper.
 Gates at this release: `tsc`, `eslint`, `lint-tokens`, `contrast-audit --strict` (33/33 AA), `vitest`,
 build + `csp: clean`, budget WARN, docs audit, and the browser suites — counts in the block above.
 
-Start with [resume](docs/RESUME-2026-11-16.md), [Kimi handoff](docs/KIMI-HANDOFF.md),
-[full tree](docs/STRUCTURE-MAP.md), [runbook](DEV-RUNBOOK.md) and
-[remaining queue](docs/NEXT-TEN.md).
+Start with [what slip is for](docs/VISION.md), [what is open](docs/NEXT-TEN.md),
+[the agent briefing](AGENTS.md), [session log](docs/SESSION-LOG.md), [runbook](DEV-RUNBOOK.md) and
+[the generated tree](docs/STRUCTURE-MAP.md).

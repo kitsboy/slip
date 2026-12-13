@@ -1,5 +1,8 @@
 # Approved upgrades 1–7
 
+> **Archived 2026-12-12.** All seven shipped (v0.31.64 and after); this is the implementation record,
+> not an open plan. Current state: [`../../LATEST-UPDATE.md`](../../LATEST-UPDATE.md).
+
 Working tree only: no commit, push or deployment authorized in this task.
 
 ## Acceptance and sequence

@@ -1,5 +1,10 @@
 # ESC/POS receipts (58 mm thermal)
 
+> **Developer note — not a merchant feature yet.** `printWhenPaid` exists and is wired to Settings,
+> but no real thermal printer has produced these bytes. Treat this page as the specification for the
+> module, not as a promise that printing works on any particular printer. Default browser printing at
+> 80 mm remains the supported path.
+
 `src/core/escpos.ts` turns a `SaleRow` and the shop settings into a raw ESC/POS byte stream for a
 58 mm thermal receipt printer. It is a pure function: the same sale and settings always produce
 the same bytes, and nothing in it touches the network, the DOM, or a float.

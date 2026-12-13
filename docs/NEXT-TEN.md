@@ -1,22 +1,20 @@
 # What is actually open
 
-## Working-tree update — approved upgrades 1–7 (not released)
+**Current state lives in [`../LATEST-UPDATE.md`](../LATEST-UPDATE.md) and [`STATUS.md`](STATUS.md).**
+This page is the queue: what is open, and what "done" would look like. Items marked **closed** keep
+their text as acceptance history; do not re-open them without a reason and a new "done when".
 
-See `UPGRADES-1-7.md` for implementation and executable evidence. Same-origin browser tabs now coordinate ledger/index mutations durably; this does not synchronize separate devices. Digital customer receipts, daily numbers, an explicit close checklist/unclosed-day reminder and non-mutating backup testing are implemented locally. These supersede proposal items 2.4–2.6 for this working tree, not the deployed v0.31.63 release. Print-on-payment/ESC-POS is **built in core but not approved for release** (`src/core/escpos.ts`, tested, no screen imports it): nothing prints automatically, and the module stays unreachable until a real thermal printer in a merchant's hands proves the bytes. Existing manual printing remains. Physical/funded/phone checks remain open.
+As of 2026-12-12 nothing in Part 1 is blocked by code we have not written. Everything left needs a
+human, a funded wallet, a printer or a phone: a real sale paid from a real wallet, the camera on a real
+code, a first-run trial by a stranger, A4 on paper, a thermal printer, two counters, a launcher icon.
+[`TRIAL-KIT.md`](TRIAL-KIT.md) is the tickable sheet for those.
 
-## Last released status — 2026-11-16 / v0.31.63
+**Print on payment / ESC-POS:** built in core and wired to a setting (`printWhenPaid`, off by default),
+tested, but **not approved for release as a silent path** — nothing prints without the merchant turning
+it on, and a real thermal printer has never been in a merchant's hands. The default browser print
+window at 80 mm remains the supported way to print.
 
-Items **2.1–2.3 shipped in v0.31.60**; their proposal text below is retained as
-acceptance history, not an open task. Persistence is requested and reported, backups
-are dated, and failed writes warn and reject. v0.31.62 hardened per-record recovery
-and polished the selling screen; v0.31.63 coordinated shift appends/retry/restore/wipe
-with a durable IndexedDB witness. Read `RESUME-2026-11-16.md` and
-`SHIFT-CONCURRENCY.md` before work. A sequential ledger reload test never proved
-general cross-tab atomicity. Different devices still do not share books.
-
-Remaining proposal queue: 2.4–2.10. Phone persistence grants and the physical/device
-checks in Part 1 still need real-device evidence. Later receipt/customer-display and
-Books/footer polish passes were not part of the first two delivered passes.
+The queue below is ordered by what a merchant would notice, not by what is easiest.
 
 Rewritten 2026-11-12 at v0.31.59, and extended the same day with the review's proposals. The old list
 was written at v0.31.25 and had drifted: five of its ten items had shipped by the time anyone read it
@@ -60,7 +58,7 @@ is the author with a robot browser.
 **Done when:** one shopkeeper, unaided, gets from a blank phone to a printed day close, and the notes
 from that run are attached to this file.
 
-## 1.4 Print on payment — **a code job, open** (see 2.7)
+## 1.4 Print on payment — **shipped behind a setting; the printer is still unproven** (see 2.7)
 
 A receipt prints through the browser's own print window at 80mm, which is fine. What is missing is
 printing *by itself* when money lands, and a raw ESC/POS path for the printer many cafés already own
@@ -68,15 +66,17 @@ printing *by itself* when money lands, and a raw ESC/POS path for the printer ma
 
 **Done when:** a setting exists and a real thermal printer produces a receipt without a tap.
 
-## 1.5 The customer leaves with nothing — **a design job, open, honesty-sensitive** (see 2.6)
+## 1.5 The customer leaves with nothing — **closed 2026-12-12** (see 2.6)
 
-There is a paper receipt, a proof code (`docs/PROOF.md`) and an `?explain=1` page, but no "here is your
-record" a customer can keep on their own phone after walking out.
+**Shipped:** the receipt carries a QR that opens the customer's own copy (`?receipt=1&…`) — the sale,
+its proof code, and a plain sentence about what slip did not observe. It is one self-contained page, no
+account, no email, and it refuses to imply a signature. What remains is the human check: a real customer
+scanning it off paper.
 
 **Done when:** a customer can keep something, and that something says out loud what slip did **not**
 observe. **Any version that implies a signature is refused** — slip holds no key.
 
-## 1.6 Two counters, one set of books — **open, and it breaks a rule** (see 2.8)
+## 1.6 Two counters, one set of books — **answered in the app, not in code** (see 2.8)
 
 One browser is one till. Two phones are two sets of books and a backup file between them. This is a
 consequence of no server and no accounts, not an oversight.
@@ -100,8 +100,10 @@ has printed it on a shop's printer.
 
 ## 1.9 The tap targets — **known, not urgent** (see 2.10)
 
-`tap-audit` reports 0 controls under the 44px floor and ~164 between 44 and 48px. The 48px floor is the
-money-path rule; the rest is comfort, not a defect.
+`node scripts/tap-audit.mjs <url>` against the live site reports **5 controls under the 44px floor**
+(a hidden `sr-only` input counted twice, and three 18px-wide inputs on the Books/More tables) plus 6
+under the 48px target. The floor is the money-path rule, so those five are a real defect, not comfort.
+The 44–48 band is comfort.
 
 **Done when:** the count between 44 and 48 is under 40, or the audit is re-scoped with a reason.
 
@@ -145,10 +147,11 @@ toast), and stop the till looking settled while the last write failed.
 
 **Done when:** a forced quota error produces a visible warning and the sale is not shown as recorded.
 
-## 2.4 A receipt number the customer and the accountant can both use — **next visible thing**
+## 2.4 A receipt number the customer and the accountant can both use — **closed 2026-12-12**
 
-Invoice ids are `inv_<time>_<random>`, so a receipt today cannot be matched to a drawer count, and a
-missing one looks like a deletion rather than a gap.
+**Shipped:** `src/core/day-sequence.ts` numbers every sale within its day ("sale 14 of 2026-12-12") and
+prints that number on the roll, the A4 close and the CSV; cancelled sales are numbered and marked, not
+skipped. The unbroken-number check is `tests/day-sequence.test.ts`.
 
 **Do:** a per-day sequence ("sale 14 of the day") printed on the roll, the A4 close and the CSV, with
 cancelled sales numbered and marked rather than skipped.
@@ -156,9 +159,11 @@ cancelled sales numbered and marked rather than skipped.
 **Done when:** every completed sale in a day carries a number, the numbers are unbroken across the day,
 and the printed close and the CSV agree with each other and with the screen.
 
-## 2.5 "Yesterday was never closed" — small, and it protects the books
+## 2.5 "Yesterday was never closed" — **closed 2026-12-12**
 
-Nothing tells a merchant they skipped a close, so two days quietly blend into one money-in figure.
+**Shipped:** the first open of a new day puts one line above the till — *"Yesterday was not closed; its
+takings are still open"* — with the button to close it. `tests/day-sequence.test.ts` covers the line
+appearing and clearing.
 
 **Do:** on the first open of a new day, one line above the till — *"Yesterday was not closed; its
 takings are still open"* — with the button to close it.
@@ -173,7 +178,7 @@ did not observe), built like `?explain=1`: one self-contained page, no account, 
 **Done when:** a customer can keep their record on their own phone, and the page refuses to imply a
 signature.
 
-## 2.7 Print by itself, and a raw ESC/POS path — 1.4, restated
+## 2.7 Print by itself, and a raw ESC/POS path — **built, waiting on a printer** (1.4, restated)
 
 **Do:** a Setting ("print when money lands"), then an ESC/POS driver for the common 58/80mm printers,
 documented per model, with the caveat that a printer is the one thing slip cannot verify.
@@ -196,6 +201,10 @@ Wire size had reached 248 KB against the 230 KB target, and the raw page had cro
 `@scure/btc-signer`, each with its own `@noble/hashes`. `package.json` now overrides both to one version.
 That is 38 KB off the page: **810 → 772 KB raw, 248 → 235 KB gzip**, 28 KB of raw headroom, no feature
 removed and no address changed (every golden vector in `tests/derive.test.ts` still matches).
+
+**Regressed since:** the page is back over the hard ceiling — `node scripts/check-budget.mjs` at
+v0.31.82 reads **808 KB raw (8 KB over the 800 KB ceiling)**, 246 KB gzip. The diet below needs repeating
+before CI can be green again; nothing was removed to get here, it grew a few KB per release.
 
 **Still open, 5 KB:** the gzip figure is 235 KB, 5 KB over the 230 target. The cheapest remaining cut is
 the `?gallery=1` parts bench (about 3 KB gzipped), which ships on purpose, so it needs the owner's word.

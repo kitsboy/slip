@@ -88,7 +88,7 @@ See `SHIFT-CONCURRENCY.md` for the protocol, limits and regressions, and
 | Built artifact, real browser | Playwright | `tests/e2e/` |
 | Live deploy identity | `scripts/deploy.sh` | version meta on the live page |
 
-Run everything — the same eleven gates CI and the deploy use:
+Run everything — the same gates CI and the deploy use:
 
 ```bash
 npx tsc -p tsconfig.json --noEmit
@@ -100,9 +100,9 @@ node scripts/contrast-audit.mjs --strict
 node scripts/docs-audit.mjs --strict
 node scripts/check-budget.mjs
 node scripts/tap-audit.mjs
-npx vite preview --port 4183 --strictPort --host 127.0.0.1   # separate shell
-node tests/e2e/run-all.mjs "http://127.0.0.1:4183/"           # 18 browser suites
-node scripts/demo-check.mjs "http://127.0.0.1:4183/?demo=1"   # the demo never touches the network
+npx vite preview --port 4181 --strictPort --host 127.0.0.1   # separate shell
+node tests/e2e/run-all.mjs "http://127.0.0.1:4181/"           # every suite on disk; see LATEST-UPDATE.md
+node scripts/demo-check.mjs "http://127.0.0.1:4181/?demo=1"   # the demo never touches the network
 ```
 
 `npm run build` kills a running `vite preview`; start the preview **after** the build, and kill it by

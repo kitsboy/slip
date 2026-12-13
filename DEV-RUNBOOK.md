@@ -1,7 +1,8 @@
 # slip development and release runbook
 
-Use `/root/slip`, branch `master`; inspect git status and branch before edits.
-Read docs/RESUME-2026-11-16.md, docs/KIMI-HANDOFF.md and the slip-product-lane skill.
+Use `/root/projects/slip` (a symlink sits at `/root/slip`), branch `master`; inspect git status and
+branch before edits. Read `AGENTS.md`, `LATEST-UPDATE.md` and `docs/SESSION-LOG.md` first; the
+`slip-product-lane` skill has the operating rules for this machine.
 Use the existing lockfile; no runtime dependency changes without a reason.
 
 ## Code release gates
@@ -38,7 +39,8 @@ head; never report a prior green run as current CI.
 
 ## Documentation closeout
 
-Update LATEST-UPDATE, KIMI-HANDOFF, resume, architecture/privacy/merchant docs and roadmap
+Update LATEST-UPDATE (`npm run evidence`), docs/SESSION-LOG.md, architecture/privacy/merchant docs and
+`docs/NEXT-TEN.md`
 when their claims changed. Add a final debrief. Refresh docs/STRUCTURE-MAP.md from tracked
 paths plus explicitly named new deliverables, excluding ignored/generated/sensitive files.
 Run the strict docs audit, referenced-path checks and git diff --check.

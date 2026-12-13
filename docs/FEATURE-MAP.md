@@ -1,7 +1,11 @@
 # Feature map
 
 Every capability, its honest status, and where it lives. "Live" means it works in this build and
-is covered by tests. Nothing on this page is aspirational.
+is covered by tests. "Core only" means the module exists and is tested but no screen reaches it — see
+[`STATUS.md`](STATUS.md), which computes that for you. Nothing on this page is aspirational.
+
+Paths are relative to the repo root, but older rows were written against `/root/slip` and still read
+`core/…` instead of `src/core/…`; both resolve to the same file.
 
 | Area | What it does | Status | Code |
 |---|---|---|---|
@@ -49,13 +53,18 @@ is covered by tests. Nothing on this page is aspirational.
 | Customer page | `?explain=1` — one plain page for a customer; QR printed from the Manual | live | `ui/Explainer.tsx` |
 | Weekly letter | A week's takings written as sentences, printable; never emailed | live (opt-in) | `core/letter.ts`, `ui/WeeklyLetter.tsx` |
 | Credit line | A signature (default `giveabit.io`) riding on the BIP-21 payment label, plus a quiet footer mark | live | `core/brand.ts` |
-| Assistance switches | Seven toggles (explanations, rehearsal, hints, rings, footer seal, handover note, counter card) so a busy counter can be silent | live | `core/settings.ts`, `ui/Settings.tsx` |
+| Assistance switches | Twelve toggles in four groups (plain language, teaching, quiet the counter, records and testing) so a busy counter can be silent | live | `core/settings.ts`, `ui/Settings.tsx` |
 | Explain a number | Tap a figure for one plain sentence plus its caveat, sourced from `core/explain.ts` | live | `core/explain.ts`, `ui/Explain.tsx` |
 | Rehearsal | A whole sale practised with a real QR, no index reserved, no books written, receipt stamped REHEARSAL | live | `ui/Till.tsx` |
 | Self test | Five fixed vectors (derivation, amount, sats, QR, proof) run in the browser, no network | live | `core/selftest.ts`, `ui/SelfTest.tsx` |
 | Handover note | Three generated lines for whoever takes the till: parked sales, open payments, refunds, stale rate | live | `core/handover.ts`, `ui/Counters.tsx` |
 | Counter card | A4 white/black sheet of the three rules and the never-list, for the wall | live | `ui/counterCard.ts` |
-| In-app manual | Every panel declares its own card (why, steps, limit); the page is generated from those declarations | live | `src/manual/entries.ts`, `ui/Manual.tsx` |
+| In-app manual | Every panel declares its own card (why, one sentence, tap path, numbered steps, limit, video script); `docs:audit` fails when a panel has none | live | `src/manual/entries.ts`, `ui/Manual.tsx` |
+| Day sequence | Every sale numbered within its day ("sale 14 of 2026-12-12") on the roll, the A4 close and the CSV; cancelled sales numbered and marked; unclosed-day reminder on first open | live | `core/day-sequence.ts` |
+| Customer receipt copy | A QR on the receipt opens the customer's own page: the sale, its proof code, and what slip did not observe | live | `core/digital-receipt.ts`, `ui/History.tsx` |
+| Range report | From/To dates → one CSV for a week or a month, quiet days included by name | live | `core/report-range.ts`, `ui/History.tsx` |
+| Day handoff | `slip-day-YYYY-MM-DD.json` carried to a second phone and adopted there; conflicts listed, never merged | live | `core/handoff.ts`, `ui/History.tsx` |
+| Refund ask | A recorded refund with method and reference, plus a BIP-21 link to the merchant's own wallet; slip never sends | live | `core/refund.ts`, `ui/History.tsx` |
 | Docs gate | `npm run docs:audit` fails on a panel with no card, a card pointing at a missing file, or a FEATURE-MAP path that no longer exists | live | `scripts/docs-audit.mjs` |
 | Manual screenshots | `npm run manual` photographs every documented panel at 2× from the built app | live | `scripts/manual-shot.mjs` |
 | Freshness ring | Every fetched number carries an age ring driven by the same rule that refuses a stale rate | live | `core/freshness.ts`, `ui/FreshnessRing.tsx` |

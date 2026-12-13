@@ -11,6 +11,12 @@ bash scripts/deploy.sh          # bumps the version, builds, deploys, and PROVES
                                 # page reports that version before recording it in CHANGELOG
 ```
 
+> **Stop.** That script publishes to **Cam's** Cloudflare Pages project using
+> `/root/.hermes/cf-credentials.env`, and it bumps `package.json` and `CHANGELOG.md` on the way. If you
+> are self-hosting, do not run it — run `npm run build` and upload `dist/` yourself (Options 2 and 3),
+> or set your own `CLOUDFLARE_API_TOKEN` and project name first. Never pipe it: a piped `tail` reports
+> success while `tsc` is failing.
+
 Project `slip`, free tier: 500 builds a month, unlimited requests and bandwidth for static
 assets. A custom domain is a free CNAME to `<project>.pages.dev`.
 

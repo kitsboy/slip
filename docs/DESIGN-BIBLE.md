@@ -2,7 +2,7 @@
 
 Author: Mimi, Creative Director · Give A Bit
 Scope: visual system + voice for `slip` (non-custodial POS / watch-only till)
-Base: docs/DESIGN-BRIEF.md, src/core/theme.ts, src/index.css, src/App.tsx, src/ui/*, the 21 screenshots
+Base: docs/archive/DESIGN-BRIEF.md, src/core/theme.ts, src/index.css, src/App.tsx, src/ui/*, the 21 screenshots
 Status: verdict, ready for the council and for implementation
 
 ## 0. The named aesthetic

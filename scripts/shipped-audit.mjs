@@ -21,20 +21,33 @@ const core = readdirSync('src/core')
 const uiSources = [...readdirSync('src/ui').filter((f) => f.endsWith('.tsx')).map((f) => `src/ui/${f}`), 'src/App.tsx'];
 const uiText = uiSources.map((f) => readFileSync(f, 'utf8')).join('\n');
 
-const rows = core.map((name) => {
-  const imported = new RegExp(`from '(?:\\.\\./core|\\.)/${name}'`).test(uiText);
-  const tested = (() => {
-    // A module counts as tested when some test file imports it by path, whatever the file is called.
-    try {
-      // A module counts as tested when a test file imports it by path, whatever that file is named.
-      execSync(`grep -rE "core/${name}'" tests 2>/dev/null | grep -qE '\\.test\\.ts'`);
-      return true;
-    } catch {
-      return false;
+const testText = (() => {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else if (/\.test\.tsx?$/.test(e.name)) out.push(readFileSync(p, 'utf8'));
     }
-  })();
-  return { name, imported, tested };
-});
+  };
+  walk('tests');
+  return out.join('\n');
+})();
+
+const imports = (name, text) =>
+  [
+    `'../core/${name}'`,
+    `"../core/${name}"`,
+    `'../src/core/${name}'`,
+    `"../src/core/${name}"`,
+    `'./${name}'`,
+  ].some((p) => text.includes(p));
+
+const rows = core.map((name) => ({
+  name,
+  imported: imports(name, uiText),
+  tested: imports(name, testText),
+}));
 
 const suites = readdirSync('tests/e2e')
   .filter((f) => f.endsWith('.mjs') && !f.startsWith('_'))
@@ -42,8 +55,8 @@ const suites = readdirSync('tests/e2e')
 
 const evidence = (() => {
   const text = readFileSync('LATEST-UPDATE.md', 'utf8');
-  const m = /\d[\d,]* bytes raw[^\n]*/.exec(text);
-  return m ? m[0] : 'no evidence line found — run `npm run evidence`';
+  const m = /\| build, raw \| ([^\n|]+?)\s*\|/.exec(text);
+  return m ? m[1].trim() : 'no evidence line found — run `npm run evidence`';
 })();
 
 const head = sh('git log -1 --format=%h%x20%s');
@@ -66,7 +79,7 @@ get to it yet.
 | module | reachable from a screen | has tests |
 | --- | --- | --- |
 ${rows
-  .map((r) => `| \`${r.name}\` | ${r.imported ? 'yes' : '**no — core only**'} | ${r.tested ? 'yes' : 'unknown'} |`)
+  .map((r) => `| \`${r.name}\` | ${r.imported ? 'yes' : '**no — core only**'} | ${r.tested ? 'yes' : '**no test imports it**'} |`)
   .join('\n')}
 
 ${invisible.length ? `### Core only (built, not usable yet): ${invisible.map((r) => `\`${r.name}\``).join(', ')}` : 'Every core module is reachable from a screen.'}
@@ -76,7 +89,8 @@ ${invisible.length ? `### Core only (built, not usable yet): ${invisible.map((r)
 ${suites.map((s) => `- \`tests/e2e/${s}.mjs\``).join('\n')}
 
 A suite on disk is not a suite that ran. The evidence line above records the last full sweep; run
-\`npm run browser\` (or the individual suite) to make it true again.
+\`node tests/e2e/run-all.mjs "http://127.0.0.1:4181/"\` against a served \`dist/\` (or one suite on its own)
+to make it true again.
 `;
 
 writeFileSync('docs/STATUS.md', out);

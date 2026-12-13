@@ -26,6 +26,8 @@
     "explorers": "node scripts/check-explorers.mjs",
     "docs:audit": "node scripts/docs-audit.mjs",
     "docs:education": "node scripts/education.mjs",
+    "structure": "node scripts/structure-map.mjs",
+    "status": "node scripts/shipped-audit.mjs",
     "polish": "npm run build && node scripts/docs-audit.mjs --strict",
     "gates": "tsc --noEmit && eslint . && node scripts/lint-tokens.mjs && node scripts/contrast-audit.mjs --strict && vitest run && npm run build && node scripts/check-budget.mjs && node scripts/docs-audit.mjs --strict"
   },

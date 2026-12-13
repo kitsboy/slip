@@ -12,6 +12,7 @@
  */
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,13 +43,76 @@ for (const panel of panels) {
   if (!ids.includes(panel)) problems.push(`panel "${panel}" is on screen but has no manual entry`);
 }
 
-// FEATURE-MAP rows must name real code.
+// FEATURE-MAP rows must name real code. Older rows use the pre-migration shorthand
+// (`core/x.ts`, `ui/x.tsx`), which resolves under src/ the same way the tests do.
 const mapPath = join(ROOT, 'docs/FEATURE-MAP.md');
 if (existsSync(mapPath)) {
   const map = readFileSync(mapPath, 'utf8');
-  for (const m of map.matchAll(/`((?:src|tests)\/[^`]+)`/g)) {
-    const p = m[1];
-    if (!existsSync(join(ROOT, p))) problems.push(`FEATURE-MAP refers to a missing file: ${p}`);
+  for (const m of map.matchAll(/`((?:src|tests|core|ui|demo)\/[^`]+)`/g)) {
+    const raw = m[1];
+    const anchors = raw.split(/[`,\s]+/).filter(Boolean);
+    for (const a of anchors) {
+      if (/[…*<>]/.test(a)) continue; // prose placeholders like `core/…`, not paths
+      const file = /^(?:src|tests)\//.test(a) ? a : `src/${a.replace(/^\.\//, '')}`;
+      if (!existsSync(join(ROOT, file))) problems.push(`FEATURE-MAP refers to a missing file: ${a}`);
+    }
+  }
+}
+
+// One page owns each measured number. A README that types a version goes stale silently; the
+// generated LATEST-UPDATE.md is the only place a release number is allowed to live.
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const latest = existsSync(join(ROOT, 'LATEST-UPDATE.md')) ? readFileSync(join(ROOT, 'LATEST-UPDATE.md'), 'utf8') : '';
+if (!latest) problems.push('LATEST-UPDATE.md is missing — run npm run evidence');
+else if (!latest.includes(`v${pkg.version}`)) {
+  problems.push(`LATEST-UPDATE.md does not name the current version v${pkg.version} — run npm run evidence`);
+}
+const readme = existsSync(join(ROOT, 'README.md')) ? readFileSync(join(ROOT, 'README.md'), 'utf8') : '';
+if (/\bv\d+\.\d+\.\d+\b/.test(readme)) {
+  problems.push('README.md names a version; release numbers belong to LATEST-UPDATE.md, which is generated');
+}
+const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8') : '';
+if (changelog && !changelog.includes(`v${pkg.version}`)) {
+  problems.push(`CHANGELOG.md has no entry for v${pkg.version}`);
+}
+
+// Relative links must resolve. A dead link is a doc that lies about where the answer is.
+const linkDocs = ['README.md', 'AGENTS.md', 'SECURITY.md', 'DEV-RUNBOOK.md', 'LATEST-UPDATE.md', 'CHANGELOG.md'];
+if (existsSync(join(ROOT, 'docs'))) {
+  for (const f of readdirSync(join(ROOT, 'docs'))) {
+    if (f.endsWith('.md')) linkDocs.push(`docs/${f}`);
+  }
+}
+for (const rel of linkDocs) {
+  const abs = join(ROOT, rel);
+  if (!existsSync(abs)) {
+    problems.push(`${rel} is linked as the front door but does not exist`);
+    continue;
+  }
+  const text = readFileSync(abs, 'utf8');
+  for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const target = m[1].split('#')[0];
+    if (!target || /^(?:https?:|mailto:|data:)/.test(target)) continue;
+    const resolved = join(dirname(abs), target);
+    if (!resolved.startsWith(ROOT)) {
+      warnings.push(`${rel} links outside the repo: ${target} (fine locally, unresolvable in CI)`);
+      continue;
+    }
+    if (!existsSync(resolved)) problems.push(`${rel} links to a missing file: ${target}`);
+  }
+}
+
+// The generated structure map must actually list every source file.
+const structurePath = join(ROOT, 'docs/STRUCTURE-MAP.md');
+if (!existsSync(structurePath)) problems.push('docs/STRUCTURE-MAP.md is missing — run node scripts/structure-map.mjs');
+else {
+  const structure = readFileSync(structurePath, 'utf8');
+  const tracked = execSync('git ls-files src', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const missing = tracked.filter((f) => !structure.includes(f));
+  if (missing.length) {
+    problems.push(
+      `docs/STRUCTURE-MAP.md is behind the tree by ${missing.length} file(s), e.g. ${missing[0]} — run node scripts/structure-map.mjs`,
+    );
   }
 }
 

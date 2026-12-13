@@ -16,7 +16,7 @@ QR off paper.
 
 1. On the shop laptop: ring up a $5 sale in **Till** and press Charge so the customer copy is on screen.
 2. Print the customer copy (or show it at full size).
-3. On an Android phone, open slip in the browser → **Books → Verify** → Camera.
+3. On an Android phone, open slip in the browser → **More → Verify** → Camera.
 4. Point it at the printed copy.
 
 - [ ] ARMED — the camera button appears on the phone at all
@@ -76,7 +76,7 @@ app explained itself.
 ## What is already proven, so you do not need to re-check it
 
 - The payment path against **real Bitcoin regtest** and **real Litecoin regtest**, including "seen but
-  not confirmed is not paid" and "the receipt carries the honesty label" — `npm run funded` and
+  not confirmed is not paid" and "the receipt carries the honesty label" — `node scripts/regtest/run-funded-sale.mjs` and
   `node scripts/regtest-ltc/run-funded-sale.mjs`.
 - Camera *plumbing* with a real stream and a stubbed decoder — `node tests/e2e/scan-camera.mjs`.
 - Print layout in the DOM at A4 dimensions — `node tests/e2e/print-a4.mjs`.

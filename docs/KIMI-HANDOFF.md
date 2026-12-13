@@ -8,7 +8,7 @@ testing, and receipt/customer display polish. Existing manual printing remains; 
 printing added. Feature `62f45de`, release `929f566`, both pushed to origin/master.
 Exact release CI passed: https://github.com/kitsboy/slip/actions/runs/44013357706.
 
-Evidence and failure-boundary corrections: `UPGRADES-1-7.md`. Local gates: 697 unit tests,
+Evidence and failure-boundary corrections: `archive/UPGRADES-1-7.md`. Local gates at that time: 697 unit tests,
 one opt-in skipped, all 24 browser suites. Both production hosts served v0.31.64;
 live demo 8/8, rendered BTC/LTC payment QR decoding and customer receipt tests passed.
 Budget warning remains: 797 KB raw / 242 KB gzip, under hard ceilings.
@@ -22,7 +22,7 @@ Two generated tracked screenshot modifications were left unstaged, not included 
 
 ## 2026-11-16 — session close: v0.31.63 shipped, docs and paths reconciled
 
-**Start at `RESUME-2026-11-16.md`**, then `SHIFT-CONCURRENCY.md`,
+**Start at `SESSION-LOG.md`** (current state is `../LATEST-UPDATE.md`), then `SHIFT-CONCURRENCY.md`,
 `../DEV-RUNBOOK.md` and `STRUCTURE-MAP.md`. Live v0.31.63; implementation `0d25842`,
 release `6d5ca1d`, pushed to origin/master. Exact release CI succeeded:
 https://github.com/kitsboy/slip/actions/runs/43823589262.
@@ -94,7 +94,7 @@ Live is **v0.31.59** on both the Pages origin and `slip.giveabit.io`, verified a
 not just the deploy log. Tree clean, everything pushed to `master` and `v2-foundations`. Commit
 `5a7dc10` is the version commit; `dd7099a` is the feature.
 
-Read `docs/RESUME-2026-11-10.md` before touching the till, then `docs/NEXT-TEN.md` — rewritten today
+Read `docs/archive/RESUME-2026-11-10.md` for the November history, then `docs/NEXT-TEN.md` — rewritten today
 as **What is actually open**, because five of its ten items had shipped and one pointed at a file that
 does not exist. A list that lies is worse than no list.
 

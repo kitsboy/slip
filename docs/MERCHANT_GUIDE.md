@@ -189,17 +189,23 @@ absent rather than dead.
 
 ## 3o. Turn the noise down
 
-Settings → **Assistance**. Seven switches, all off-able:
+Settings → **Assistance**. Twelve switches in four groups, all off-able. Nothing here changes what
+slip does with money; every switch adds words or widgets to the screen.
 
-| Switch | What it adds |
-|---|---|
-| Explain a number when I tap it | One plain sentence about a figure, plus its catch |
-| Rehearsal mode | Practise a sale; nothing is written and nothing is watched |
-| Show hints | Short helper lines under fields |
-| Show age rings | A ring that drains as a rate or balance gets older |
-| Show the day digest in the footer | Today's book hash |
-| Note when the till changes hands | Three lines for the next person |
-| Offer the printable counter card | The A4 rules sheet |
+| Group | Switch | What it adds |
+|---|---|---|
+| Plain language | Show technical names | The exact technical wording instead of the plain sentence — off by default |
+| Teaching | Explain a number when I tap it | One plain sentence about a figure, plus its catch |
+| Teaching | Show hints | Short helper lines under fields |
+| Teaching | Rehearsal mode | Practise a sale; nothing is written and nothing is watched |
+| Quiet the counter | Show age rings | A ring that drains as a rate or balance gets older |
+| Quiet the counter | Show the day digest in the footer | Today's book hash |
+| Quiet the counter | Quiet clock mode | A big clock with today's takings between customers |
+| Quiet the counter | Note when the till changes hands | Three lines for the next person |
+| Quiet the counter | Offer the printable counter card | The A4 rules sheet |
+| Quiet the counter | Chime when money lands | A tone when a sale settles; a duller one when money is seen but not mined |
+| Records and testing | Weekly letter | A week of takings written as sentences you can print |
+| Records and testing | Live 100 sat test | A real 100-sat invoice to prove a rail before you trust it |
 
 Press **Save settings** — the till updates immediately, no reload.
 

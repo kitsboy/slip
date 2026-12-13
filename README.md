@@ -8,18 +8,28 @@ wallet**. There is no slip company, server, account, API key or payment processo
 slip cannot hold, move, recover or reverse your money, because it never has the
 ability to sign anything.
 
-## Status: shipping — it takes payments and closes the day.
+It is built for **one person behind one counter** — a café, a stall, a barber — who already holds
+their own bitcoin and wants to be paid in it without renting a payment processor or opening an
+account. One phone or tablet, one browser, no server. What "finished" means is written down in
+[`docs/VISION.md`](docs/VISION.md).
 
-Live is **v0.31.63** on https://slip.giveabit.io. Start with `docs/RESUME-2026-11-16.md`,
-then `docs/KIMI-HANDOFF.md` and `docs/NEXT-TEN.md`. Saving/recovery and selling-screen
-polish are shipped; camera, funded payments and physical printing still need device checks.
+## Where things stand
 
-On-chain (BTC/LTC, mainnet and testnets), Lightning via LNURL-pay + LNURL-verify, receipts with
-customer-kept proofs, rent requests, a day book you can stamp, wallet pairing by QR, a watchlist and
-a customer screen. Every rail is labelled with what was actually observed — `seen` is never `paid`,
-`submitted` is never `confirmed`, and a manual confirmation says it was manual.
+**Start with [`AGENTS.md`](AGENTS.md) if you are an AI agent, and [`docs/VISION.md`](docs/VISION.md)
+for what the product is for and what "v1 done" means.** The measured current state — version, commit,
+test counts, suites, what ships — is [`LATEST-UPDATE.md`](LATEST-UPDATE.md), generated from release
+evidence. Nothing in this README restates a number that file already owns.
 
-Still planned: Fedimint (needs a federation to test against), translations, an APK shell.
+It takes payments and closes the day: on-chain (BTC/LTC, mainnet and testnets), Lightning via
+LNURL-pay + LNURL-verify, receipts with customer-kept proofs, rent requests, a day book you can stamp,
+wallet pairing by QR, a watchlist and a customer screen. Every rail is labelled with what was actually
+observed — `seen` is never `paid`, `submitted` is never `confirmed`, and a manual confirmation says it
+was manual.
+
+Genuinely unproven, and named as such in [`docs/NEXT-TEN.md`](docs/NEXT-TEN.md): the camera has never
+been pointed at a code on a real phone, no sale has been paid from a real wallet, and nobody outside
+this repo has run [`docs/MERCHANT-TRIAL-LTC.md`](docs/MERCHANT-TRIAL-LTC.md). The hand-ticked sheet for
+those checks is [`docs/TRIAL-KIT.md`](docs/TRIAL-KIT.md).
 
 What exists right now: a single `index.html` (run `node scripts/check-budget.mjs` for current sizes) of strict
 TypeScript and React — the ISO 4217 currency table, integer-only money maths, BTC + LTC address
@@ -32,14 +42,11 @@ Lightning, anchoring, pairing, the watchlist and a customer screen.
 Verified against the official BIP-84 / BIP-86 / SLIP-132 vectors, against **Bitcoin Core's own
 `deriveaddresses`** for every address shape, against an independent Python implementation for the
 money maths, and against stubbed explorers/calendars/LNURL endpoints for every status transition.
-Release v0.31.63 passed **673 unit tests** (one opt-in skipped) and **20 browser suites**
-against the built artifact. Shift writes use Web Locks plus a durable IndexedDB witness;
-unsupported coordination fails closed. See `docs/SHIFT-CONCURRENCY.md`.
+The unit and browser suites run against the built artifact on every push;
+[`LATEST-UPDATE.md`](LATEST-UPDATE.md) carries the count. Shift writes use Web Locks plus a
+durable IndexedDB witness; unsupported coordination fails closed. See
+`docs/SHIFT-CONCURRENCY.md`.
 
-Two things are genuinely unproven and are named as such in `docs/NEXT-TEN.md`: the camera has never
-been pointed at a code on a real phone, and no sale has been paid from a real wallet — every sale so
-far is a demo or a rehearsal. The trial for a shopkeeper is `docs/MERCHANT-TRIAL-LTC.md` and nobody
-outside this repo has run it.
 
 ## Rails in scope (v1)
 
@@ -49,11 +56,13 @@ outside this repo has run it.
 | Litecoin on-chain | mainnet · testnet |
 | Lightning (merchant's own LNURL-pay / Lightning address) | via LNURL-verify |
 | Silent Payments (BIP-352) — **display only**, Level-1 | BTC mainnet + testnets |
-| Fedimint ecash — request mode | regtest federation we host |
+| Fedimint ecash — request mode (built, **switched off**) | regtest federation we host |
 | BIP-85 isolated counter wallets (imported child xpubs) | any |
 
 Deferred, not cancelled: Liquid, BCH, DOGE, Cashu, EVM/stablecoins, own-node REST,
-NWC, 19 further languages, iOS App Store build, thermal printing, kiosk, peer sync.
+NWC, 19 further languages, iOS App Store build, kiosk, peer sync. Thermal printing exists behind a
+setting (`printWhenPaid`, off by default) but no real printer has produced a receipt, so it is not
+approved for release as a silent path.
 
 ### What works today
 
@@ -82,17 +91,20 @@ NWC, 19 further languages, iOS App Store build, thermal printing, kiosk, peer sy
 | Customer screen | `?display=1` shows the QR and amount, never the takings |
 | Receipt proofs | `SLIP1\|…` record the customer keeps; verifiable against your own books |
 | Sales history | Day close by rail, observed vs human-confirmed, printable sheet, CSV export |
-| Refunds | Recorded with method and reference; slip never moves money |
+| Range report | From/To dates → one CSV for a week or a month; quiet days stay in the file |
+| Day handoff | `slip-day-YYYY-MM-DD.json` carried to a second phone and adopted there; conflicts shown, never merged |
+| Receipt numbering | Per-day sale numbers a customer and an accountant can both quote |
+| Refunds | Recorded with method and reference, with a BIP-21 ask for the merchant's own wallet; slip never moves money |
 | Split payment | One sale across two wallets, two addresses, one receipt |
 | Offline reconcile | Open sales re-checked on load and on reconnect |
 | Silent Payments | `sp1…` display + BIP-21 QR, recorded as a manual confirmation by design |
 | Scanning | Camera (BarcodeDetector) where supported, USB wedge anywhere, paste always |
 | Install | Manifest + wordmark icons on black; Chromium reports zero installability errors through CDP |
-| Manual | Generated from panel declarations; `npm run docs:audit` fails the build when docs drift |
+| Manual | Generated from panel declarations; CI runs `npm run docs:audit`, which fails on drift |
 | Freshness | Age rings on fetched numbers, from the same rule that refuses a stale rate |
 | Book seal | Today's digest in the footer, changing as sales land |
 | Parked tabs | Up to five held sales, resumed in one tap; repeat-last for the usual order |
-| Assistance | Ten switches so the screen can be quiet; flip them in Settings |
+| Assistance | Twelve switches so the screen can be quiet; flip them in Settings |
 | Demo shop | `?demo=1`: a pretend café in its own drawer, zero network, auto-confirming sales |
 | Live 100 sat test | A real invoice on Lightning or signet, to prove a rail before you trust it |
 | Find a sale | Amount, address ending, time or invoice id |
@@ -114,10 +126,10 @@ NWC, 19 further languages, iOS App Store build, thermal printing, kiosk, peer sy
 ## Live
 
 - **https://slip.giveabit.io** — Cloudflare Pages project `slip` (direct-upload, free tier).
-- Also reachable at https://slip-6d6.pages.dev, which serves byte-identical output to
-  `dist/index.html`. The custom domain is proxied by Cloudflare, which injects a
-  bot-detection script that slip's own CSP refuses (see `DECISIONS.md` D-15) — so a
-  hash check must be done against the pages.dev copy or a repo build.
+- Also reachable at https://slip-6d6.pages.dev. As measured on 2026-12-12 both hosts served the build
+  byte-for-byte (`sha256sum dist/index.html` matched both origins), so either can be hash-checked.
+  Cloudflare's zone has injected a bot-detection script into this domain in the past, which slip's own
+  CSP refuses (`DECISIONS.md` D-15) — re-measure before relying on one origin as the clean copy.
 
 Ship a new version from `master` (from THOR; the credentials live in
 `/root/.hermes/cf-credentials.env`):
@@ -136,46 +148,80 @@ Cost: $0. Pages free tier, existing giveabit.io zone, no new zone, no paid featu
 
 ## Documentation
 
+Three tiers. **Start here** is short on purpose; **Reference** is what you open when a question sends
+you there; **History** is in [`docs/archive/`](docs/archive/) and never describes the current build.
+
+### Start here
+
+| Doc | For |
+|---|---|
+| [`docs/VISION.md`](docs/VISION.md) | what slip is for, what "v1 done" means, what is deliberately out of scope |
+| [`LATEST-UPDATE.md`](LATEST-UPDATE.md) | the measured current state: version, commit, tests, suites, what ships |
+| [`docs/NEXT-TEN.md`](docs/NEXT-TEN.md) | what is open, each with a "done when" line |
+| [`docs/SESSION-LOG.md`](docs/SESSION-LOG.md) | how recent sessions went, newest first |
+| [`AGENTS.md`](AGENTS.md) | the briefing for an AI agent or a new engineer: invariants, commands, house rules |
+
+### Reference
+
 | Doc | For |
 |---|---|
 | [`docs/MERCHANT_GUIDE.md`](docs/MERCHANT_GUIDE.md) | a shop owner: get your xpub, add a counter, hand it to staff, lock the till, back up |
 | [`docs/MERCHANT-TRIAL-LTC.md`](docs/MERCHANT-TRIAL-LTC.md) | the trial to run before taking real money, printer or no printer |
+| [`docs/TRIAL-KIT.md`](docs/TRIAL-KIT.md) | the four checks no software can close: a printed QR, a home-screen install, A4 on paper, a stranger's trial |
 | [`docs/FEATURE-MAP.md`](docs/FEATURE-MAP.md) | every capability with its honest status and the file it lives in |
+| [`docs/STATUS.md`](docs/STATUS.md) | computed reachability: reachable from a screen vs built but core-only |
 | [`docs/NAV-MAP.md`](docs/NAV-MAP.md) | what is reachable from where, and why the tabs are these tabs |
-| [`docs/NEXT-TEN.md`](docs/NEXT-TEN.md) | what is actually open, each with a "done when" line |
-| [`docs/RESUME-2026-11-10.md`](docs/RESUME-2026-11-10.md) | the session log, newest first — start here |
-| [`docs/KIMI-HANDOFF.md`](docs/KIMI-HANDOFF.md) | the handoff to whoever works the next session |
-| [`docs/EDUCATION.md`](docs/EDUCATION.md) | the generated card pack behind the in-app manual |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | a developer: module map, the rules that shaped it, how it is tested |
-| [`docs/DESIGN-DECISIONS.md`](docs/DESIGN-DECISIONS.md) | why it works the way it does — every decision from D-33 onward |
-| [`docs/DESIGN-UPGRADE-BRIEF.md`](docs/DESIGN-UPGRADE-BRIEF.md) | the design pass: direction, checklist, plan, and the master prompt |
-| [`docs/PROMPT-FOR-CLAUDE.md`](docs/PROMPT-FOR-CLAUDE.md) | the review brief handed to a design model: seven deliverables, strict IDs, evidence required |
-| [`docs/BRIEF-FOR-FABLE.md`](docs/BRIEF-FOR-FABLE.md) | the build contract: what an implementing model is given after the review is audited |
+| [`docs/STRUCTURE-MAP.md`](docs/STRUCTURE-MAP.md) | every tracked file and directory, generated from `git ls-files` |
+| [`docs/MANUAL-SCRIPTS.md`](docs/MANUAL-SCRIPTS.md) | one video script per manual section, generated from the manual entries |
+| [`docs/EDUCATION.md`](docs/EDUCATION.md) | the generated card pack behind the in-app manual |
+| [`docs/DESIGN-BIBLE.md`](docs/DESIGN-BIBLE.md) · [`docs/DESIGN-DECISIONS.md`](docs/DESIGN-DECISIONS.md) | how it looks, and why it works the way it does |
 | [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) | running it anywhere, including from a USB stick, and verifying a build |
-| [`SECURITY.md`](SECURITY.md) | the invariant, what is in scope, how to report |
-| [`PRIVACY.md`](PRIVACY.md) | exactly what is stored and what leaves the device |
-| [`THREAT_MODEL.md`](THREAT_MODEL.md) | who can take what, and what is left unprotected |
+| [`SECURITY.md`](SECURITY.md) · [`PRIVACY.md`](PRIVACY.md) · [`THREAT_MODEL.md`](THREAT_MODEL.md) | the invariant, what is stored, who can take what |
 | [`DECISIONS.md`](DECISIONS.md) | every deviation and judgement call, with the reason |
+| [`DEV-RUNBOOK.md`](DEV-RUNBOOK.md) | gates, preview, publish, closeout |
 | [`CHANGELOG.md`](CHANGELOG.md) | every published version, its hash prefix and time |
-| [`MASTER-BRAIN/03-Projects/slip/SLIP-PLAN.md`](../MASTER-BRAIN/03-Projects/slip/SLIP-PLAN.md) | the phase plan and what is deliberately deferred |
+
+### Outside this repo
+
+| Doc | For |
+|---|---|
+| [`../../MASTER-BRAIN/03-Projects/slip/SLIP-PLAN.md`](../../MASTER-BRAIN/03-Projects/slip/SLIP-PLAN.md) | the phase plan and what is deliberately deferred (private knowledge base, not shipped with the repo) |
 
 ## Develop
 
+Requires **Node 22** (`node -v`), then once per machine:
+
 ```bash
 npm ci
-npm run dev        # http://localhost:5173
+npx playwright install chromium    # the browser suites launch a real Chromium
+```
+
+```bash
+npm run dev        # http://localhost:5173 (Vite binds ::1; use `npm run dev -- --host 127.0.0.1` for the IP)
 npm test           # vitest — read the current count from the output
 npm run build      # → dist/index.html (single file) + dist/SHA256SUMS
-npm run manual     # rebuild, then photograph every documented panel (2×) for the in-app manual
-npm run docs:education   # rewrite docs/EDUCATION.md from the manual entries
+npm run gates      # the full local chain; see the note below before trusting a red result
 ```
+
+Four commands rewrite tracked files — run them on purpose, not in a read-only pass:
+`npm run manual` (rebuilds and re-photographs every documented panel into `screenshots/`),
+`npm run docs:education` (rewrites `docs/EDUCATION.md`), `npm run evidence` (rewrites
+`LATEST-UPDATE.md`), and `node scripts/shipped-audit.mjs` (rewrites `docs/STATUS.md`).
+
+**Known red at HEAD:** `npm run gates` fails at the bundle-budget step (the raw page is over its
+800 KB ceiling) and `node scripts/tap-audit.mjs <url>` reports a few controls under the 44px floor.
+Those are measured facts about the tree, not something you broke.
 
 Browser suites need the built file served, not the dev server:
 
 ```bash
-npx vite preview --port 4183 --strictPort --host 127.0.0.1 &
-node tests/e2e/run-all.mjs "http://127.0.0.1:4183/"   # 18 suites
+npx vite preview --port 4181 --strictPort --host 127.0.0.1 &
+node tests/e2e/run-all.mjs "http://127.0.0.1:4181/"   # 33 suites; the URL argument is required
 ```
+
+Stop that preview by PID (`echo $!` when you launch it) — never `pkill -f "vite preview"`, whose
+pattern also matches the shell that runs it.
 
 `npm run build` prints the size and SHA-256 of `dist/index.html`. Verify a downloaded
 release against the published `SHA256SUMS` before you trust it with your till.
