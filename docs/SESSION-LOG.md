@@ -1,5 +1,13 @@
 # Session log
 
+## 2026-12-13 — Local merchant pilot candidate, not deployed
+
+The orientation commit reached master. The local candidate adds the Give A Bit till identity, guided wallet checks, safer partial refunds, correct live-test pricing, and a shared glossary and manual pipeline. Refresh with `npm run docs:sync`. See the runbook and trial kit. No wallet added, funds moved or physical trial certified.
+
+Typecheck, lint, unit run, strict docs, build checks, demo, local desktop/mobile checksum and tap audit passed; one unit check skipped. The first browser sweep caught two tests reaching through a folded footer. Both passed after opening the visible summary. A combined retry hit the runner time limit during handoff; handoff, range/refund and Learn passed separately. Do not use the old browser JSON as release evidence.
+
+Resume in a user-present turn: push local master (background remote-write gate), run uninterrupted CI, refresh release evidence after deployment, verify both hosts and push closeout. The protected AGENTS gate note could not be updated; see NEXT-TEN for current budget and tap results. Leave payment integrations parked.
+
 One entry per working session, newest first. Each entry says what shipped, what broke, and what the
 next person should know. Measured facts (version, test counts, suites) live in
 [`../LATEST-UPDATE.md`](../LATEST-UPDATE.md), which is generated — never copy them here.
