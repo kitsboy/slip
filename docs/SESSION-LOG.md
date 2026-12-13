@@ -1,6 +1,12 @@
 # Session log
 
-## 2026-12-13 — Local merchant pilot candidate, not deployed
+## 2026-12-13 — Published to both origins, ready for a supervised pilot
+
+Supersedes the local-only note below. Fixed missing FFmpeg on the CI camera runner. Full local browser sweep and GitHub run 49135810094 passed. Pages deployment `84b34c53` served the identical build at slip.giveabit.io and slip-6d6.pages.dev, both phone landing and desktop demo. Live demo checkout, Learn, file picker and touch checks passed. See [measured release](../LATEST-UPDATE.md) and [merchant guide](MERCHANT_GUIDE.md). The verification command is `node scripts/verify-surface.mjs https://slip.giveabit.io/ https://slip-6d6.pages.dev/` with the published dist still on disk.
+
+Next: merchant adds only the public export, verifies 0/0 and tests the backup. Funded payment, real phone camera, paper, two-counter and unaided trials remain unverified. No integration or wallet action taken.
+
+## 2026-12-13 — Earlier local pilot checkpoint (superseded)
 
 The orientation commit reached master. The local candidate adds the Give A Bit till identity, guided wallet checks, safer partial refunds, correct live-test pricing, and a shared glossary and manual pipeline. Refresh with `npm run docs:sync`. See the runbook and trial kit. No wallet added, funds moved or physical trial certified.
 
