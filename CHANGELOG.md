@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.83** — 2026-12-13T16:53:17Z — `74553f6569e3` — Give A Bit identity, guided wallet setup, safer refund links, mobile fixes and searchable merchant training
+
 - **v0.31.82** — 2026-12-12T21:42:27Z — `e5ae902f4ce9` — deploy
 
 - **v0.31.81** — 2026-12-12T21:14:18Z — `47f57df48d3f` — deploy
