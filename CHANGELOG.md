@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.31.84** — 2026-12-13T17:57:20Z — `411438b35d23` — Fresh market prices in six currencies, locked invoices, independent split pricing, teal and amber counter
+
 - **v0.31.83** — 2026-12-13T16:53:17Z — `74553f6569e3` — Give A Bit identity, guided wallet setup, safer refund links, mobile fixes and searchable merchant training
 
 - **v0.31.82** — 2026-12-12T21:42:27Z — `e5ae902f4ce9` — deploy
