@@ -209,10 +209,21 @@ check(
   pdfB.length === pdfA.length,
   `${pdfA.length} vs ${pdfB.length} bytes`,
 );
+// Chrome stamps CreationDate/ModDate (and a document ID that hashes them) when the PDF is made,
+// so two prints a second apart are the same page with different metadata. Compare the document
+// itself: strip those timestamp fields and the byte streams must match exactly.
+const undated = (buf) =>
+  Buffer.from(
+    buf
+      .toString('latin1')
+      .replace(/\/(CreationDate|ModDate)\s*\([^)]*\)/g, '')
+      .replace(/\/ID\s*\[[^\]]*\]/g, ''),
+    'latin1',
+  );
 check(
-  'printing twice gives the same bytes',
-  Buffer.compare(pdfA, pdfB) === 0,
-  `${pdfA.length} vs ${pdfB.length} bytes`,
+  'printing twice gives the same document',
+  Buffer.compare(undated(pdfA), undated(pdfB)) === 0,
+  `${pdfA.length} vs ${pdfB.length} bytes, document differs beyond timestamps`,
 );
 
 check('the printed sheet had no runtime errors', sheetErrs.length === 0, sheetErrs.join(' | '));
