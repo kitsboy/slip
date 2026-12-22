@@ -494,8 +494,9 @@ export const MANUAL: readonly ManualEntry[] = [
     where: ['Setup', 'Settings'],
     steps: [
       'Enter your shop details, currency and tax rate.',
-      'Turn on Fetch the rate for me. Leave the URL empty for public prices. Check USD, CAD, JPY, EUR, GBP or AUD. Recheck menu prices after switching.',
+      'Turn on Fetch the rate for me. Leave the URL empty for public prices. Pick your shop currency from the 20 live ones. Recheck menu prices after switching.',
       'Tap Save settings, then check the currency on Sell.',
+      'Own a thermal printer? Under Print on payment open the model guide, set the paper width and page, then tap Save test slip. The slip says TEST SLIP — no sale. Chrome or Edge on a desktop can send it over USB instead.',
     ],
     script:
       'Settings is where your shop stops being generic. Your name goes on the receipts and the day close. Your currency and tax rate decide what the totals say. The explorer is the service slip asks whether a payment has arrived — a public one by default, your own if you run one. None of this touches your money; all of it touches how honest the paperwork looks.',

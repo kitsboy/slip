@@ -14,6 +14,7 @@ import { c0, c4, c5, c11, c15, c17, c18, c22, c32, c36, c39, c43, c45 } from './
 import { useEffect,useState } from 'react';
 import { CURRENCIES } from '../core/currencies';
 import { LIVE_CURRENCIES, PUBLIC_PRICE_SOURCES } from '../core/providers/market';
+import { escposTestSlip } from '../core/escpos';
 import {
   ASSIST_GROUPS,
   ASSIST_LABELS,
@@ -65,6 +66,10 @@ export default function Settings() {
     return ()=>window.removeEventListener('slip:settings-changed',sync);
   },[]);
   const [printWhenPaid, setPrintWhenPaid] = useState(loaded.settings.printWhenPaid);
+  const [escposColumns, setEscposColumns] = useState(loaded.settings.escposColumns === 48 ? 48 : 32);
+  const [escposAsciiOnly, setEscposAsciiOnly] = useState(loaded.settings.escposAsciiOnly);
+  const [escposCut, setEscposCut] = useState(loaded.settings.escposCut);
+  const [printerNote, setPrinterNote] = useState<string | null>(null);
   const [staff, setStaff] = useState<{ name: string; walletId: string }[]>([
     ...loaded.settings.staff,
   ]);
@@ -102,6 +107,9 @@ export default function Settings() {
       rateEndpoint,rateCoin,
       autoRate,
       printWhenPaid,
+      escposColumns,
+      escposAsciiOnly,
+      escposCut,
       staff,
       assist,
       signature,
@@ -209,6 +217,61 @@ export default function Settings() {
         onboardedAt: loaded.settings.onboardedAt,
       }).settings,
     ) !== JSON.stringify(loaded.settings);
+
+  const buildTestSlip = () =>
+    escposTestSlip(
+      { ...loaded.settings, businessName },
+      { columns: escposColumns, asciiOnly: escposAsciiOnly, cut: escposCut },
+    );
+
+  function saveTestSlip() {
+    const bytes = buildTestSlip();
+    const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'slip-escpos-test.bin';
+    a.click();
+    URL.revokeObjectURL(url);
+    setPrinterNote('Test slip saved. Send it to the printer raw, or connect it over USB and use Print test slip.');
+  }
+
+  async function printTestSlipUsb() {
+    const serial = (
+      navigator as unknown as {
+        serial?: {
+          requestPort: () => Promise<{
+            open: (o: { baudRate: number }) => Promise<void>;
+            writable: WritableStream<Uint8Array> | null;
+            close: () => Promise<void>;
+          }>;
+        };
+      }
+    ).serial;
+    if (!serial) {
+      setPrinterNote('This browser cannot open a USB printer. Save the test slip and send it raw instead.');
+      return;
+    }
+    try {
+      const port = await serial.requestPort();
+      await port.open({ baudRate: 9600 });
+      const writer = port.writable?.getWriter();
+      if (!writer) {
+        await port.close().catch(() => {});
+        throw new Error('the port offered no writer');
+      }
+      try {
+        await writer.write(buildTestSlip());
+      } finally {
+        writer.releaseLock();
+      }
+      await port.close();
+      setPrinterNote('Test slip sent over USB. Check the paper.');
+    } catch (e) {
+      setPrinterNote(e instanceof Error ? `USB printing stopped: ${e.message}` : 'USB printing stopped.');
+    }
+  }
+
+  const usbPrinting = typeof navigator !== 'undefined' && 'serial' in navigator;
 
   return (
     <section className="mt-6 panel" data-panel="settings" id="settings">
@@ -357,7 +420,7 @@ export default function Settings() {
               dialog, and that is the browser&apos;s rule, not slip&apos;s. A rehearsal never prints.
             </span>
             <details className="mt-1 text-[11px] text-muted" data-escpos-guide>
-              <summary className="cursor-pointer">Which thermal printers? (model guide)</summary>
+              <summary className="cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">Which thermal printers? (model guide)</summary>
               <ul className="mt-1 list-disc space-y-0.5 pl-4">
                 <li>
                   Epson TM-T20III / TM-T88VI — 58 mm, 32 columns, partial cut, CP1252 page 16: the
@@ -376,12 +439,77 @@ export default function Settings() {
                 </li>
                 <li>
                   No driver needed for raw mode; CUPS raw queue, or <code>nc</code> to port 9100.
-                  Sending a file is a download-and-<code>lp</code> step today, not one-click.
+                  Chrome or Edge on a desktop can send the test slip over a USB cable directly;
+                  otherwise save the file and send it with <code>lp</code> or <code>nc</code>.
+                </li>
+                <li>
+                  Use <strong>Test a thermal printer</strong> below before the first sale — a test
+                  slip says TEST SLIP — no sale, so it can never be mistaken for a receipt.
                 </li>
               </ul>
             </details>
           </span>
         </label>
+        <div className="mt-3 rounded-lg border border-line p-2" data-escpos-test>
+          <span className="eyebrow">Test a thermal printer</span>
+          <p className={c39}>
+            Prints the same control bytes a receipt uses, labelled TEST SLIP — no sale. Set the
+            width and page to match your printer first.
+          </p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <label className="text-[11px] text-muted" htmlFor="st-escpos-columns">
+              Paper
+              <select
+                id="st-escpos-columns"
+                value={escposColumns}
+                onChange={(e) => setEscposColumns(e.target.value === '48' ? 48 : 32)}
+                className="mt-0.5 block rounded-lg border border-line bg-card px-2 py-1 text-xs text-ink"
+              >
+                <option value={32}>58 mm · 32 columns</option>
+                <option value={48}>80 mm · 48 columns</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-escpos-ascii">
+              <input
+                id="st-escpos-ascii"
+                type="checkbox"
+                checked={escposAsciiOnly}
+                onChange={(e) => setEscposAsciiOnly(e.target.checked)}
+              />
+              ASCII only
+            </label>
+            <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-escpos-cut">
+              <input
+                id="st-escpos-cut"
+                type="checkbox"
+                checked={escposCut}
+                onChange={(e) => setEscposCut(e.target.checked)}
+              />
+              Cut after
+            </label>
+            <button
+              type="button"
+              onClick={saveTestSlip}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-ink"
+            >
+              Save test slip
+            </button>
+            {usbPrinting && (
+              <button
+                type="button"
+                onClick={() => void printTestSlipUsb()}
+                className="rounded-lg border border-accent px-3 py-1.5 text-xs text-accent"
+              >
+                Print test slip over USB
+              </button>
+            )}
+          </div>
+          {printerNote && (
+            <p className={c39} data-printer-note role="status">
+              {printerNote}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="mt-3 rounded-lg border border-line p-2">

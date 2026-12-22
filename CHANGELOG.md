@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.33.0** — 2026-12-22T19:45:33Z — `36fd551e4e4e` — deploy
+
 - **v0.32.0** — 2026-12-22T19:14:37Z — `3e4548287327` — deploy
 
 - **v0.32.0** — 2026-12-22 — Preact under the hood (bundle 228 KB gzip, under the 230 KB target), iPhone camera scanning via a bundled decoder, Lightning verify links probed before payment, 20 live currencies, multi-till day merge, monthly range roll-up + summary CSV, ESC/POS model guide, install/camera/verify-link docs

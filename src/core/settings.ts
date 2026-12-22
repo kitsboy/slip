@@ -73,6 +73,14 @@ export interface ShopSettings {
    * the label on the paper is whatever slip actually observed.
    */
   readonly printWhenPaid: boolean;
+  /**
+   * ESC/POS printer shape. Kept in settings so a test slip and a real receipt use the same
+   * numbers: columns 32 (58 mm) or 48 (80 mm), ASCII-only for printers that ignore the page
+   * command, and whether to send the partial-cut command.
+   */
+  readonly escposColumns: number;
+  readonly escposAsciiOnly: boolean;
+  readonly escposCut: boolean;
 }
 
 export interface AssistOptions {
@@ -196,6 +204,9 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   pinHash: null,
   lockAfterMinutes: 10,
   printWhenPaid: false,
+  escposColumns: 32,
+  escposAsciiOnly: false,
+  escposCut: true,
 };
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -365,6 +376,10 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
       // Only a literal `true` turns this on. A stored "true" string, a 1, or anything else that
       // merely looks truthy leaves it off: a setting that spends paper should need a real yes.
       printWhenPaid: input.printWhenPaid === true,
+      // Only the two supported widths are stored; anything else falls back to 58 mm's 32.
+      escposColumns: input.escposColumns === 48 ? 48 : 32,
+      escposAsciiOnly: input.escposAsciiOnly === true,
+      escposCut: input.escposCut !== false,
     },
     warnings,
   };

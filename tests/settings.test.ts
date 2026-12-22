@@ -92,6 +92,20 @@ describe('settings sanitising', () => {
     expect(settings.tipPresetsBps).toEqual([0, 1000, 1500]);
   });
 
+  it('only stores the two ESC/POS widths and defaults the printer flags safely', () => {
+    expect(sanitizeSettings({ escposColumns: 48, escposAsciiOnly: true, escposCut: false }).settings).toMatchObject({
+      escposColumns: 48,
+      escposAsciiOnly: true,
+      escposCut: false,
+    });
+    expect(sanitizeSettings({ escposColumns: 999 }).settings.escposColumns).toBe(32);
+    expect(sanitizeSettings({}).settings).toMatchObject({
+      escposColumns: 32,
+      escposAsciiOnly: false,
+      escposCut: true,
+    });
+  });
+
   it('survives a corrupt stored blob', () => {
     const store = memoryStore();
     store.setItem('slip.settings.v1', '{oops');

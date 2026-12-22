@@ -26,7 +26,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `descriptors` | yes | yes |
 | `digit-guard` | yes | yes |
 | `digital-receipt` | yes | yes |
-| `escpos` | **no — core only** | yes |
+| `escpos` | yes | yes |
 | `explain` | yes | yes |
 | `fedi` | yes | yes |
 | `findsale` | yes | yes |
@@ -71,9 +71,9 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `theme` | yes | yes |
 | `walletGuides` | yes | yes |
 
-### Core only (built, not usable yet): `escpos`
+Every core module has a runtime import path.
 
-## Browser suites on disk (46)
+## Browser suites on disk (47)
 
 - `tests/e2e/a11y.mjs`
 - `tests/e2e/assist.mjs`
@@ -103,6 +103,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 - `tests/e2e/pin-backup.mjs`
 - `tests/e2e/polish.mjs`
 - `tests/e2e/print-a4.mjs`
+- `tests/e2e/printer.mjs`
 - `tests/e2e/quick-wins.mjs`
 - `tests/e2e/range-refund.mjs`
 - `tests/e2e/refine.mjs`

@@ -965,12 +965,12 @@ export default function History() {
                 <table className="mt-2 w-full text-left text-[11px]">
                   <thead className="text-muted">
                     <tr>
-                      <th>Coin</th>
-                      <th>Sales</th>
-                      <th>Net</th>
-                      <th>Refunded</th>
-                      <th>Observed</th>
-                      <th>Human-confirmed</th>
+                      <th scope="col">Coin</th>
+                      <th scope="col">Sales</th>
+                      <th scope="col">Net</th>
+                      <th scope="col">Refunded</th>
+                      <th scope="col">Observed</th>
+                      <th scope="col">Human-confirmed</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -993,10 +993,10 @@ export default function History() {
                   <table className="mt-3 w-full text-left text-[11px]" data-range-months>
                     <thead className="text-muted">
                       <tr>
-                        <th>Month</th>
-                        <th>Coin</th>
-                        <th>Sales</th>
-                        <th>Net</th>
+                        <th scope="col">Month</th>
+                        <th scope="col">Coin</th>
+                        <th scope="col">Sales</th>
+                        <th scope="col">Net</th>
                       </tr>
                     </thead>
                     <tbody>

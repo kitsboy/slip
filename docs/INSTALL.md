@@ -64,5 +64,9 @@ node tests/e2e/installable.mjs          # Chromium installability verdict + icon
 ```
 
 Then do the human pass on the real phones: install on one Android and one iPhone, open each once
-offline (airplane mode) and confirm the Sell screen loads. A robot can prove the manifest, the
+offline (airplane mode) and confirm the Sell screen loads. On an installed app the footer shows
+**check offline copy** — it reports how many files the service worker has cached (and still asks
+you to try airplane mode, because only a real offline open proves it). In iPhone Safari the same
+spot shows the Share → Add to Home Screen route instead, since Safari never offers an install
+button. A robot can prove the manifest, the
 service worker and the PNG headers; only a person can confirm the launcher accepted the icon.

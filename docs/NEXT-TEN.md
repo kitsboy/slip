@@ -9,9 +9,11 @@ human, a funded wallet, a printer or a phone: a real sale paid from a real walle
 code, a first-run trial by a stranger, A4 on paper, a thermal printer, two counters, a launcher icon.
 [`TRIAL-KIT.md`](TRIAL-KIT.md) is the tickable sheet for those.
 
-**Print on payment / ESC-POS:** built in core and wired to a setting (`printWhenPaid`, off by default),
+**Print on payment / ESC/POS:** built in core and wired to a setting (`printWhenPaid`, off by default),
 tested, but **not approved for release as a silent path** — nothing prints without the merchant turning
-it on, and a real thermal printer has never been in a merchant's hands. The default browser print
+it on, and a real thermal printer has never been in a merchant's hands. Settings now carries a
+**Test a thermal printer** block (paper width 32/48 columns, ASCII-only, cut) that saves a clearly
+labelled TEST SLIP — no sale, or sends it over USB in Chrome/Edge desktop. The default browser print
 window at 80 mm remains the supported way to print.
 
 The queue below is ordered by what a merchant would notice, not by what is easiest.
@@ -76,13 +78,16 @@ scanning it off paper.
 **Done when:** a customer can keep something, and that something says out loud what slip did **not**
 observe. **Any version that implies a signature is refused** — slip holds no key.
 
-## 1.6 Two counters, one set of books — **answered in the app, not in code** (see 2.8)
+## 1.6 Two counters, one set of books — **closed in the app, 2026-12-22** (see 2.8)
 
-One browser is one till. Two phones are two sets of books and a backup file between them. This is a
-consequence of no server and no accounts, not an oversight.
+One browser is still one till, and there is still no server or account. But each till can hand the
+day over as a file, and the master phone's History → **Adopt a day file** now takes several till
+files from the same day and merges them in one go (`mergeDayBundles`): sales, refunds and day-close
+notes land in one set of books, and a duplicate of the same sale is recognised, not double-counted.
 
 **Done when:** either a two-device story exists that keeps the no-custody rule, or the site says plainly
-that a shop with two counters keeps two tills.
+that a shop with two counters keeps two tills. **Met by the file-merge story (multi-till merge at
+close, v0.32.0); each till keeps its own keyless browser and the merge is explicit, not a sync.**
 
 ## 1.7 No real install on a phone since the icon fix — **blocked on a device**
 

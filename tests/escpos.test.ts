@@ -6,6 +6,7 @@ import {
   RECEIPT_STATUS_DETAIL,
   RECEIPT_STATUS_LABEL,
   escposReceipt,
+  escposTestSlip,
   escposText,
   type EscposOptions,
 } from '../src/core/escpos';
@@ -224,5 +225,32 @@ describe('ESC/POS layout and defensiveness', () => {
     const text = escposText(sale(), SETTINGS, { columns: 24 });
     expect(text.split('\n').every((line) => line.length <= 24)).toBe(true);
     expect(text).toContain('Receipt:');
+  });
+});
+
+describe('escposTestSlip', () => {
+  const decode = (bytes: Uint8Array) => new TextDecoder('windows-1252').decode(bytes);
+
+  it('says plainly that it is a test and no sale happened', () => {
+    const text = decode(escposTestSlip(SETTINGS, { columns: 32, timeZone: 'UTC' }));
+    expect(text).toContain('TEST SLIP');
+    expect(text).toContain('no sale');
+    expect(text).toContain('Slip Test Shop');
+    expect(text).not.toMatch(/\d+\s*sat/i);
+  });
+
+  it('reports the same shape options a real receipt would use', () => {
+    const wide = decode(escposTestSlip(SETTINGS, { columns: 48, asciiOnly: false, cut: true }));
+    expect(wide).toContain('48');
+    expect(wide).toContain('WPC1252');
+    expect(Array.from(escposTestSlip(SETTINGS, { columns: 48, cut: true })).slice(-3)).toEqual([
+      ...ESCPOS_CUT_PARTIAL,
+    ]);
+    const plain = decode(escposTestSlip({ ...SETTINGS, businessName: 'Café' }, { asciiOnly: true, cut: false }));
+    expect(plain).toContain('Cafe');
+    expect(plain).not.toContain('é');
+    expect(plain).toContain('ASCII only');
+    const bytes = Array.from(escposTestSlip(SETTINGS, { cut: false }));
+    expect(bytes.slice(-3)).not.toEqual([...ESCPOS_CUT_PARTIAL]);
   });
 });

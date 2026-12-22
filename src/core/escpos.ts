@@ -400,3 +400,46 @@ export function escposReceipt(
   if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
   return Uint8Array.from(bytes);
 }
+
+/**
+ * A test slip: the shop name, the selected width and character page, and a clear line saying no
+ * sale happened. It goes through the same renderer and control bytes as a real receipt, so if
+ * this prints cleanly, the printer, cable and settings are the ones a sale will use.
+ */
+export function escposTestSlip(
+  settings: ShopSettings,
+  opts: EscposOptions = {},
+): Uint8Array {
+  const columns = clampColumns(opts.columns);
+  const asciiOnly = opts.asciiOnly === true;
+  const clean = (value: string) => printable(value, asciiOnly);
+  const name = clean(settings.businessName.trim() || 'slip');
+
+  const heading = wrap(name, columns).map((line) => center(line, columns));
+  const body: string[] = [
+    '='.repeat(columns),
+    ...wrap(clean('TEST SLIP — no sale'), columns).map((line) => center(line, columns)),
+    '='.repeat(columns),
+    ...field('Date', clean(localStamp(new Date().toISOString(), opts.timeZone)), columns),
+    ...field('Columns', String(columns), columns),
+    ...field('Page', asciiOnly ? 'ASCII only' : 'WPC1252 (16)', columns),
+    ...field('Cut', opts.cut === false ? 'off' : 'partial', columns),
+    '-'.repeat(columns),
+    ...wrap(clean('If this reads cleanly, the printer is ready.'), columns),
+    ...wrap(clean('A real receipt uses the same bytes.'), columns),
+    '-'.repeat(columns),
+    ...wrap(clean('slip · watch-only · no keys, no server'), columns),
+    '-'.repeat(columns),
+  ];
+
+  const bytes: number[] = [];
+  bytes.push(...ESCPOS_INIT);
+  bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE);
+  bytes.push(0x1b, 0x61, 0x01);
+  for (const line of heading) bytes.push(...encode(line), 0x0a);
+  bytes.push(0x1b, 0x61, 0x00);
+  for (const line of body) bytes.push(...encode(line), 0x0a);
+  bytes.push(0x0a, 0x0a);
+  if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
+  return Uint8Array.from(bytes);
+}

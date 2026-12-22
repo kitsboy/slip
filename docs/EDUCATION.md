@@ -423,8 +423,9 @@ The shop’s name, currency, tax, explorer and rate source in one place.
 **Tap:** Setup → Settings
 
 1. Enter your shop details, currency and tax rate.
-1. Turn on Fetch the rate for me. Leave the URL empty for public prices. Check USD, CAD, JPY, EUR, GBP or AUD. Recheck menu prices after switching.
+1. Turn on Fetch the rate for me. Leave the URL empty for public prices. Pick your shop currency from the 20 live ones. Recheck menu prices after switching.
 1. Tap Save settings, then check the currency on Sell.
+1. Own a thermal printer? Under Print on payment open the model guide, set the paper width and page, then tap Save test slip. The slip says TEST SLIP — no sale. Chrome or Edge on a desktop can send it over USB instead.
 
 **Limit:** An empty rate endpoint does not turn off automatic prices. Use Fetch the rate for me to choose.
 
