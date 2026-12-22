@@ -140,9 +140,12 @@ quiet). It builds the same control bytes a receipt uses (paper width 24/32/48 co
 cut, one or two copies — the second is headed `COPY`), shows a plain-text preview of exactly the
 words it will print, and either saves a `.bin` test slip or, in Chrome or Edge on a desktop, sends
 it straight over a USB cable with WebSerial (`baudRate 9600`, request-port picker). The slip says
-`TEST SLIP — no sale`, so a test can never be mistaken for a customer receipt. Sending a real
-sale's `.bin` over USB is not wired yet; a sale still goes through download-and-`lp`/`nc`, or the
-browser's **Print receipt** button.
+`TEST SLIP — no sale`, so a test can never be mistaken for a customer receipt. A real sale also
+goes straight over USB: the receipt screen's **Print on thermal** button (Chrome or Edge on a
+desktop) sends the same ESC/POS bytes with the shop's paper width and two-copy setting, and the
+port chosen once is remembered for the tab. The day close has **Save thermal summary** (.bin) and
+**Print day close on thermal**, headed as not a receipt. Elsewhere a sale still goes through
+download-and-`lp`/`nc`, or the browser's **Print receipt** button.
 
 ## Non-ASCII and code pages
 

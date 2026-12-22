@@ -84,9 +84,9 @@ export const MANUAL: readonly ManualEntry[] = [
     steps: [
       'For a real first sale, leave the demo and turn off rehearsal in Setup → Settings → Assistance. Save settings.',
       'Check source and age. Tap Refresh if needed. Automatic quotes expire after three minutes. Choose your checked wallet. Check the rate: the price of one whole BTC or LTC in your shop currency, not the sale price.',
-      'Tap items or enter Custom amount. It adds to any items already selected. Or tap Keypad: big keys, a Clear chip once you have typed, Backspace deletes, and Enter adds the amount. Check the total, then tap Charge.',
+      'Tap items or enter Custom amount. It adds to any items already selected. Recent chips add things you sold before in one tap. Or tap Keypad: big keys, a Clear chip once you have typed, Backspace deletes, and Enter adds the amount. On a keyboard, press / to jump to item search. Check the total, then tap Charge.',
       'At Pay exactly, have the customer scan with their wallet and check the coin and amount. Keep the sale open.',
-      'Seen on its way means wait. Check the receipt for Paid — seen on chain, then tap Next sale.',
+      'Seen on its way means wait. Check the receipt for Paid — seen on chain, then tap Next sale. In Chrome or Edge on a desktop, Print on thermal sends the receipt straight to a USB printer; after you pick the printer once, it remembers it until this tab closes.',
       'Still waiting, offline, expired or underpaid? Reconnect and compare the address and amount in your own wallet. Check Books → Day close checklist before asking for another payment.',
     ],
     script:
@@ -149,7 +149,7 @@ export const MANUAL: readonly ManualEntry[] = [
       'For a refund, find the sale, return the money yourself, then record refund. Check totals after refunds for each coin separately.',
       'Tick the totals review, download the current CSV and check the file. Use Back up now and verify the encrypted download too.',
       'Confirm the backup in the checklist, then tap Confirm day closed. Later changes can reopen the day.',
-      'For a longer report set From and To, or tap Yesterday / This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.',
+      'For a longer report set From and To, or tap Yesterday / This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. Save thermal summary makes a small till-roll version of the day close for a USB printer; it says it is not a receipt. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.',
     ],
     script:
       'This is the paper trail. Books shows one day at a time: what you took, by rail, with refunds already subtracted. The CSV opens in a spreadsheet, and the A4 sheet is what you sign and file. If you need a week, set the two dates and download the range — days where nothing happened are still in the file, because a quiet Tuesday is a fact about your shop. If two phones took sales, hand the day over as a file and adopt it on the other one: matching sales are counted once, and a sale the two phones describe differently is shown to you, never quietly merged.',
@@ -497,7 +497,7 @@ export const MANUAL: readonly ManualEntry[] = [
       'Enter your shop details, currency and tax rate.',
       'Turn on Fetch the rate for me. Leave the URL empty for public prices. Pick your shop currency from the 20 live ones. Recheck menu prices after switching.',
       'Tap Save settings, then check the currency on Sell.',
-      'Own a thermal printer? Under Print on payment, open Test a thermal printer. Pick the paper — 24 columns for a small slip, 32 for 58 mm, 48 for 80 mm — tick Two copies if you want a second one headed COPY, then read the preview. Tap Save test slip for a file, or send it over USB in Chrome or Edge on a desktop. The slip says TEST SLIP — no sale.',
+      'Own a thermal printer? Under Print on payment, open Test a thermal printer. Pick the paper — 24 columns for a small slip, 32 for 58 mm, 48 for 80 mm — tick Two copies if you want a second one headed COPY, then read the preview. Tap Save test slip for a file, or send it over USB in Chrome or Edge on a desktop. The slip says TEST SLIP — no sale. The same paper and copy choices apply when you tap Print on thermal on a real receipt.',
     ],
     script:
       'Settings is where your shop stops being generic. Your name goes on the receipts and the day close. Your currency and tax rate decide what the totals say. The explorer is the service slip asks whether a payment has arrived — a public one by default, your own if you run one. None of this touches your money; all of it touches how honest the paperwork looks.',

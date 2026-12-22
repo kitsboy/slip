@@ -15,6 +15,7 @@ import { useEffect,useState } from 'react';
 import { CURRENCIES } from '../core/currencies';
 import { LIVE_CURRENCIES, PUBLIC_PRICE_SOURCES } from '../core/providers/market';
 import { escposTestSlip, escposTestText } from '../core/escpos';
+import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import {
   ASSIST_GROUPS,
   ASSIST_LABELS,
@@ -237,42 +238,19 @@ export default function Settings() {
   }
 
   async function printTestSlipUsb() {
-    const serial = (
-      navigator as unknown as {
-        serial?: {
-          requestPort: () => Promise<{
-            open: (o: { baudRate: number }) => Promise<void>;
-            writable: WritableStream<Uint8Array> | null;
-            close: () => Promise<void>;
-          }>;
-        };
-      }
-    ).serial;
-    if (!serial) {
+    if (!usbSerialSupported()) {
       setPrinterNote('This browser cannot open a USB printer. Save the test slip and send it raw instead.');
       return;
     }
     try {
-      const port = await serial.requestPort();
-      await port.open({ baudRate: 9600 });
-      const writer = port.writable?.getWriter();
-      if (!writer) {
-        await port.close().catch(() => {});
-        throw new Error('the port offered no writer');
-      }
-      try {
-        await writer.write(buildTestSlip());
-      } finally {
-        writer.releaseLock();
-      }
-      await port.close();
+      await sendEscposBytes(buildTestSlip());
       setPrinterNote('Test slip sent over USB. Check the paper.');
     } catch (e) {
       setPrinterNote(e instanceof Error ? `USB printing stopped: ${e.message}` : 'USB printing stopped.');
     }
   }
 
-  const usbPrinting = typeof navigator !== 'undefined' && 'serial' in navigator;
+  const usbPrinting = usbSerialSupported();
 
   return (
     <section className="mt-6 panel" data-panel="settings" id="settings">

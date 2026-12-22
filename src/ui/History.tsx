@@ -38,6 +38,8 @@ import {
 import { refundRequest } from '../core/refund';
 import { rangeClose, rangeCsv, rollUpMonths, summaryCsv } from '../core/report-range';
 import { loadSettings } from '../core/settings';
+import { escposSummary } from '../core/escpos';
+import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import { lastBackupAt } from '../core/backup';
 import { formatCoinAmount } from '../core/money';
 import { ScanField } from './Scan';
@@ -68,6 +70,49 @@ function backupNudgeText(at: string | null): string {
 export default function History() {
   const ledger = useMemo(() => createLedger(appStore()), []);
   const settings = loadSettings(appStore()).settings;
+  const [thermalNote, setThermalNote] = useState<string | null>(null);
+  /** A drawer sheet for the day close: same numbers as the A4, in 24/32/48 columns. */
+  function dayThermalBytes() {
+    const lines: string[] = [`Day: ${date}`, `Sales: ${close.count}`];
+    for (const c of close.coins) {
+      const t = close.byCoin[c];
+      lines.push(`${c.toUpperCase()} net: ${formatCoinAmount(t.netAtoms, c)}`);
+      lines.push(`  seen on chain: ${formatCoinAmount(t.observedAtoms, c)}`);
+      lines.push(`  marked by you: ${formatCoinAmount(t.manualAtoms, c)}`);
+      lines.push(`  refunded: ${formatCoinAmount(t.refundedAtoms, c)}`);
+    }
+    lines.push(`Cancelled (not takings): ${close.cancelledCount}`);
+    return escposSummary(settings, `DAY CLOSE — ${date}`, lines, {
+      columns: settings.escposColumns,
+      asciiOnly: settings.escposAsciiOnly,
+      cut: settings.escposCut,
+    });
+  }
+  function saveDayThermal() {
+    if (close.count === 0) return;
+    const bytes = dayThermalBytes();
+    const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `slip-day-close-${date}.bin`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setThermalNote('Day close saved for a thermal printer — not a receipt.');
+  }
+  async function printDayThermal() {
+    if (close.count === 0) return;
+    if (!usbSerialSupported()) {
+      setThermalNote('This browser cannot open a USB printer. Save the thermal summary instead.');
+      return;
+    }
+    try {
+      await sendEscposBytes(dayThermalBytes());
+      setThermalNote('Day close sent over USB. Check the paper.');
+    } catch (e) {
+      setThermalNote(e instanceof Error ? `USB printing stopped: ${e.message}` : 'USB printing stopped.');
+    }
+  }
+
   const [version, setVersion] = useState(0);
   const todayIso = today();
   const [date, setDate] = useState(todayIso);
@@ -844,6 +889,29 @@ export default function History() {
         >
           Print on A4
         </button>
+        <button
+          type="button"
+          onClick={saveDayThermal}
+          aria-disabled={close.count === 0 || undefined}
+          className={`rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink${close.count === 0 ? ' v2-blocked' : ''}`}
+        >
+          Save thermal summary
+        </button>
+        {usbSerialSupported() && (
+          <button
+            type="button"
+            onClick={() => void printDayThermal()}
+            aria-disabled={close.count === 0 || undefined}
+            className={`rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink${close.count === 0 ? ' v2-blocked' : ''}`}
+          >
+            Print day close on thermal
+          </button>
+        )}
+        {thermalNote && (
+          <p className="w-full text-xs text-muted" role="status" data-thermal-note>
+            {thermalNote}
+          </p>
+        )}
         <button
           type="button"
           onClick={handOffDay}

@@ -382,22 +382,57 @@ export function escposReceipt(
   settings: ShopSettings,
   opts: EscposOptions = {},
 ): Uint8Array {
-  const { heading, body } = render(sale, settings, opts);
+  const copies = opts.copies === 2 ? 2 : 1;
   const bytes: number[] = [];
+  for (let copy = 0; copy < copies; copy += 1) {
+    const { heading, body } = render(sale, settings, opts);
+    bytes.push(...ESCPOS_INIT);
+    bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE); // ESC t 16 — select WPC1252
 
-  bytes.push(...ESCPOS_INIT);
-  bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE); // ESC t 16 — select WPC1252
+    bytes.push(0x1b, 0x61, 0x01); // ESC a 1 — centre
+    if (copy === 1) bytes.push(...encode('COPY'), 0x0a);
+    for (const line of heading) {
+      bytes.push(...encode(line), 0x0a);
+    }
+    bytes.push(0x1b, 0x61, 0x00); // ESC a 0 — back to left
 
-  bytes.push(0x1b, 0x61, 0x01); // ESC a 1 — centre
-  for (const line of heading) {
-    bytes.push(...encode(line), 0x0a);
+    for (const line of body) {
+      bytes.push(...encode(line), 0x0a);
+    }
+
+    bytes.push(0x0a, 0x0a);
+    if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
   }
-  bytes.push(0x1b, 0x61, 0x00); // ESC a 0 — back to left
+  return Uint8Array.from(bytes);
+}
 
-  for (const line of body) {
-    bytes.push(...encode(line), 0x0a);
-  }
+/**
+ * A short thermal sheet for something that is not a sale receipt — the day close, for the till
+ * drawer. Centre shop name and title first, then left-aligned lines at the chosen width.
+ */
+export function escposSummary(
+  settings: ShopSettings,
+  title: string,
+  lines: readonly string[],
+  opts: EscposOptions = {},
+): Uint8Array {
+  const columns = clampColumns(opts.columns);
+  const asciiOnly = opts.asciiOnly === true;
+  const clean = (value: string) => printable(value, asciiOnly);
+  const name = clean(settings.businessName.trim() || 'slip');
+  const heading = [
+    ...wrap(name, columns).map((line) => center(line, columns)),
+    ...wrap(clean(title), columns).map((line) => center(line, columns)),
+  ];
+  const body: string[] = ['='.repeat(columns)];
+  for (const line of lines) body.push(...wrap(clean(line), columns));
+  body.push('-'.repeat(columns), ...wrap(clean('slip · watch-only · not a receipt'), columns));
 
+  const bytes: number[] = [...ESCPOS_INIT, 0x1b, 0x74, ESCPOS_CODE_PAGE];
+  bytes.push(0x1b, 0x61, 0x01);
+  for (const line of heading) bytes.push(...encode(line), 0x0a);
+  bytes.push(0x1b, 0x61, 0x00);
+  for (const line of body) bytes.push(...encode(line), 0x0a);
   bytes.push(0x0a, 0x0a);
   if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
   return Uint8Array.from(bytes);

@@ -26,6 +26,9 @@ import ReceiptHandoff from './ReceiptHandoff';
 import { paymentGuidance } from '../core/selling-guidance';
 import { receiptLink } from '../core/digital-receipt';
 import { createLedger, type LedgerRepository } from '../core/ledger';
+import { toRow } from '../core/history';
+import { escposReceipt } from '../core/escpos';
+import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import {
   applyStatus,
   burnInvoiceIndex,
@@ -173,6 +176,28 @@ export default function Till() {
   }, [receipt, settings.printWhenPaid]);
   const [staffId, setStaffId] = useState<string>('');
   const [proof, setProof] = useState<ReceiptProof | null>(null);
+  const [thermalNote, setThermalNote] = useState<string | null>(null);
+  async function printThermalReceipt() {
+    if (!receipt) return;
+    if (!usbSerialSupported()) {
+      setThermalNote('This browser cannot open a USB printer. Use Print receipt instead.');
+      return;
+    }
+    try {
+      const row = toRow(receipt, ledger.load().refunds, coinOf(receipt.walletId));
+      const bytes = escposReceipt(row, settings, {
+        columns: settings.escposColumns,
+        asciiOnly: settings.escposAsciiOnly,
+        cut: settings.escposCut,
+        copies: settings.escposCopies,
+      });
+      setThermalNote('Sending to the USB printer…');
+      await sendEscposBytes(bytes);
+      setThermalNote('Receipt sent over USB. Check the paper.');
+    } catch (e) {
+      setThermalNote(e instanceof Error ? `USB printing stopped: ${e.message}` : 'USB printing stopped.');
+    }
+  }
   /** A split sale's second leg: its own address, its own QR, its own status. */
   const [leg2, setLeg2] = useState<Invoice | null>(null);
   const [bigLeg, setBigLeg] = useState<1 | 2 | null>(null);
@@ -208,6 +233,19 @@ export default function Till() {
   const focusSearch = useRef(false);
 
   const ledger = useMemo<LedgerRepository>(() => createLedger(appStore()), []);
+  // Up to six things this shop sold recently, one tap each — no search while a queue waits.
+  const recentItems = useMemo(() => {
+    const seen: string[] = [];
+    for (const inv of ledger.load().invoices) {
+      if (inv.status !== 'complete') continue;
+      for (const line of inv.lines) if (!seen.includes(line.name)) seen.push(line.name);
+      if (seen.length >= 12) break;
+    }
+    return seen
+      .map((name) => items.find((item) => item.name === name))
+      .filter((item): item is CatalogItem => Boolean(item))
+      .slice(0, 6);
+  }, [items, ledger, receipt]);
   const wallet = wallets.find((w) => w.id === walletId) ?? null;
 
   const payee = tipJar && staffId ? wallets.find((w) => w.id === staffId) : wallet;
@@ -483,6 +521,21 @@ export default function Till() {
   // Removing a line completely is destructive, so it leaves a way back for a moment.
   const [undone, setUndone] = useState<{ item: CatalogItem; quantity: number } | null>(null);
   const [padOpen, setPadOpen] = useState(false);
+  // "/" jumps to item search from anywhere on Sell, unless a field or dialog is already focused.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const search = document.getElementById('tl-search') as HTMLInputElement | null;
+      if (!search) return;
+      event.preventDefault();
+      search.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   function addLine(item: CatalogItem) {
     setCart((lines) => {
@@ -1614,6 +1667,21 @@ export default function Till() {
           >
             Print on A4
           </button>
+          {usbSerialSupported() && receipt.note !== 'rehearsal' && (
+            <button
+              type="button"
+              data-thermal-receipt
+              onClick={() => void printThermalReceipt()}
+              className="btn btn-secondary"
+            >
+              Print on thermal
+            </button>
+          )}
+          {thermalNote && (
+            <span className="w-full text-[11px] text-muted" role="status" data-thermal-note>
+              {thermalNote}
+            </span>
+          )}
           <span className="text-[11px] text-muted">
             Saved in Books{receipt.confirmedAt ? ` — ${receipt.confirmedAt.slice(0, 10)}` : ''}
           </span>
@@ -1824,6 +1892,22 @@ export default function Till() {
                       }}
                     />
                   </div>
+                  {recentItems.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5" data-recent-items>
+                      <span className="text-[11px] text-muted">Recent:</span>
+                      {recentItems.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="chip"
+                          onClick={() => addLine(item)}
+                        >
+                          {item.emoji ? `${item.emoji} ` : ''}
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {items.length > 0 && visible.length === 0 && (
                     // A search that matches nothing used to leave blank space where the shelf should be:
                     // the till looked broken rather than empty-handed. Say what was searched for, and

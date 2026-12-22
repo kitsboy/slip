@@ -26,6 +26,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `descriptors` | yes | yes |
 | `digit-guard` | yes | yes |
 | `digital-receipt` | yes | yes |
+| `escpos-serial` | yes | yes |
 | `escpos` | yes | yes |
 | `explain` | yes | yes |
 | `fedi` | yes | yes |

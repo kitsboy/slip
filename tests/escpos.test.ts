@@ -6,6 +6,7 @@ import {
   RECEIPT_STATUS_DETAIL,
   RECEIPT_STATUS_LABEL,
   escposReceipt,
+  escposSummary,
   escposTestSlip,
   escposTestText,
   escposText,
@@ -273,5 +274,34 @@ describe('escposTestSlip', () => {
       expect(text).toContain(phrase);
       expect(bytes).toContain(phrase);
     }
+  });
+});
+
+describe('thermal receipt and day-close sheet', () => {
+  const decode = (bytes: Uint8Array) => new TextDecoder('windows-1252').decode(bytes);
+
+  it('sends a real receipt twice when Two copies is on, second headed COPY', () => {
+    const once = decode(escposReceipt(sale(), SETTINGS, { columns: 32 }));
+    expect(once).not.toContain('COPY');
+    expect(once.match(/R-2026-0001/g)?.length).toBe(1);
+    const twice = decode(escposReceipt(sale(), SETTINGS, { columns: 32, copies: 2 }));
+    expect(twice).toContain('COPY');
+    expect(twice.match(/R-2026-0001/g)?.length).toBe(2);
+  });
+
+  it('prints a day-close sheet that says it is not a receipt', () => {
+    const bytes = escposSummary(
+      SETTINGS,
+      'DAY CLOSE — 2026-12-12',
+      ['Day: 2026-12-12', 'Sales: 3', 'BTC net: 12,000 sats'],
+      { columns: 32 },
+    );
+    const text = decode(bytes);
+    expect(text).toContain('Slip Test Shop');
+    expect(text).toContain('DAY CLOSE');
+    expect(text).toContain('Sales: 3');
+    expect(text).toContain('BTC net: 12,000 sats');
+    expect(text).toMatch(/not a\s+receipt/);
+    expect(bytes).toContain(ESCPOS_CUT_PARTIAL[1]);
   });
 });

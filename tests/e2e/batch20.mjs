@@ -46,6 +46,13 @@ const browser = await chromium.launch({ executablePath: chromePath(), args: ['--
   await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   check('Enter adds the typed amount and closes the keypad', (await page.locator('#tl-custom').inputValue()) === '12');
   check('the sale says the amount was added', /amount added/i.test(await page.locator('.v2-sale-status').innerText().catch(() => '')));
+  await page.locator('body').click({ position: { x: 6, y: 6 } });
+  await page.keyboard.press('/');
+  check('pressing / jumps to item search', (await page.evaluate(() => document.activeElement?.id)) === 'tl-search');
+  if (await page.locator('[data-recent-items]').count()) {
+    const chips = await page.locator('[data-recent-items] .chip').count();
+    check('recent items show as one-tap chips', chips >= 1 && chips <= 6, `chips=${chips}`);
+  }
   check('no runtime errors on the sell screen', errs.length === 0, errs.join(' | '));
   await context.close();
 }

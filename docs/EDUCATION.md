@@ -119,9 +119,9 @@ Avoid charging twice when the customer says they paid but the payment is not sho
 
 1. For a real first sale, leave the demo and turn off rehearsal in Setup → Settings → Assistance. Save settings.
 1. Check source and age. Tap Refresh if needed. Automatic quotes expire after three minutes. Choose your checked wallet. Check the rate: the price of one whole BTC or LTC in your shop currency, not the sale price.
-1. Tap items or enter Custom amount. It adds to any items already selected. Or tap Keypad: big keys, a Clear chip once you have typed, Backspace deletes, and Enter adds the amount. Check the total, then tap Charge.
+1. Tap items or enter Custom amount. It adds to any items already selected. Recent chips add things you sold before in one tap. Or tap Keypad: big keys, a Clear chip once you have typed, Backspace deletes, and Enter adds the amount. On a keyboard, press / to jump to item search. Check the total, then tap Charge.
 1. At Pay exactly, have the customer scan with their wallet and check the coin and amount. Keep the sale open.
-1. Seen on its way means wait. Check the receipt for Paid — seen on chain, then tap Next sale.
+1. Seen on its way means wait. Check the receipt for Paid — seen on chain, then tap Next sale. In Chrome or Edge on a desktop, Print on thermal sends the receipt straight to a USB printer; after you pick the printer once, it remembers it until this tab closes.
 1. Still waiting, offline, expired or underpaid? Reconnect and compare the address and amount in your own wallet. Check Books → Day close checklist before asking for another payment.
 
 **Limit:** I have the money (manual) records your decision, not a network check. Never use it to clear a delay or a short payment.
@@ -169,7 +169,7 @@ The sheet your accountant asks for, produced from the sales you actually took.
 1. For a refund, find the sale, return the money yourself, then record refund. Check totals after refunds for each coin separately.
 1. Tick the totals review, download the current CSV and check the file. Use Back up now and verify the encrypted download too.
 1. Confirm the backup in the checklist, then tap Confirm day closed. Later changes can reopen the day.
-1. For a longer report set From and To, or tap Yesterday / This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.
+1. For a longer report set From and To, or tap Yesterday / This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. Save thermal summary makes a small till-roll version of the day close for a USB printer; it says it is not a receipt. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.
 
 **Limit:** Only completed sales count as takings; a manual line is stated separately from an observed one.
 
@@ -426,7 +426,7 @@ The shop’s name, currency, tax, explorer and rate source in one place.
 1. Enter your shop details, currency and tax rate.
 1. Turn on Fetch the rate for me. Leave the URL empty for public prices. Pick your shop currency from the 20 live ones. Recheck menu prices after switching.
 1. Tap Save settings, then check the currency on Sell.
-1. Own a thermal printer? Under Print on payment, open Test a thermal printer. Pick the paper — 24 columns for a small slip, 32 for 58 mm, 48 for 80 mm — tick Two copies if you want a second one headed COPY, then read the preview. Tap Save test slip for a file, or send it over USB in Chrome or Edge on a desktop. The slip says TEST SLIP — no sale.
+1. Own a thermal printer? Under Print on payment, open Test a thermal printer. Pick the paper — 24 columns for a small slip, 32 for 58 mm, 48 for 80 mm — tick Two copies if you want a second one headed COPY, then read the preview. Tap Save test slip for a file, or send it over USB in Chrome or Edge on a desktop. The slip says TEST SLIP — no sale. The same paper and copy choices apply when you tap Print on thermal on a real receipt.
 
 **Limit:** An empty rate endpoint does not turn off automatic prices. Use Fetch the rate for me to choose.
 

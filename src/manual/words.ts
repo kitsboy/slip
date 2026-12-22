@@ -96,7 +96,7 @@ export const WORDS: readonly Entry[] = [
   {
     term: 'thermal printer',
     plain:
-      'A small shop printer that prints line by line on a paper roll. slip can send it a test slip; it prints from the browser or a file until a real sale uses it.',
+      'A small shop printer that prints line by line on a paper roll. In Chrome or Edge on a desktop, slip can send a test slip, a real receipt, or the day close straight to it over USB. Pick the printer once and it is remembered for that tab.',
     technical: 'A receipt printer using ESC/POS control bytes over USB, serial or network. A test slip is always headed TEST SLIP — no sale.',
   },
   {
