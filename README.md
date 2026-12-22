@@ -25,7 +25,7 @@ For your first counter, follow the [merchant guide](docs/MERCHANT_GUIDE.md) with
 Use only its public account code. Compare the whole first receiving address (0/0) in both places.
 If it differs, stop. **Seen** means wait; a customer's screenshot isn't confirmation.
 
-[Glossary](docs/GLOSSARY.md) · [Unaided Litecoin trial](docs/MERCHANT-TRIAL-LTC.md) ·
+[Glossary](docs/GLOSSARY.md) · [Put it on your phone](docs/INSTALL.md) · [Camera on a real phone](docs/CAMERA-PHONE.md) · [Lightning verify-link coverage](docs/LIGHTNING-VERIFY.md) · [Unaided Litecoin trial](docs/MERCHANT-TRIAL-LTC.md) ·
 [Check a receipt](docs/PROOF.md) · [Record a refund](docs/REFUNDS.md) · [Move one day](docs/DAY-HANDOFF.md)
 
 ## Where things stand

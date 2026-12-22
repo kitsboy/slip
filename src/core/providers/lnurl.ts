@@ -295,18 +295,88 @@ export async function requestInvoice(
     throw invalid('the lightning service did not return an invoice');
   }
 
-  const verify = data.verify;
-  if (verify !== undefined && verify !== null) {
-    if (typeof verify !== 'string' || !/^https:\/\//i.test(verify)) {
-      throw invalid('the lightning service offered a verify link that is not https');
-    }
-  }
+  const verify = resolveVerifyUrl(data.verify, params.callback);
 
   return {
     pr,
-    verifyUrl: typeof verify === 'string' ? verify : null,
+    verifyUrl: verify,
     successAction: data.successAction ?? null,
   };
+}
+
+/**
+ * Reads the `verify` field (LUD-21) from an invoice response.
+ *
+ * Services do not all answer the same way: most send an absolute https URL, but a few send a
+ * path (`/verify/abc`) or a protocol-relative URL meant to be read against the callback's
+ * origin. Resolving relative to the callback is what the spec asks for, and it keeps a
+ * same-host verify link working instead of throwing the whole invoice away. A link that
+ * resolves to anything other than https is still refused — the same rule as before.
+ */
+export function resolveVerifyUrl(raw: unknown, callback: string): string | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw invalid('the lightning service offered a verify link that is not a URL');
+  }
+  let resolved: URL;
+  try {
+    resolved = new URL(raw.trim(), new URL(callback));
+  } catch {
+    throw invalid('the lightning service offered a verify link that is not a URL');
+  }
+  if (resolved.protocol !== 'https:') {
+    throw invalid('the lightning service offered a verify link that is not https');
+  }
+  return resolved.toString();
+}
+
+export interface VerifyProbe {
+  /** True only when the link answered a well-formed LUD-21 check. */
+  readonly reachable: boolean;
+  /** One sentence for the cashier, never a stack trace. */
+  readonly detail: string;
+}
+
+/**
+ * Asks the verify link once, before the customer pays, whether this wallet can actually be
+ * checked. A link that 404s, returns HTML, or answers `status:'ERROR'` to a brand-new invoice
+ * is a link that would have silently shown "waiting" forever while the merchant believed a
+ * paid sale was merely slow. Catching it up front lets the till say "check it in your wallet"
+ * before money moves.
+ */
+export async function probeVerify(
+  verifyUrl: string,
+  opts: { fetchImpl?: FetchLike; timeoutMs?: number } = {},
+): Promise<VerifyProbe> {
+  if (typeof verifyUrl !== 'string' || !/^https:\/\//i.test(verifyUrl)) {
+    throw invalid('verify links must be https');
+  }
+  const doFetch: FetchLike = opts.fetchImpl ?? (fetch as unknown as FetchLike);
+  try {
+    const { body } = await getJson(
+      verifyUrl,
+      doFetch,
+      opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      'the verify link',
+    );
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return { reachable: false, detail: 'the verify link did not answer with a check' };
+    }
+    const data = body as Record<string, unknown>;
+    if (data.status === 'ERROR') {
+      const reason = typeof data.reason === 'string' && data.reason.trim() ? data.reason : 'refused';
+      return { reachable: false, detail: `the verify link answered: ${reason}` };
+    }
+    if (typeof data.status !== 'string' || typeof data.settled !== 'boolean') {
+      return { reachable: false, detail: 'the verify link did not answer a LUD-21 check' };
+    }
+    return { reachable: true, detail: 'the wallet answers verify checks' };
+  } catch (e) {
+    return {
+      reachable: false,
+      detail: e instanceof Error && e.message ? e.message : 'the verify link did not answer',
+    };
+  }
 }
 
 export interface LnurlVerifyResult {

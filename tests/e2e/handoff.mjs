@@ -57,7 +57,7 @@ check('it is not a whole-book backup', bundle.wire.items !== undefined && bundle
 
 // Adopting the same file back must be a no-op, not a duplication.
 await adopt.setInputFiles(file);
-await page.waitForSelector('[data-handoff-note]', { timeout: 15000 });
+await page.waitForFunction(() => /identical|nothing to adopt/i.test(document.querySelector('[data-handoff-note]')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {});
 const same = (await page.locator('[data-handoff-note]').innerText()).trim();
 check('adopting what is already here says so', /identical|nothing to adopt/i.test(same), same);
 

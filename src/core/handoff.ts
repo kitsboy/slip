@@ -124,6 +124,47 @@ export function adoptDay(local: Ledger, bundle: DayBundle): AdoptResult {
   return { ledger: { ...local, invoices }, added, agreed, conflicts, foreignDays };
 }
 
+/**
+ * Merge the day files of several tills at close: every file is the same day-bundle a handoff
+ * already uses, and adopting them in order is the merge. Tills that took sales independently
+ * have different ids, so they add up; a sale two tills both wrote is compared and either
+ * agrees or is listed as a conflict. Nothing is guessed and no closure is adopted.
+ */
+export interface MergeResult extends AdoptResult {
+  /** Which devices the files said they came from, in order. */
+  readonly devices: string[];
+}
+
+export function mergeDayBundles(local: Ledger, bundles: readonly DayBundle[]): MergeResult {
+  let ledger = local;
+  let added = 0;
+  let agreed = 0;
+  let foreignDays = 0;
+  const conflicts = new Set<string>();
+  const devices: string[] = [];
+  for (const bundle of bundles) {
+    const result = adoptDay(ledger, bundle);
+    ledger = result.ledger;
+    added += result.added;
+    agreed += result.agreed;
+    foreignDays += result.foreignDays;
+    for (const id of result.conflicts) conflicts.add(id);
+    if (!devices.includes(bundle.device)) devices.push(bundle.device);
+  }
+  return { ledger, added, agreed, conflicts: [...conflicts], foreignDays, devices };
+}
+
+/** One line for a merge of several files, naming each till once. */
+export function describeMerge(result: MergeResult): string {
+  const parts: string[] = [];
+  if (result.added > 0) parts.push(`${result.added} sale${result.added === 1 ? '' : 's'} added from ${result.devices.join(', ')}`);
+  if (result.agreed > 0) parts.push(`${result.agreed} already here and identical`);
+  if (result.conflicts.length > 0) parts.push(`${result.conflicts.length} differ between tills and were left alone — check them by hand`);
+  if (result.foreignDays > 0) parts.push(`${result.foreignDays} belong to another day and were skipped`);
+  if (parts.length === 0) return 'nothing to merge from those files';
+  return `${parts.join(' · ')}.`;
+}
+
 /** One line a merchant can read, before or after adopting. */
 export function describeAdopt(result: AdoptResult, device: string): string {
   const parts: string[] = [];

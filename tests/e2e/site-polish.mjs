@@ -69,6 +69,8 @@ for (const theme of ['dark', 'light']) {
     await opener.focus(); await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Refunds', exact: true });
     await dialog.waitFor();
+    // The scroll lock is a React effect: it lands a tick after the dialog paints.
+    await page.waitForFunction(() => document.body.style.overflow === 'hidden', null, { timeout: 2000 }).catch(() => {});
     check(`${theme}/${width}: modal locks page scroll`, await page.evaluate(() => document.body.style.overflow === 'hidden'));
     await dialog.getByRole('link', { name: 'Open Books', exact: true }).focus();
     await page.keyboard.press('Tab');

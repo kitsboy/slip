@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayClose, type RefundLike } from '../src/core/history';
 import type { Invoice } from '../src/core/orders';
-import { rangeClose, rangeCsv } from '../src/core/report-range';
+import { rangeClose, rangeCsv, rollUpMonths, summaryCsv } from '../src/core/report-range';
 
 /**
  * A range close is only useful if it agrees with the day close, sale for sale.
@@ -317,3 +317,44 @@ describe('the range CSV has one row per sale and a header that agrees', () => {
     expect(csv.split('\n')).toHaveLength(1);
   });
 });
+
+describe('monthly roll-up and summary CSV', () => {
+  it('buckets days by month and totals exactly the same atoms as the days', () => {
+    const inv11 = invoice({ id: 'nov', createdAt: '2026-11-10T10:00:00.000Z' });
+    const inv12a = invoice({ id: 'dec-a', createdAt: '2026-12-01T10:00:00.000Z' });
+    const inv12b = invoice({ id: 'dec-b', createdAt: '2026-12-02T10:00:00.000Z' });
+    const report = rangeClose([inv11, inv12a, inv12b], [], '2026-11-10', '2026-12-02');
+    const months = rollUpMonths(report);
+    expect(months.map((m) => m.month)).toEqual(['2026-11', '2026-12']);
+    expect(months[0]?.count).toBe(1);
+    expect(months[0]?.byCoin.btc.netAtoms).toBe(novemberNet(report));
+    const dec = months[1]!;
+    expect(dec.count).toBe(2);
+    expect(report.byCoin.btc.netAtoms).toBe(
+      (months[0]?.byCoin.btc.netAtoms ?? 0n) + dec.byCoin.btc.netAtoms,
+    );
+  });
+
+  it('writes one row per month per coin with the promised header', () => {
+    const inv11 = invoice({ id: 'nov', createdAt: '2026-11-10T10:00:00.000Z' });
+    const inv12 = invoice({ id: 'dec', createdAt: '2026-12-02T10:00:00.000Z' });
+    const report = rangeClose([inv11, inv12], [], '2026-11-10', '2026-12-02');
+    const lines = summaryCsv(report).split('\n');
+    expect(lines[0]).toBe(
+      'month,coin,sales,gross_atoms,refunded_atoms,net_atoms,human_confirmed_atoms,observed_atoms,onchain_atoms,lightning_atoms,rail_manual_atoms,other_atoms',
+    );
+    const rows = lines.slice(1).map((l) => l.split(','));
+    expect(rows.map((r) => r[0])).toEqual(['2026-11', '2026-12']);
+    expect(rows.every((r) => r[1] === 'btc')).toBe(true);
+    // quiet month for ltc is omitted rather than printed as zero
+    expect(rows.some((r) => r[1] === 'ltc')).toBe(false);
+  });
+
+  it('empty range summary emits the header alone', () => {
+    expect(summaryCsv(rangeClose([], [], D1, D3)).split('\n')).toHaveLength(1);
+  });
+});
+
+function novemberNet(report: ReturnType<typeof rangeClose>): bigint {
+  return report.days.find((d) => d.day === '2026-11-10')?.byCoin.btc.netAtoms ?? 0n;
+}

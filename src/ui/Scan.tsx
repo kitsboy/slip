@@ -14,6 +14,7 @@ import {
   cameraRefusal,
   classifyScan,
   createDetector,
+  readQr,
 } from '../core/scanner';
 
 export interface ScanFieldProps {
@@ -57,11 +58,6 @@ export function ScanField({
 
     void (async () => {
       const detector = createDetector();
-      if (!detector) {
-        setStatus('this browser has no built-in barcode reader — paste the code instead');
-        setCameraOpen(false);
-        return;
-      }
       try {
         const media = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
@@ -78,11 +74,10 @@ export function ScanField({
         const tick = async () => {
           if (cancelled || !video.current) return;
           try {
-            const found = await detector.detect(video.current);
-            const first = found[0];
-            if (first?.rawValue) {
-              setText(first.rawValue);
-              submit(first.rawValue);
+            const value = await readQr(video.current, detector);
+            if (value) {
+              setText(value);
+              submit(value);
               setCameraOpen(false);
               return;
             }
@@ -199,11 +194,6 @@ export function CameraCapture({
     let timer: number | null = null;
     void (async () => {
       const detector = createDetector();
-      if (!detector) {
-        setStatus('This browser has no built-in scanner. Paste the code instead.');
-        setOpen(false);
-        return;
-      }
       try {
         const media = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
@@ -220,10 +210,9 @@ export function CameraCapture({
         const tick = async () => {
           if (cancelled || !video.current) return;
           try {
-            const found = await detector.detect(video.current);
-            const first = found[0];
-            if (first?.rawValue) {
-              onTextRef.current(first.rawValue);
+            const value = await readQr(video.current, detector);
+            if (value) {
+              onTextRef.current(value);
               setOpen(false);
               return;
             }

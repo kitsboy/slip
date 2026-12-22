@@ -194,6 +194,100 @@ export function rangeClose(
  * coin amount — and `day_ordinal` is derived with `sequenceDay`, the same numbering the single-day
  * export uses.
  */
+export interface MonthSummary {
+  /** `YYYY-MM` */
+  readonly month: string;
+  readonly count: number;
+  readonly byCoin: Readonly<Record<Coin, CoinTotals>>;
+  readonly coins: readonly Coin[];
+}
+
+/**
+ * Rolls a range close up by calendar month. Same totals as the days they came from — this is
+ * another view of the same arithmetic, not a second calculation — so a month row and the sum of
+ * its day rows cannot disagree. Months are present in order and quiet ones stay in (as they do
+ * in `days`), because a gap on an accountant's sheet reads as a missing month.
+ */
+export function rollUpMonths(report: RangeClose): MonthSummary[] {
+  const order: string[] = [];
+  const months = new Map<string, { count: number; byCoin: Record<Coin, CoinTotals> }>();
+  for (const day of report.days) {
+    const month = day.day.slice(0, 7);
+    let bucket = months.get(month);
+    if (!bucket) {
+      bucket = { count: 0, byCoin: { btc: zeroTotals(), ltc: zeroTotals() } };
+      months.set(month, bucket);
+      order.push(month);
+    }
+    bucket.count += day.count;
+    bucket.byCoin.btc = addTotals(bucket.byCoin.btc, day.byCoin.btc);
+    bucket.byCoin.ltc = addTotals(bucket.byCoin.ltc, day.byCoin.ltc);
+  }
+  return order.map((month) => {
+    const bucket = months.get(month)!;
+    const coins = (['btc', 'ltc'] as const).filter(
+      (coin) =>
+        bucket.byCoin[coin].count > 0 ||
+        bucket.byCoin[coin].cancelledCount > 0 ||
+        bucket.byCoin[coin].refundedAtoms > 0n,
+    );
+    return {
+      month,
+      count: bucket.count,
+      byCoin: bucket.byCoin,
+      coins: coins.length ? coins : (['btc'] as const),
+    };
+  });
+}
+
+const SUMMARY_COLUMNS = [
+  'month',
+  'coin',
+  'sales',
+  'gross_atoms',
+  'refunded_atoms',
+  'net_atoms',
+  'human_confirmed_atoms',
+  'observed_atoms',
+  'onchain_atoms',
+  'lightning_atoms',
+  'rail_manual_atoms',
+  'other_atoms',
+] as const;
+
+/**
+ * The one-row-per-month-per-coin summary an accountant or bookkeeper reads first. Every figure
+ * is atoms (exact) and the two coins are always separate rows — nothing here adds BTC to LTC.
+ */
+export function summaryCsv(report: RangeClose): string {
+  const lines = [SUMMARY_COLUMNS.join(',')];
+  for (const month of rollUpMonths(report)) {
+    for (const coin of ['btc', 'ltc'] as const) {
+      const t = month.byCoin[coin];
+      if (t.count === 0 && t.cancelledCount === 0 && t.refundedAtoms === 0n) continue;
+      lines.push(
+        [
+          month.month,
+          coin,
+          String(t.count),
+          t.grossAtoms.toString(),
+          t.refundedAtoms.toString(),
+          t.netAtoms.toString(),
+          t.manualAtoms.toString(),
+          t.observedAtoms.toString(),
+          t.byRail.onchain.toString(),
+          t.byRail.lightning.toString(),
+          t.byRail.manual.toString(),
+          t.byRail.other.toString(),
+        ]
+          .map(csvCell)
+          .join(','),
+      );
+    }
+  }
+  return lines.join('\n');
+}
+
 const RANGE_COLUMNS = [
   'day',
   'invoice',

@@ -5,7 +5,7 @@ import { build } from 'vite';
 let printed = false;
 const measure = {
   name: 'slip-measure',
-  enforce: 'post',
+  enforce: 'pre',
   generateBundle(_options, bundle) {
     if (printed) return;
     printed = true;

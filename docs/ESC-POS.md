@@ -56,6 +56,17 @@ the tests.
 
 ## Printer classes this works with
 
+| Model (family) | Paper | Columns | Cutter | Notes |
+| --- | --- | --- | --- | --- |
+| Epson TM-T20III | 58 mm | 32 | partial | the reference target for `escposReceipt` |
+| Epson TM-T88VI | 80 mm | 48 | partial | set `columns: 48` |
+| Generic POS-58 / 58 mm clones | 58 mm | 32 | often partial, sometimes none | pass `{ cut: false }` if cutter is absent; `{ asciiOnly: true }` if accents are garbled |
+| Star TSP100 / TSP143 | 58/80 mm | 32/48 | partial | must be switched to **ESC/POS emulation**; Star Line Mode ignores these bytes |
+| Network printers with a raw port | any | per model | per model | `nc <ip> 9100 < receipt.bin` from a shell, never from the browser |
+
+Choosing settings: `columns` 16–48 (32 is Font A on 58 mm), `cut` true/false, `asciiOnly`
+true when the printer maps page 16 differently or the shop name has characters CP1252 lacks.
+
 - **58 mm ESC/POS thermal printers**, USB, serial, or Ethernet: Epson TM-T20/TM-T88 family,
   Star Micronics models running in ESC/POS emulation, and the generic "POS-58" / 58 mm clones.
 - **Width:** 32 characters per line at Font A, which is what 58 mm paper fits. The `columns`

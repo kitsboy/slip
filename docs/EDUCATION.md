@@ -137,9 +137,10 @@ Coffee-sized sales belong on Lightning, and they can still land in your own wall
 1. Enter your Lightning address, such as name@wallet.example.
 1. Enter the sale amount and check the rate per 1 BTC, then tap Request invoice.
 1. Show the QR and keep the screen open until it says Settled.
+1. If the wallet offers a verify link, slip tests it before showing the QR — a link that does not answer is flagged straight away.
 1. No verify URL? Check the matching invoice in your own wallet before handing anything over.
 
-**Limit:** Without a verify link, slip cannot check settlement. An invoice alone is not a payment.
+**Limit:** Without a verify link — or when the offered link does not answer — slip cannot check settlement. An invoice alone is not a payment.
 
 ### Rent and standing requests  `requests`
 
@@ -168,7 +169,7 @@ The sheet your accountant asks for, produced from the sales you actually took.
 1. For a refund, find the sale, return the money yourself, then record refund. Check totals after refunds for each coin separately.
 1. Tick the totals review, download the current CSV and check the file. Use Back up now and verify the encrypted download too.
 1. Confirm the backup in the checklist, then tap Confirm day closed. Later changes can reopen the day.
-1. For a longer report set From and To → Download this range. For another till use Hand this day to another phone → Adopt a day file there.
+1. For a longer report set From and To, or tap This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.
 
 **Limit:** Only completed sales count as takings; a manual line is stated separately from an observed one.
 

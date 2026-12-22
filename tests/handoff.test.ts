@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adoptDay, describeAdopt, exportDay, readDayBundle } from '../src/core/handoff';
+import { adoptDay, describeAdopt, describeMerge, exportDay, mergeDayBundles, readDayBundle } from '../src/core/handoff';
 import { emptyLedger, fromWire, toWire } from '../src/core/ledger';
 import type { Ledger } from '../src/core/ledger';
 import type { Invoice } from '../src/core/orders';
@@ -137,5 +137,64 @@ describe('a day handoff is a file a phone can carry', () => {
     const said = describeAdopt({ ledger: books(), added: 0, agreed: 0, conflicts: ['a1'], foreignDays: 0 }, DEVICE);
     expect(said).toMatch(/left alone/);
     expect(said).not.toMatch(/synced|synchronised|merged/i);
+  });
+});
+
+describe('mergeDayBundles (multi-till close)', () => {
+  const bundle = (ids: string[], device: string, day = '2026-12-12') =>
+    readDayBundle(
+      JSON.stringify(
+        exportDay(
+          books(...ids.map((id) => inv({ id, createdAt: `${day}T12:00:00.000Z` }))),
+          day,
+          device,
+        ),
+      ),
+    );
+
+  it('merges two independent tills into one day without losing either side', () => {
+    const front = bundle(['f1'], 'Front till');
+    const bar = bundle(['b1'], 'Bar till');
+    const merged = mergeDayBundles(books(), [front, bar]);
+    expect(merged.ledger.invoices.map((i) => i.id).sort()).toEqual(['b1', 'f1']);
+    expect(merged.added).toBe(2);
+    expect(merged.devices).toEqual(['Front till', 'Bar till']);
+    expect(describeMerge(merged)).toContain('2 sales added from Front till, Bar till');
+  });
+
+  it('counts a sale both tills wrote once, and reports a disagreement rather than merging it', () => {
+    const first = bundle(['shared', 'only-a'], 'Till A');
+    const same = bundle(['shared'], 'Till B');
+    const agreed = mergeDayBundles(books(), [first, same]);
+    expect(agreed.ledger.invoices).toHaveLength(2);
+    expect(agreed.agreed).toBe(1);
+    expect(agreed.conflicts).toEqual([]);
+
+    const different = readDayBundle(
+      JSON.stringify(
+        exportDay(
+          books(
+            inv({
+              id: 'shared',
+              amountAtoms: 99_000n,
+              createdAt: '2026-12-12T12:00:00.000Z',
+            }),
+          ),
+          '2026-12-12',
+          'Till C',
+        ),
+      ),
+    );
+    const conflicted = mergeDayBundles(books(...[inv({ id: 'shared' })]), [different]);
+    expect(conflicted.conflicts).toEqual(['shared']);
+    expect(describeMerge(conflicted)).toMatch(/left alone/);
+  });
+
+  it('keeps days apart when a weekend of till files is merged', () => {
+    const sat = bundle(['s1'], 'Front till', '2026-12-12');
+    const sun = bundle(['u1'], 'Front till', '2026-12-13');
+    const merged = mergeDayBundles(books(), [sat, sun]);
+    expect(merged.ledger.invoices.map((i) => i.id).sort()).toEqual(['s1', 'u1']);
+    expect(merged.foreignDays).toBe(0);
   });
 });

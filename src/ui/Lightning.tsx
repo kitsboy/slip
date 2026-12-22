@@ -13,7 +13,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMarketRate } from './useMarketRate';
 import { priceSale, SaleRate } from './SaleRate';
 import { createLedger } from '../core/ledger';
-import { fetchPayParams, lightningUri, parseLightningAddress, requestInvoice, verifyPayment } from '../core/providers/lnurl';
+import {
+  fetchPayParams,
+  lightningUri,
+  parseLightningAddress,
+  probeVerify,
+  requestInvoice,
+  verifyPayment,
+} from '../core/providers/lnurl';
 import { loadSettings } from '../core/settings';
 import { formatFiat, formatSats, parseFiat } from '../core/money';
 import { renderQrSvg } from '../core/qr';
@@ -39,14 +46,23 @@ export default function Lightning() {
   const [live, setLive] = useState<Live | null>(null);
   const [status, setStatus] = useState<string>('');
   const [settled, setSettled] = useState(false);
+  // Whether this wallet's verify link actually answers. 'none' = the service did not offer
+  // one; 'ready' = it answered a LUD-21 check before payment; 'broken' = it was offered but
+  // did not answer, so the till says "check it in your wallet" instead of waiting forever.
+  const [verify, setVerify] = useState<'none' | 'ready' | 'broken'>('none');
+  const [verifyDetail, setVerifyDetail] = useState('');
+  const failures = useRef(0);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
     if (timer.current) window.clearInterval(timer.current);
-    if (!live?.verifyUrl || settled) return;
+    if (!live?.verifyUrl || verify !== 'ready' || settled) return;
+    let stopped = false;
     timer.current = window.setInterval(async () => {
+      if (stopped) return;
       try {
         const r = await verifyPayment(live.verifyUrl!);
+        failures.current = 0;
         if (r.settled) {
           await ledger.putInvoice({
             id: `inv_ln_${Date.now().toString(36)}`,
@@ -72,18 +88,31 @@ export default function Lightning() {
           setStatus('settled — the wallet confirmed it');
         }
       } catch (e) {
-        setStatus(e instanceof Error ? e.message : 'the verifier did not answer');
+        failures.current += 1;
+        if (failures.current >= 2) {
+          stopped = true;
+          if (timer.current) window.clearInterval(timer.current);
+          setVerify('broken');
+          setVerifyDetail(e instanceof Error && e.message ? e.message : 'the verifier did not answer');
+          setStatus('the wallet’s verify link stopped answering — check the invoice in your wallet; slip cannot auto-confirm this sale');
+        } else {
+          setStatus(e instanceof Error ? e.message : 'the verifier did not answer');
+        }
       }
     }, 5000);
     return () => {
+      stopped = true;
       if (timer.current) window.clearInterval(timer.current);
     };
-  }, [live, settled, ledger]);
+  }, [live, settled, verify, ledger]);
 
   async function generate() {
     setSettled(false);
     setLive(null);
     setStatus('');
+    setVerify('none');
+    setVerifyDetail('');
+    failures.current = 0;
     if (!parseLightningAddress(address)) {
       setStatus('that is not a Lightning address — it looks like name@wallet.example');
       return;
@@ -95,6 +124,18 @@ export default function Lightning() {
       const params = await fetchPayParams(address);
       const price = priceSale(market, settings.currency, minor);
       const invoice = await requestInvoice(params, price.sats, memo.trim() ? { comment: memo.trim() } : {});
+      // Before showing the code, ask the verify link whether this wallet can actually be
+      // checked. A link that was offered but does not answer is caught here, while the
+      // merchant still has the customer in front of them, not five minutes later.
+      let checked: 'none' | 'ready' | 'broken' = 'none';
+      let detail = '';
+      if (invoice.verifyUrl) {
+        const probe = await probeVerify(invoice.verifyUrl);
+        checked = probe.reachable ? 'ready' : 'broken';
+        detail = probe.reachable ? '' : probe.detail;
+      }
+      setVerify(checked);
+      setVerifyDetail(detail);
       setLive({
         address,
         pr: invoice.pr,
@@ -103,9 +144,11 @@ export default function Lightning() {
         createdAt: new Date().toISOString(),
       });
       setStatus(
-        invoice.verifyUrl
+        checked === 'ready'
           ? 'invoice ready — slip will watch it settle'
-          : 'invoice ready — this wallet offers no verify URL, so settlement cannot be auto-checked',
+          : checked === 'broken'
+            ? `invoice ready — but this wallet’s verify link did not answer (${detail}). Check the payment in your wallet; slip cannot auto-confirm this sale.`
+            : 'invoice ready — this wallet offers no verify URL, so settlement cannot be auto-checked',
       );
     } catch (e) {
       setStatus(e instanceof Error ? e.message : 'the wallet did not return an invoice');
@@ -185,12 +228,17 @@ export default function Lightning() {
                 seconds so the whole flow can be seen.
               </p>
             )}
-            <p className={`mt-2 ${settled ? 'text-ok' : 'text-warn'}`}>
+            <p
+              className={`mt-2 ${settled ? 'text-ok' : 'text-warn'}`}
+              data-ln-verify={verify}
+            >
               {settled
                 ? 'Settled — this payment was confirmed by the wallet itself.'
-                : live.verifyUrl
+                : verify === 'ready'
                   ? 'Waiting. slip asks the wallet every 5 seconds; only its answer counts.'
-                  : 'No verify URL from this wallet: mark the sale by eye, and the receipt will say it was manual.'}
+                  : verify === 'broken'
+                    ? `This wallet’s verify link did not answer${verifyDetail ? ` (${verifyDetail})` : ''}. Check the payment in your wallet — slip cannot auto-confirm it, so mark the sale by eye and the receipt will say it was manual.`
+                    : 'No verify URL from this wallet: mark the sale by eye, and the receipt will say it was manual.'}
             </p>
           </div>
         </div>

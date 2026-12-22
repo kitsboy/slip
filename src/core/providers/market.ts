@@ -6,10 +6,47 @@ import {
   assertEndpointAllowed,
 } from './rates';
 import { minorUnitsOf } from '../money';
+// Twenty currencies the public feeds actually quote, kept in one list so the request URL, the
+// Settings menu and the docs cannot disagree. CoinGecko quotes every one; mempool.space and
+// litecoinspace.org supply the fallback table for the ones they carry (USD, EUR, GBP, CAD,
+// CHF, AUD, JPY, and for Litecoin most of the rest). Anything outside this list still works
+// with manual pricing or a custom feed.
+export const LIVE_CURRENCIES = [
+  'USD',
+  'CAD',
+  'EUR',
+  'GBP',
+  'AUD',
+  'JPY',
+  'CHF',
+  'NZD',
+  'SEK',
+  'NOK',
+  'DKK',
+  'PLN',
+  'CZK',
+  'HUF',
+  'SGD',
+  'HKD',
+  'BRL',
+  'MXN',
+  'INR',
+  'ZAR',
+] as const;
 export const MARKET_URL =
-  'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,litecoin&vs_currencies=usd,cad,jpy,eur,gbp,aud&include_last_updated_at=true';
+  'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,litecoin&vs_currencies=' +
+  LIVE_CURRENCIES.map((c) => c.toLowerCase()).join(',') +
+  '&include_last_updated_at=true';
 export const PUBLIC_MARKETS = [MARKET_URL, DEFAULT_RATE_ENDPOINTS.btc, DEFAULT_RATE_ENDPOINTS.ltc];
-export const LIVE_CURRENCIES = ['USD', 'CAD', 'JPY', 'EUR', 'GBP', 'AUD'];
+/** Named in Settings and the manual so a merchant knows who learns their IP. */
+export const PUBLIC_PRICE_SOURCES = [
+  { host: 'api.coingecko.com', role: 'every listed currency, both coins' },
+  { host: 'mempool.space', role: 'fallback for BTC in USD, EUR, GBP, CAD, CHF, AUD, JPY' },
+  {
+    host: 'litecoinspace.org',
+    role: 'fallback for LTC in USD, EUR, GBP, AUD, JPY and 25 more currencies',
+  },
+] as const;
 export const MAX_MARKET_AGE = 180;
 type Coin = 'btc' | 'ltc';
 export function quoteText(q: RateQuote) {
@@ -85,7 +122,7 @@ export async function marketQuote(coin: Coin, currency: string, endpoint: string
   if(endpoint && PUBLIC_MARKETS.includes(endpoint) && endpoint!==MARKET_URL && endpoint!==fallback)throw Error('Wrong coin for this price service.');
   const urls = endpoint
     ? [endpoint]
-    : LIVE_CURRENCIES.includes(currency)
+    : (LIVE_CURRENCIES as readonly string[]).includes(currency)
       ? [MARKET_URL, fallback]
       : [fallback];
   for (const url of urls) {

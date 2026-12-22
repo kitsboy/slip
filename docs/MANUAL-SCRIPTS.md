@@ -119,7 +119,7 @@ _Taking money on-chain and over Lightning._
 
 > Lightning is the fast rail, for amounts that should not wait for a block. You type the Lightning address your wallet gave you, and slip asks that wallet for an invoice for this sale. The customer scans it and pays. slip then asks your wallet every five seconds whether that invoice was settled. If your wallet cannot be asked, slip will not pretend the payment is confirmed — it says the sale can only be confirmed by eye.
 
-- **End card limit:** Without a verify link, slip cannot check settlement. An invoice alone is not a payment.
+- **End card limit:** Without a verify link — or when the offered link does not answer — slip cannot check settlement. An invoice alone is not a payment.
 
 ## Money in
 

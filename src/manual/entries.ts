@@ -107,11 +107,12 @@ export const MANUAL: readonly ManualEntry[] = [
       'Enter your Lightning address, such as name@wallet.example.',
       'Enter the sale amount and check the rate per 1 BTC, then tap Request invoice.',
       'Show the QR and keep the screen open until it says Settled.',
+      'If the wallet offers a verify link, slip tests it before showing the QR — a link that does not answer is flagged straight away.',
       'No verify URL? Check the matching invoice in your own wallet before handing anything over.',
     ],
     script:
       'Lightning is the fast rail, for amounts that should not wait for a block. You type the Lightning address your wallet gave you, and slip asks that wallet for an invoice for this sale. The customer scans it and pays. slip then asks your wallet every five seconds whether that invoice was settled. If your wallet cannot be asked, slip will not pretend the payment is confirmed — it says the sale can only be confirmed by eye.',
-    limit: 'Without a verify link, slip cannot check settlement. An invoice alone is not a payment.',
+    limit: 'Without a verify link — or when the offered link does not answer — slip cannot check settlement. An invoice alone is not a payment.',
     code: ['src/core/providers/lnurl.ts', 'src/ui/Lightning.tsx'],
     tests: ['tests/lnurl.test.ts'],
     group: 'sell',
@@ -148,7 +149,7 @@ export const MANUAL: readonly ManualEntry[] = [
       'For a refund, find the sale, return the money yourself, then record refund. Check totals after refunds for each coin separately.',
       'Tick the totals review, download the current CSV and check the file. Use Back up now and verify the encrypted download too.',
       'Confirm the backup in the checklist, then tap Confirm day closed. Later changes can reopen the day.',
-      'For a longer report set From and To → Download this range. For another till use Hand this day to another phone → Adopt a day file there.',
+      'For a longer report set From and To, or tap This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.',
     ],
     script:
       'This is the paper trail. Books shows one day at a time: what you took, by rail, with refunds already subtracted. The CSV opens in a spreadsheet, and the A4 sheet is what you sign and file. If you need a week, set the two dates and download the range — days where nothing happened are still in the file, because a quiet Tuesday is a fact about your shop. If two phones took sales, hand the day over as a file and adopt it on the other one: matching sales are counted once, and a sale the two phones describe differently is shown to you, never quietly merged.',

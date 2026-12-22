@@ -231,6 +231,25 @@ describe('scanner', () => {
   it('reports that a camera is unavailable rather than pretending', () => {
     expect(cameraScannerAvailable()).toBe(false);
   });
+
+  it('also accepts a secure page with a camera API when the browser has no BarcodeDetector', () => {
+    // Safari on iPhone: no BarcodeDetector, but getUserMedia exists — the bundled decoder covers it.
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'isSecureContext');
+    const media = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(globalThis, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: () => Promise.resolve() },
+      configurable: true,
+    });
+    try {
+      expect(cameraScannerAvailable()).toBe(true);
+    } finally {
+      if (before) Object.defineProperty(globalThis, 'isSecureContext', before);
+      else delete (globalThis as { isSecureContext?: boolean }).isSecureContext;
+      if (media) Object.defineProperty(navigator, 'mediaDevices', media);
+      else delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+    }
+  });
 });
 
 describe('silent payments', () => {

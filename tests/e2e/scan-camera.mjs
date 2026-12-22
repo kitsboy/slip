@@ -6,13 +6,14 @@
  *  1. On a browser without `BarcodeDetector` (Chromium on Linux is one), the scan field must say so
  *     in words. For months it said nothing at all — no button, no reason — while the file's own
  *     header promised "an honest sentence rather than a dead control".
- *  2. With a decoder present, the whole path runs: Chrome opens a real `getUserMedia` stream (fed by
- *     `--use-file-for-fake-video-capture`, showing the actual QR this suite renders), the detector
- *     hands back the code, the field receives it, and the panel acts on it.
+ *  2. With no `BarcodeDetector` but a camera (Safari on iPhone), the bundled decoder reads a real
+ *     QR out of a real `getUserMedia` stream fed by `--use-file-for-fake-video-capture`.
+ *  3. With a decoder present, the whole path runs: Chrome opens a real `getUserMedia` stream, the
+ *     detector hands back the code, the field receives it, and the panel acts on it.
  *
- * The honest limit: the frame is real and the stream is real, but the *decode* is stubbed. Chromium
- * on this host ships no `BarcodeDetector`, so nothing here can prove that a phone's camera reads a
- * printed QR — that stays on the trial sheet for a human with paper.
+ * The honest limit: the frame and the stream are real, but they come from a file, and the
+ * BarcodeDetector in case 3 is stubbed because Chromium on Linux ships none. A printed QR held in
+ * front of a phone lens is still a human trial (see docs/CAMERA-PHONE.md).
  */
 import { marketFixture } from './_market.mjs';
 import { chromium } from 'playwright';
@@ -80,9 +81,14 @@ const browser = await chromium.launch({
   ],
 });
 
-// ── 2. No decoder: the field says so ────────────────────────────────────────────────────────────
+// ── 2. No camera API at all: the field says so ──────────────────────────────────────────────────
 {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } }); await marketFixture(page);
+  const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true });
+    delete window.BarcodeDetector;
+  });
+  const page = await context.newPage(); await marketFixture(page);
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));
   await page.goto(`${BASE}?demo=1#verify`, { waitUntil: 'domcontentloaded' });
@@ -90,7 +96,7 @@ const browser = await chromium.launch({
   await panel.waitFor({ timeout: 15000 });
 
   const hasDecoder = await page.evaluate(() => 'BarcodeDetector' in window);
-  check('this Chromium has no BarcodeDetector (so the sentence is the honest path)', hasDecoder === false, `BarcodeDetector present: ${hasDecoder}`);
+  check('with no camera API and no decoder, the browser cannot scan', hasDecoder === false, `BarcodeDetector present: ${hasDecoder}`);
 
   const hint = panel.locator('[data-no-camera-hint]');
   check('the scan field explains why there is no camera, in words', (await hint.count()) === 1);
@@ -100,7 +106,36 @@ const browser = await chromium.launch({
   );
   check('and offers no dead camera button', (await panel.getByRole('button', { name: /^camera$/i }).count()) === 0);
   check('no runtime errors on the honest path', errs.length === 0, errs.join(' | '));
-  await page.close();
+  await context.close();
+}
+
+// ── 2b. No BarcodeDetector, but a camera: the bundled decoder reads the real frame ─────────────
+{
+  const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  await context.grantPermissions(['camera'], { origin: new URL(BASE).origin });
+  const page = await context.newPage(); await marketFixture(page);
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  await page.goto(`${BASE}?demo=1#verify`, { waitUntil: 'domcontentloaded' });
+  const panel = page.locator('[data-panel="verify"]');
+  await panel.waitFor({ timeout: 15000 });
+
+  check(
+    'a browser with a camera but no BarcodeDetector still offers the camera (Safari on iPhone)',
+    (await panel.getByRole('button', { name: /^camera$/i }).count()) === 1,
+  );
+  await panel.getByRole('button', { name: /^camera$/i }).first().click();
+  // The decoder reads the frame within the first tick or two, so the camera can close before a
+  // poll ever sees the video element — wait for the outcome, not the transient stream.
+  await page.waitForFunction(
+    (code) => document.querySelector('#vf-in')?.value === code,
+    PROOF,
+    { timeout: 20000 },
+  );
+  check('the bundled decoder reads the QR out of the live video frame', true);
+  check('the camera closes itself after the scan', (await panel.locator('video').count()) === 0);
+  check('no runtime errors on the fallback path', errs.length === 0, errs.join(' | '));
+  await context.close();
 }
 
 // ── 3. With a decoder: camera opens, code lands, the panel acts ─────────────────────────────────
@@ -179,4 +214,4 @@ if (failures > 0) {
   console.log(`\n${failures} camera check(s) failed.`);
   process.exit(1);
 }
-console.log('\ncamera checks passed (stream real, decoder stubbed — a printed QR on a phone is still a human trial).');
+console.log('\ncamera checks passed (frame and stream real; native detector stubbed; printed QR on a phone is still a human trial).');

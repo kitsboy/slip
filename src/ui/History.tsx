@@ -15,7 +15,14 @@ import { resolveInvoice, sameInvoice, type Invoice } from '../core/orders';
 import ConfirmButton from './ConfirmButton';
 import { priceText, readReceipt } from '../core/digital-receipt';
 import { sequenceDay } from '../core/day-sequence';
-import { adoptDay, describeAdopt, exportDay, readDayBundle } from '../core/handoff';
+import {
+  adoptDay,
+  describeAdopt,
+  describeMerge,
+  exportDay,
+  mergeDayBundles,
+  readDayBundle,
+} from '../core/handoff';
 import { closeDay, dayFingerprint, unresolved, unclosedDays } from '../core/day-close';
 import { createLedger, fromWire } from '../core/ledger';
 import { createRepository } from '../core/accounts';
@@ -29,7 +36,7 @@ import {
   type RefundMethod,
 } from '../core/refunds';
 import { refundRequest } from '../core/refund';
-import { rangeClose, rangeCsv } from '../core/report-range';
+import { rangeClose, rangeCsv, rollUpMonths, summaryCsv } from '../core/report-range';
 import { loadSettings } from '../core/settings';
 import { lastBackupAt } from '../core/backup';
 import { formatCoinAmount } from '../core/money';
@@ -149,6 +156,16 @@ export default function History() {
     () => dayClose(data.invoices, data.refunds, date, coinOf),
     [data, date, coinOf],
   );
+  /** The selected range is only computed when the merchant opens the summary — a year of quiet days costs nothing until asked for. */
+  const [showSummary, setShowSummary] = useState(false);
+  let rangeReport: ReturnType<typeof rangeClose> | null = null;
+  if (showSummary) {
+    try {
+      rangeReport = rangeClose(data.invoices, data.refunds, rangeFrom, rangeTo, coinOf);
+    } catch {
+      rangeReport = null;
+    }
+  }
   const mixed = close.coins.length > 1;
   /**
    * "Sale 14 of the day" — derived from the records the day already holds, never stored, so the
@@ -291,21 +308,71 @@ export default function History() {
     );
   }
 
-  async function adoptDayFile(file: File) {
+  async function adoptDayFile(files: File[]) {
+    if (files.length === 0) return;
     try {
-      const bundle = readDayBundle(await file.text());
+      const bundles: ReturnType<typeof readDayBundle>[] = [];
+      for (const file of files) bundles.push(readDayBundle(await file.text()));
       let said = '';
       await ledger.transaction((draft) => {
-        const result = adoptDay(draft.load(), bundle);
-        draft.save(result.ledger);
-        said = describeAdopt(result, bundle.device);
+        const single = bundles.length === 1 ? bundles[0] : undefined;
+        if (single) {
+          const result = adoptDay(draft.load(), single);
+          draft.save(result.ledger);
+          said = describeAdopt(result, single.device);
+          return;
+        }
+        const merged = mergeDayBundles(draft.load(), bundles);
+        draft.save(merged.ledger);
+        said = describeMerge(merged);
       });
       setVersion((v) => v + 1);
       window.dispatchEvent(new Event('slip:data-changed'));
-      setHandoffNote(`${said} Nothing from this phone was overwritten.`);
+      setHandoffNote(
+        `${said} ${files.length > 1 ? `${files.length} till files merged. ` : ''}Nothing from this phone was overwritten.`,
+      );
     } catch (e) {
       setHandoffNote(e instanceof Error ? e.message : 'that file could not be read');
     }
+  }
+
+  /** One row per month per coin — the summary a bookkeeper asks for before the detail. */
+  function downloadSummaryCsv() {
+    try {
+      const report = rangeClose(data.invoices, data.refunds, rangeFrom, rangeTo, coinOf);
+      const blob = new Blob([summaryCsv(report)], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `slip-summary-${rangeFrom}-to-${rangeTo}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      const months = rollUpMonths(report).length;
+      setRangeNote(
+        `summary downloaded: ${months} month${months === 1 ? '' : 's'}, one row per month and coin. Totals are exact atoms.`,
+      );
+    } catch (e) {
+      setRangeNote(e instanceof Error ? e.message : 'that range could not be read');
+    }
+  }
+
+  /** This month, last month, this year — expressed in the UTC day keys the books already use. */
+  function rangePreset(kind: 'month' | 'last' | 'year') {
+    const y = Number(todayIso.slice(0, 4));
+    const m = Number(todayIso.slice(5, 7));
+    if (kind === 'month') {
+      setRangeFrom(`${todayIso.slice(0, 7)}-01`);
+      setRangeTo(todayIso);
+    } else if (kind === 'year') {
+      setRangeFrom(`${y}-01-01`);
+      setRangeTo(todayIso);
+    } else {
+      const first = new Date(Date.UTC(y, m - 2, 1));
+      const last = new Date(Date.UTC(y, m - 1, 0));
+      setRangeFrom(first.toISOString().slice(0, 10));
+      setRangeTo(last.toISOString().slice(0, 10));
+    }
+    setRangeNote('');
   }
 
   /** A range report: the days between two dates, silent days included, one CSV. */
@@ -809,23 +876,63 @@ export default function History() {
         </label>
         <button
           type="button"
+          onClick={() => rangePreset('month')}
+          className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted hover:text-ink"
+        >
+          This month
+        </button>
+        <button
+          type="button"
+          onClick={() => rangePreset('last')}
+          className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted hover:text-ink"
+        >
+          Last month
+        </button>
+        <button
+          type="button"
+          onClick={() => rangePreset('year')}
+          className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted hover:text-ink"
+        >
+          This year
+        </button>
+        <button
+          type="button"
           onClick={downloadRangeCsv}
           className="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink"
         >
           Download this range
         </button>
-        <label className="inline-flex min-h-12 cursor-pointer items-center rounded-lg border border-line px-3 py-2 text-xs text-muted focus-within:ring-2 focus-within:ring-accent hover:text-ink">
+        <button
+          type="button"
+          onClick={downloadSummaryCsv}
+          className="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink"
+        >
+          Summary CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowSummary((v) => !v)}
+          aria-expanded={showSummary}
+          className="rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink"
+        >
+          {showSummary ? 'Hide range summary' : 'Range summary'}
+        </button>
+        <label
+          className="inline-flex min-h-12 cursor-pointer items-center rounded-lg border border-line px-3 py-2 text-xs text-muted focus-within:ring-2 focus-within:ring-accent hover:text-ink"
+          title="Pick one day file or several from the same day — they merge into these books"
+        >
           Adopt a day file
           <input
             type="file"
             accept="application/json,.json"
+            multiple
             className="sr-only"
             data-adopt-day
             onChange={(e) => {
-              const file = e.target.files?.[0];
+              const files = [...(e.target.files ?? [])];
               e.target.value = '';
-              if (!file) return;
-              void adoptDayFile(file);
+              if (files.length === 0) return;
+              void adoptDayFile(files);
             }}
           />
         </label>
@@ -840,6 +947,79 @@ export default function History() {
           {rangeNote}
         </p>
       ) : null}
+      {showSummary && !rangeReport ? (
+        <p className="mt-1 text-[11px] text-bad" role="status">
+          That range could not be read — check the dates, oldest first.
+        </p>
+      ) : null}
+      {showSummary && rangeReport
+        ? (() => {
+            const r = rangeReport;
+            return (
+              <div className="mt-2 rounded-lg border border-line p-3 text-xs" data-range-summary>
+                <p className="text-muted">
+                  {r.from} to {r.to} · {r.count} sale{r.count === 1 ? '' : 's'} ·{' '}
+                  {r.silentDays.length} quiet day{r.silentDays.length === 1 ? '' : 's'} (kept, not
+                  missing) · coins never added together
+                </p>
+                <table className="mt-2 w-full text-left text-[11px]">
+                  <thead className="text-muted">
+                    <tr>
+                      <th>Coin</th>
+                      <th>Sales</th>
+                      <th>Net</th>
+                      <th>Refunded</th>
+                      <th>Observed</th>
+                      <th>Human-confirmed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.coins.map((coin) => {
+                      const t = r.byCoin[coin];
+                      return (
+                        <tr key={coin}>
+                          <td>{COIN_WORD[coin]}</td>
+                          <td>{t.count}</td>
+                          <td className="figure">{formatCoinAmount(t.netAtoms, coin)}</td>
+                          <td className="figure">{formatCoinAmount(t.refundedAtoms, coin)}</td>
+                          <td className="figure">{formatCoinAmount(t.observedAtoms, coin)}</td>
+                          <td className="figure">{formatCoinAmount(t.manualAtoms, coin)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {r.days.length > 31 ? (
+                  <table className="mt-3 w-full text-left text-[11px]" data-range-months>
+                    <thead className="text-muted">
+                      <tr>
+                        <th>Month</th>
+                        <th>Coin</th>
+                        <th>Sales</th>
+                        <th>Net</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rollUpMonths(r).flatMap((m) =>
+                        m.coins.map((coin) => {
+                          const t = m.byCoin[coin];
+                          return (
+                            <tr key={`${m.month}-${coin}`}>
+                              <td>{m.month}</td>
+                              <td>{COIN_WORD[coin]}</td>
+                              <td>{t.count}</td>
+                              <td className="figure">{formatCoinAmount(t.netAtoms, coin)}</td>
+                            </tr>
+                          );
+                        }),
+                      )}
+                    </tbody>
+                  </table>
+                ) : null}
+              </div>
+            );
+          })()
+        : null}
       <Blocker show={close.count === 0}>
         Nothing sold on this day yet, so there is no sheet to close and no CSV to download.
       </Blocker>

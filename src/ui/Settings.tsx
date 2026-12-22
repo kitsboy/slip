@@ -13,6 +13,7 @@ import { c0, c4, c5, c11, c15, c17, c18, c22, c32, c36, c39, c43, c45 } from './
 
 import { useEffect,useState } from 'react';
 import { CURRENCIES } from '../core/currencies';
+import { LIVE_CURRENCIES, PUBLIC_PRICE_SOURCES } from '../core/providers/market';
 import {
   ASSIST_GROUPS,
   ASSIST_LABELS,
@@ -36,7 +37,9 @@ import {
   verifyPin,
 } from '../core/lock';
 
-const COMMON = ['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'JPY', 'CHF', 'MXN', 'KWD', 'VND'];
+// Automatic prices can be quoted for these; anything else is typed by hand. KWD and VND have
+// no free automatic quote, so they are offered for manual pricing only.
+const COMMON = [...LIVE_CURRENCIES, 'KWD', 'VND'];
 
 const PERSIST_LABEL: Record<'kept' | 'not-guaranteed' | 'unknown', string> = {
   kept: 'kept',
@@ -331,7 +334,9 @@ export default function Settings() {
           <span>
             Fetch the rate for me
             <span className="mt-0.5 block text-[11px] text-muted">
-              Checks every minute. CoinGecko and backup price services see your IP, not your wallet. Quotes expire after three minutes. A custom feed replaces public feeds.
+              Checks every minute. {PUBLIC_PRICE_SOURCES.length} public price services — each seeing
+              your IP, not your wallet. Quotes expire after three minutes. A custom feed replaces
+              public feeds.
             </span>
           </span>
         </label>
@@ -351,6 +356,30 @@ export default function Settings() {
               which is how a thermal till is meant to work. Every other browser shows its print
               dialog, and that is the browser&apos;s rule, not slip&apos;s. A rehearsal never prints.
             </span>
+            <details className="mt-1 text-[11px] text-muted" data-escpos-guide>
+              <summary className="cursor-pointer">Which thermal printers? (model guide)</summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                <li>
+                  Epson TM-T20III / TM-T88VI — 58 mm, 32 columns, partial cut, CP1252 page 16: the
+                  defaults.
+                </li>
+                <li>
+                  Generic POS-58 / 58 mm clones — same defaults; if accents print as garbage, turn
+                  on ASCII-only (see the thermal printer guide in the repo).
+                </li>
+                <li>
+                  Star TSP100 / TSP143 — switch the printer to ESC/POS emulation first; Star Line
+                  Mode does not understand these bytes.
+                </li>
+                <li>
+                  80 mm printers — 48 columns at Font A; the same bytes work once columns is set.
+                </li>
+                <li>
+                  No driver needed for raw mode; CUPS raw queue, or <code>nc</code> to port 9100.
+                  Sending a file is a download-and-<code>lp</code> step today, not one-click.
+                </li>
+              </ul>
+            </details>
           </span>
         </label>
       </div>

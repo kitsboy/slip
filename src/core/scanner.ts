@@ -12,6 +12,8 @@
  * app silently does nothing with it.
  */
 
+import { decodeQR } from '@paulmillr/qr/decode.js';
+
 export type ScanKind = 'pair' | 'proof' | 'address' | 'invoice' | 'unknown';
 
 export interface Classified {
@@ -120,10 +122,50 @@ export function createScanBuffer(opts: {
   };
 }
 
-/** Whether this browser can scan with a camera at all. Checked, never assumed. */
+/**
+ * Whether this browser can scan with a camera at all. Checked, never assumed.
+ *
+ * Two ways work: the browser's own BarcodeDetector (Chrome on Android and desktop), or the
+ * bundled JS decoder on a frame grabbed from the video (Safari on iPhone, Firefox). A secure
+ * context and a camera API are required either way; without them the button stays absent.
+ */
 export function cameraScannerAvailable(): boolean {
   const g = globalThis as unknown as { BarcodeDetector?: unknown; isSecureContext?: boolean };
-  return Boolean(g.BarcodeDetector) && g.isSecureContext === true;
+  const hasCameraApi =
+    typeof navigator !== 'undefined' &&
+    typeof navigator.mediaDevices?.getUserMedia === 'function';
+  return g.isSecureContext === true && (Boolean(g.BarcodeDetector) || hasCameraApi);
+}
+
+/**
+ * Reads one QR code out of a playing video element. Uses the native detector when the browser
+ * has one; otherwise paints the frame onto a scratch canvas (capped at 720px on the long edge)
+ * and lets the bundled decoder read it. Returns null for "no code in this frame" — a dropped
+ * frame is normal and must never close the camera.
+ */
+export async function readQr(
+  video: HTMLVideoElement,
+  detector: DetectorLike | null,
+): Promise<string | null> {
+  if (detector) {
+    const found = await detector.detect(video);
+    return found[0]?.rawValue ?? null;
+  }
+  if (!video.videoWidth || !video.videoHeight) return null;
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  try {
+    return decodeQR({ width: pixels.width, height: pixels.height, data: pixels.data });
+  } catch {
+    // No code in this frame — the decoder throws rather than returning null.
+    return null;
+  }
 }
 
 export interface DetectedBarcode {
@@ -134,7 +176,7 @@ export interface DetectorLike {
   detect(source: CanvasImageSource): Promise<DetectedBarcode[]>;
 }
 
-/** Constructs the native detector where it exists; null means "fall back to paste". */
+/** Constructs the native detector where it exists; null means the bundled JS decoder is used. */
 export function createDetector(): DetectorLike | null {
   const g = globalThis as unknown as {
     BarcodeDetector?: new (opts?: { formats?: string[] }) => DetectorLike;

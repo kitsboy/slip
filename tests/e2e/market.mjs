@@ -39,7 +39,7 @@ try {
     await go('sell');
     await bar.filter({ hasText: `BTC · ${code}` }).waitFor();
   };
-  for (const code of ['USD', 'CAD', 'JPY', 'EUR', 'GBP', 'AUD']) {
+  for (const code of ['USD', 'CAD', 'JPY', 'EUR', 'GBP', 'AUD', 'CHF', 'NZD', 'SEK', 'PLN', 'SGD', 'BRL', 'INR', 'ZAR']) {
     if (code !== 'USD') await select(code);
     const text = await page.locator('#tl-rate').inputValue();
     assert.match(text, code === 'JPY' ? /^\d+$/ : /^\d+\.\d{2}$/);

@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.32.0** — 2026-12-22 — Preact under the hood (bundle 228 KB gzip, under the 230 KB target), iPhone camera scanning via a bundled decoder, Lightning verify links probed before payment, 20 live currencies, multi-till day merge, monthly range roll-up + summary CSV, ESC/POS model guide, install/camera/verify-link docs
+
 - **v0.31.84** — 2026-12-13T17:57:20Z — `411438b35d23` — Fresh market prices in six currencies, locked invoices, independent split pricing, teal and amber counter
 
 - **v0.31.83** — 2026-12-13T16:53:17Z — `74553f6569e3` — Give A Bit identity, guided wallet setup, safer refund links, mobile fixes and searchable merchant training

@@ -10,7 +10,7 @@ import { c4 } from './classes';
  */
 
 import { useState } from 'react';
-import { cameraScannerAvailable, cameraRefusal, createDetector } from '../core/scanner';
+import { cameraScannerAvailable, cameraRefusal, createDetector, readQr } from '../core/scanner';
 import type { CatalogItem } from '../core/catalog';
 import { formatFiat } from '../core/money';
 
@@ -69,10 +69,6 @@ export default function ScanToCart({ items, currency, onPick, onAmount }: Props)
 
   async function useCamera() {
     const detector = createDetector();
-    if (!detector) {
-      setNote({ kind: 'miss', text: 'this browser has no built-in scanner — type the code or the item name' });
-      return;
-    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       const video = document.createElement('video');
@@ -85,13 +81,12 @@ export default function ScanToCart({ items, currency, onPick, onAmount }: Props)
       let stopped = false;
       const tick = async () => {
         if (stopped) return;
-        const found = await detector.detect(video).catch(() => []);
-        const first = found[0];
-        if (first) {
+        const value = await readQr(video, detector).catch(() => null);
+        if (value) {
           stopped = true;
           stream.getTracks().forEach((track) => track.stop());
           setCameras(false);
-          resolve(first.rawValue);
+          resolve(value);
           return;
         }
         window.setTimeout(() => void tick(), 400);

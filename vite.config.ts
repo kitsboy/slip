@@ -202,6 +202,21 @@ function poolStrings(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
+  // The renderer is Preact via its React-compatible entry points. The app's own source and tests
+  // stay written against the React API (types and all); only the bytes that ship change. React's
+  // renderer alone was 133 KB of the page — the largest single line item — and Preact's compat
+  // layer implements the same hooks, JSX runtime and `createRoot` the app uses.
+  resolve: {
+    alias: [
+      { find: /^react-dom\/server$/, replacement: 'preact/compat/server' },
+      { find: /^react-dom\/client$/, replacement: 'preact/compat/client' },
+      { find: /^react-dom\/test-utils$/, replacement: 'preact/test-utils' },
+      { find: /^react-dom$/, replacement: 'preact/compat' },
+      { find: /^react\/jsx-runtime$/, replacement: 'preact/jsx-runtime' },
+      { find: /^react\/jsx-dev-runtime$/, replacement: 'preact/jsx-dev-runtime' },
+      { find: /^react$/, replacement: 'preact/compat' },
+    ],
+  },
   // Classic JSX avoids emitting a children property and array per element.
   // Keep the automatic runtime and Fast Refresh in development.
   ...(command === 'build'

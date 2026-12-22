@@ -4,7 +4,9 @@ import {
   fetchPayParams,
   lightningUri,
   parseLightningAddress,
+  probeVerify,
   requestInvoice,
+  resolveVerifyUrl,
   verifyPayment,
   type FetchLike,
 } from '../src/core/providers/lnurl';
@@ -223,5 +225,68 @@ describe('lightningUri', () => {
   it('rejects anything that is not a bolt11 invoice or lnurl', () => {
     expect(() => lightningUri('bitcoin:bc1qxyz')).toThrow(/not a lightning invoice/);
     expect(() => lightningUri('')).toThrow(LnurlError);
+  });
+});
+
+describe('resolveVerifyUrl', () => {
+  const cb = 'https://ln.example.test/lnurlp/alice/callback';
+
+  it('keeps an absolute https link and resolves a relative one against the callback', () => {
+    expect(resolveVerifyUrl('https://ln.example.test/verify/1', cb)).toBe(
+      'https://ln.example.test/verify/1',
+    );
+    expect(resolveVerifyUrl('/verify/1', cb)).toBe('https://ln.example.test/verify/1');
+    expect(resolveVerifyUrl('verify/1', cb)).toBe('https://ln.example.test/lnurlp/alice/verify/1');
+  });
+
+  it('still refuses anything that resolves to non-https, and an empty value', () => {
+    expect(() => resolveVerifyUrl('http://ln.example.test/verify', cb)).toThrow(
+      /verify link that is not https/,
+    );
+    expect(() => resolveVerifyUrl('  ', cb)).toThrow(/not a URL/);
+    expect(() => resolveVerifyUrl(42, cb)).toThrow(/not a URL/);
+    expect(resolveVerifyUrl(undefined, cb)).toBeNull();
+  });
+});
+
+describe('probeVerify', () => {
+  it('accepts a well-formed LUD-21 answer in either settled state', async () => {
+    await expect(
+      probeVerify('https://ln.example.test/verify/1', {
+        fetchImpl: fakeFetch({ status: 'OK', settled: false }),
+      }),
+    ).resolves.toMatchObject({ reachable: true });
+    await expect(
+      probeVerify('https://ln.example.test/verify/1', {
+        fetchImpl: fakeFetch({ status: 'OK', settled: true }),
+      }),
+    ).resolves.toMatchObject({ reachable: true });
+  });
+
+  it('catches a link that 404s, answers ERROR, or returns something that is not a check', async () => {
+    const notFound = await probeVerify('https://ln.example.test/verify/1', {
+      fetchImpl: fakeFetch({}, 404),
+    });
+    expect(notFound.reachable).toBe(false);
+
+    const refused = await probeVerify('https://ln.example.test/verify/1', {
+      fetchImpl: fakeFetch({ status: 'ERROR', reason: 'unknown invoice' }),
+    });
+    expect(refused.reachable).toBe(false);
+    expect(refused.detail).toMatch(/unknown invoice/);
+
+    const html = await probeVerify('https://ln.example.test/verify/1', {
+      fetchImpl: fakeFetch({ status: 'OK' }),
+    });
+    expect(html.reachable).toBe(false);
+    expect(html.detail).toMatch(/LUD-21/);
+  });
+
+  it('refuses a non-https link before fetching anything', async () => {
+    const spy = vi.fn(fakeFetch({ status: 'OK', settled: true }));
+    await expect(
+      probeVerify('http://ln.example.test/verify/1', { fetchImpl: spy as unknown as FetchLike }),
+    ).rejects.toThrow(/must be https/);
+    expect(spy).not.toHaveBeenCalled();
   });
 });
