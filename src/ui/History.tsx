@@ -356,11 +356,17 @@ export default function History() {
     }
   }
 
-  /** This month, last month, this year — expressed in the UTC day keys the books already use. */
-  function rangePreset(kind: 'month' | 'last' | 'year') {
+  /** Yesterday, this month, last month, this year — the UTC day keys the books already use. */
+  function rangePreset(kind: 'yesterday' | 'month' | 'last' | 'year') {
     const y = Number(todayIso.slice(0, 4));
     const m = Number(todayIso.slice(5, 7));
-    if (kind === 'month') {
+    if (kind === 'yesterday') {
+      const day = new Date(`${todayIso}T00:00:00Z`);
+      day.setUTCDate(day.getUTCDate() - 1);
+      const key = day.toISOString().slice(0, 10);
+      setRangeFrom(key);
+      setRangeTo(key);
+    } else if (kind === 'month') {
       setRangeFrom(`${todayIso.slice(0, 7)}-01`);
       setRangeTo(todayIso);
     } else if (kind === 'year') {
@@ -874,6 +880,13 @@ export default function History() {
             data-range-to
           />
         </label>
+        <button
+          type="button"
+          onClick={() => rangePreset('yesterday')}
+          className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted hover:text-ink"
+        >
+          Yesterday
+        </button>
         <button
           type="button"
           onClick={() => rangePreset('month')}

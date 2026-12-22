@@ -232,6 +232,12 @@ export default function Wizard({ onDone }: { onDone: () => void }) {
             It will never ask for your seed phrase. If anything ever does, it is not slip.
           </p>
           <button type="button" className="btn btn-primary mt-3" onClick={() => setStep(nextStep(step))}>Continue</button>
+          <p className="mt-3 text-xs text-muted">
+            Already using slip and have a backup file?{' '}
+            <a href="#backup" className="text-accent underline" onClick={onDone}>
+              Restore from a backup
+            </a>
+          </p>
           <ul className="mt-3 space-y-1 text-xs text-muted">
             <li>· works offline once loaded</li>
             <li>· you paste public keys only — never a private one</li>

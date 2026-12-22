@@ -64,6 +64,8 @@ export interface EscposOptions {
   readonly timeZone?: string;
   /** Transliterate everything to printable ASCII. For printers that ignore `ESC t`. */
   readonly asciiOnly?: boolean;
+  /** 1 for a normal slip, 2 to print the same slip twice (the second is headed COPY). */
+  readonly copies?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -401,6 +403,54 @@ export function escposReceipt(
   return Uint8Array.from(bytes);
 }
 
+interface TestBlock {
+  readonly heading: string[];
+  readonly body: string[];
+}
+
+function testBlock(settings: ShopSettings, opts: EscposOptions, copy: number): TestBlock {
+  const columns = clampColumns(opts.columns);
+  const asciiOnly = opts.asciiOnly === true;
+  const clean = (value: string) => printable(value, asciiOnly);
+  const name = clean(settings.businessName.trim() || 'slip');
+  const copies = opts.copies === 2 ? 2 : 1;
+
+  const heading = wrap(name, columns).map((line) => center(line, columns));
+  const body: string[] = [
+    '='.repeat(columns),
+    ...wrap(clean(copy === 1 ? 'COPY — TEST SLIP — no sale' : 'TEST SLIP — no sale'), columns).map((line) =>
+      center(line, columns),
+    ),
+    '='.repeat(columns),
+    ...field('Date', clean(localStamp(new Date().toISOString(), opts.timeZone)), columns),
+    ...field('Columns', String(columns), columns),
+    ...field('Page', asciiOnly ? 'ASCII only' : 'WPC1252 (16)', columns),
+    ...field('Cut', opts.cut === false ? 'off' : 'partial', columns),
+    ...field('Copies', String(copies), columns),
+    '-'.repeat(columns),
+    ...wrap(clean('If this reads cleanly, the printer is ready.'), columns),
+    ...wrap(clean('A real receipt uses the same bytes.'), columns),
+    '-'.repeat(columns),
+    ...wrap(clean('slip · watch-only · no keys, no server'), columns),
+    '-'.repeat(columns),
+  ];
+  return { heading, body };
+}
+
+/**
+ * The test slip as plain text, for the on-screen preview. Same heading and body the bytes encode,
+ * minus the control codes, so what you read is what the paper will say.
+ */
+export function escposTestText(settings: ShopSettings, opts: EscposOptions = {}): string {
+  const copies = opts.copies === 2 ? 2 : 1;
+  const blocks: string[] = [];
+  for (let copy = 0; copy < copies; copy += 1) {
+    const { heading, body } = testBlock(settings, opts, copy);
+    blocks.push([...heading, ...body].join('\n'));
+  }
+  return `${blocks.join('\n\n')}\n`;
+}
+
 /**
  * A test slip: the shop name, the selected width and character page, and a clear line saying no
  * sale happened. It goes through the same renderer and control bytes as a real receipt, so if
@@ -410,36 +460,18 @@ export function escposTestSlip(
   settings: ShopSettings,
   opts: EscposOptions = {},
 ): Uint8Array {
-  const columns = clampColumns(opts.columns);
-  const asciiOnly = opts.asciiOnly === true;
-  const clean = (value: string) => printable(value, asciiOnly);
-  const name = clean(settings.businessName.trim() || 'slip');
-
-  const heading = wrap(name, columns).map((line) => center(line, columns));
-  const body: string[] = [
-    '='.repeat(columns),
-    ...wrap(clean('TEST SLIP — no sale'), columns).map((line) => center(line, columns)),
-    '='.repeat(columns),
-    ...field('Date', clean(localStamp(new Date().toISOString(), opts.timeZone)), columns),
-    ...field('Columns', String(columns), columns),
-    ...field('Page', asciiOnly ? 'ASCII only' : 'WPC1252 (16)', columns),
-    ...field('Cut', opts.cut === false ? 'off' : 'partial', columns),
-    '-'.repeat(columns),
-    ...wrap(clean('If this reads cleanly, the printer is ready.'), columns),
-    ...wrap(clean('A real receipt uses the same bytes.'), columns),
-    '-'.repeat(columns),
-    ...wrap(clean('slip · watch-only · no keys, no server'), columns),
-    '-'.repeat(columns),
-  ];
-
+  const copies = opts.copies === 2 ? 2 : 1;
   const bytes: number[] = [];
-  bytes.push(...ESCPOS_INIT);
-  bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE);
-  bytes.push(0x1b, 0x61, 0x01);
-  for (const line of heading) bytes.push(...encode(line), 0x0a);
-  bytes.push(0x1b, 0x61, 0x00);
-  for (const line of body) bytes.push(...encode(line), 0x0a);
-  bytes.push(0x0a, 0x0a);
-  if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
+  for (let copy = 0; copy < copies; copy += 1) {
+    const { heading, body } = testBlock(settings, opts, copy);
+    bytes.push(...ESCPOS_INIT);
+    bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE);
+    bytes.push(0x1b, 0x61, 0x01);
+    for (const line of heading) bytes.push(...encode(line), 0x0a);
+    bytes.push(0x1b, 0x61, 0x00);
+    for (const line of body) bytes.push(...encode(line), 0x0a);
+    bytes.push(0x0a, 0x0a);
+    if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
+  }
   return Uint8Array.from(bytes);
 }

@@ -7,6 +7,7 @@ import {
   RECEIPT_STATUS_LABEL,
   escposReceipt,
   escposTestSlip,
+  escposTestText,
   escposText,
   type EscposOptions,
 } from '../src/core/escpos';
@@ -252,5 +253,25 @@ describe('escposTestSlip', () => {
     expect(plain).toContain('ASCII only');
     const bytes = Array.from(escposTestSlip(SETTINGS, { cut: false }));
     expect(bytes.slice(-3)).not.toEqual([...ESCPOS_CUT_PARTIAL]);
+  });
+
+  it('prints two copies on request, the second clearly headed COPY', () => {
+    const text = decode(escposTestSlip(SETTINGS, { columns: 32, copies: 2 }));
+    expect(text.match(/TEST SLIP/g)?.length).toBe(2);
+    expect(text).toContain('COPY — TEST SLIP');
+    expect(text).toContain('Copies');
+    const once = decode(escposTestSlip(SETTINGS, { columns: 32 }));
+    expect(once).not.toContain('COPY');
+  });
+
+  it('previews the same words the bytes encode, without control codes', () => {
+    const text = escposTestText(SETTINGS, { columns: 24, copies: 2 });
+    expect(text).toContain('COPY — TEST SLIP');
+    expect(text.split('\n').filter((line) => line.length > 0).every((line) => line.length <= 24)).toBe(true);
+    const bytes = decode(escposTestSlip(SETTINGS, { columns: 24, copies: 2 }));
+    for (const phrase of ['TEST SLIP', 'no sale', 'If this reads cleanly']) {
+      expect(text).toContain(phrase);
+      expect(bytes).toContain(phrase);
+    }
   });
 });

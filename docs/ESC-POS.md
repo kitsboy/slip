@@ -135,12 +135,14 @@ stack do the work.
 One-click ESC/POS for a *sale* from the page would need a local helper process (a small
 HTTP/WebSocket bridge on the till) or WebUSB support; neither is in this change.
 
-What is in the app: **Settings → Test a thermal printer**. It builds the same control bytes a
-receipt uses (paper width 32/48 columns, ASCII-only, cut) and either saves a `.bin` test slip or,
-in Chrome or Edge on a desktop, sends it straight over a USB cable with WebSerial (`baudRate
-9600`, request-port picker). The slip says `TEST SLIP — no sale`, so a test can never be mistaken
-for a customer receipt. Sending a real sale's `.bin` over USB is not wired yet; a sale still goes
-through download-and-`lp`/`nc`, or the browser's **Print receipt** button.
+What is in the app: **Settings → Test a thermal printer** (folded closed so the settings page stays
+quiet). It builds the same control bytes a receipt uses (paper width 24/32/48 columns, ASCII-only,
+cut, one or two copies — the second is headed `COPY`), shows a plain-text preview of exactly the
+words it will print, and either saves a `.bin` test slip or, in Chrome or Edge on a desktop, sends
+it straight over a USB cable with WebSerial (`baudRate 9600`, request-port picker). The slip says
+`TEST SLIP — no sale`, so a test can never be mistaken for a customer receipt. Sending a real
+sale's `.bin` over USB is not wired yet; a sale still goes through download-and-`lp`/`nc`, or the
+browser's **Print receipt** button.
 
 ## Non-ASCII and code pages
 

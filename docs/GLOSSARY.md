@@ -99,3 +99,27 @@ A slow way to turn a password into a key. Choose a long, unique password and kee
 A person says the money arrived. Check the amount in your wallet first.
 
 **In detail:** A manual record is not an independent network check.
+
+## thermal printer
+
+A small shop printer that prints line by line on a paper roll. slip can send it a test slip; it prints from the browser or a file until a real sale uses it.
+
+**In detail:** A receipt printer using ESC/POS control bytes over USB, serial or network. A test slip is always headed TEST SLIP — no sale.
+
+## test slip
+
+A practice print that says TEST SLIP — no sale. It never counts as a receipt.
+
+**In detail:** A check built with the same ESC/POS renderer as a sale, optionally printed in two copies with the second headed COPY.
+
+## keep my books
+
+A request asking the browser not to clear your shop’s records if the device runs low on space. It is a request, not a promise — keep backups.
+
+**In detail:** The Storage API persist() permission for this origin, shown in Setup → Backups with the browser’s usage estimate.
+
+## offline copy
+
+The app stored in your browser so it opens without a signal. Check it once after installing; a fresh page can still need one load.
+
+**In detail:** Service-worker precache entries for the app shell. Sales still need a connection to watch for payment.

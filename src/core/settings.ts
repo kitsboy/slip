@@ -81,6 +81,8 @@ export interface ShopSettings {
   readonly escposColumns: number;
   readonly escposAsciiOnly: boolean;
   readonly escposCut: boolean;
+  /** 1 for one slip, 2 for a second copy headed COPY. */
+  readonly escposCopies: number;
 }
 
 export interface AssistOptions {
@@ -207,6 +209,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   escposColumns: 32,
   escposAsciiOnly: false,
   escposCut: true,
+  escposCopies: 1,
 };
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -376,10 +379,11 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
       // Only a literal `true` turns this on. A stored "true" string, a 1, or anything else that
       // merely looks truthy leaves it off: a setting that spends paper should need a real yes.
       printWhenPaid: input.printWhenPaid === true,
-      // Only the two supported widths are stored; anything else falls back to 58 mm's 32.
-      escposColumns: input.escposColumns === 48 ? 48 : 32,
+      // Only the three supported widths are stored; anything else falls back to 58 mm's 32.
+      escposColumns: input.escposColumns === 48 ? 48 : input.escposColumns === 24 ? 24 : 32,
       escposAsciiOnly: input.escposAsciiOnly === true,
       escposCut: input.escposCut !== false,
+      escposCopies: input.escposCopies === 2 ? 2 : 1,
     },
     warnings,
   };

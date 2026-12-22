@@ -92,12 +92,15 @@ describe('settings sanitising', () => {
     expect(settings.tipPresetsBps).toEqual([0, 1000, 1500]);
   });
 
-  it('only stores the two ESC/POS widths and defaults the printer flags safely', () => {
-    expect(sanitizeSettings({ escposColumns: 48, escposAsciiOnly: true, escposCut: false }).settings).toMatchObject({
+  it('only stores the three ESC/POS widths and defaults the printer flags safely', () => {
+    expect(sanitizeSettings({ escposColumns: 48, escposAsciiOnly: true, escposCut: false, escposCopies: 2 }).settings).toMatchObject({
       escposColumns: 48,
       escposAsciiOnly: true,
       escposCut: false,
+      escposCopies: 2,
     });
+    expect(sanitizeSettings({ escposColumns: 24 }).settings.escposColumns).toBe(24);
+    expect(sanitizeSettings({ escposCopies: 3 }).settings.escposCopies).toBe(1);
     expect(sanitizeSettings({ escposColumns: 999 }).settings.escposColumns).toBe(32);
     expect(sanitizeSettings({}).settings).toMatchObject({
       escposColumns: 32,

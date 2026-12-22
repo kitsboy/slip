@@ -93,4 +93,27 @@ export const WORDS: readonly Entry[] = [
     plain: 'A person says the money arrived. Check the amount in your wallet first.',
     technical: 'A manual record is not an independent network check.',
   },
+  {
+    term: 'thermal printer',
+    plain:
+      'A small shop printer that prints line by line on a paper roll. slip can send it a test slip; it prints from the browser or a file until a real sale uses it.',
+    technical: 'A receipt printer using ESC/POS control bytes over USB, serial or network. A test slip is always headed TEST SLIP — no sale.',
+  },
+  {
+    term: 'test slip',
+    plain: 'A practice print that says TEST SLIP — no sale. It never counts as a receipt.',
+    technical: 'A check built with the same ESC/POS renderer as a sale, optionally printed in two copies with the second headed COPY.',
+  },
+  {
+    term: 'keep my books',
+    plain:
+      'A request asking the browser not to clear your shop’s records if the device runs low on space. It is a request, not a promise — keep backups.',
+    technical: 'The Storage API persist() permission for this origin, shown in Setup → Backups with the browser’s usage estimate.',
+  },
+  {
+    term: 'offline copy',
+    plain:
+      'The app stored in your browser so it opens without a signal. Check it once after installing; a fresh page can still need one load.',
+    technical: 'Service-worker precache entries for the app shell. Sales still need a connection to watch for payment.',
+  },
 ];

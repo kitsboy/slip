@@ -1,4 +1,4 @@
-import { c5, c17, c18, c19, c20, c21, c22, c23 } from './classes';
+import { c5, c17, c18, c19, c20, c21, c22, c23, c39 } from './classes';
 /**
  * Backup, restore and the shift log — the two things that make a shop's records
  * survive a lost phone and a change of staff.
@@ -58,6 +58,47 @@ export default function Backup() {
   useEffect(() => subscribeWriteState(setUnsaved), []);
   const [pending, setPending] = useState<PendingRestore | null>(null);
   const [note, setNote] = useState<{ kind: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
+  const [space, setSpace] = useState<{ used: number; quota: number; persisted: boolean } | null>(null);
+  const [persistNote, setPersistNote] = useState<string | null>(null);
+
+  const refreshSpace = useCallback(async () => {
+    if (!navigator.storage?.estimate) return;
+    try {
+      const [{ usage = 0, quota = 0 }, persisted] = await Promise.all([
+        navigator.storage.estimate(),
+        navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(false),
+      ]);
+      setSpace({ used: usage, quota, persisted });
+    } catch {
+      setSpace(null);
+    }
+  }, []);
+  useEffect(() => {
+    void refreshSpace();
+  }, [refreshSpace]);
+
+  async function askKeepData() {
+    if (!navigator.storage?.persist) {
+      setPersistNote('This browser does not offer a keep-my-data request. Back up regularly instead.');
+      return;
+    }
+    try {
+      const kept = await navigator.storage.persist();
+      setPersistNote(
+        kept
+          ? 'The browser agreed to keep slip’s data unless you clear it yourself.'
+          : 'The browser did not promise to keep it. It may clear space if the device runs low — keep backups.',
+      );
+      await refreshSpace();
+    } catch {
+      setPersistNote('The browser refused the request. Back up regularly instead.');
+    }
+  }
+  const sizeOf = (bytes: number) => {
+    if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  };
   const fileInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(() => {
@@ -262,6 +303,38 @@ export default function Backup() {
           reveals every past and future address of a wallet.
         </p>
       </Tech>
+
+      <div className="mt-3 rounded-lg border border-line p-2" data-storage-note>
+        <p className={c39}>
+          {space
+            ? `This browser is using about ${sizeOf(space.used)}${
+                space.quota > 0 ? ` of the ${sizeOf(space.quota)} it allows for this site` : ''
+              }. Wallets set up on this device: ${accounts.length}.`
+            : 'This browser does not report its storage use.'}
+          {space && (
+            <>
+              {' '}
+              {space.persisted
+                ? 'The browser has agreed to keep this site’s data.'
+                : 'The browser has not promised to keep it if space runs low.'}
+            </>
+          )}
+        </p>
+        {!space?.persisted && (
+          <button
+            type="button"
+            onClick={() => void askKeepData()}
+            className="mt-1 rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-ink"
+          >
+            Ask the browser to keep my books
+          </button>
+        )}
+        {persistNote && (
+          <p className={c39} role="status" data-persist-note>
+            {persistNote}
+          </p>
+        )}
+      </div>
 
       <details className="mt-3" data-guided-recovery open><summary>Recover this device safely</summary>
         <ol><li>Keep a backup of this device first if you need its existing records.</li><li>Choose your encrypted .slip file, enter its original passphrase, then Test my backup — no changes.</li><li>Read the validation result before confirming replacement twice.</li></ol>

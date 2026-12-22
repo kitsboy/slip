@@ -119,7 +119,7 @@ Avoid charging twice when the customer says they paid but the payment is not sho
 
 1. For a real first sale, leave the demo and turn off rehearsal in Setup → Settings → Assistance. Save settings.
 1. Check source and age. Tap Refresh if needed. Automatic quotes expire after three minutes. Choose your checked wallet. Check the rate: the price of one whole BTC or LTC in your shop currency, not the sale price.
-1. Tap items or enter Custom amount. It adds to any items already selected. Check the total, then tap Charge.
+1. Tap items or enter Custom amount. It adds to any items already selected. Or tap Keypad: big keys, a Clear chip once you have typed, Backspace deletes, and Enter adds the amount. Check the total, then tap Charge.
 1. At Pay exactly, have the customer scan with their wallet and check the coin and amount. Keep the sale open.
 1. Seen on its way means wait. Check the receipt for Paid — seen on chain, then tap Next sale.
 1. Still waiting, offline, expired or underpaid? Reconnect and compare the address and amount in your own wallet. Check Books → Day close checklist before asking for another payment.
@@ -169,7 +169,7 @@ The sheet your accountant asks for, produced from the sales you actually took.
 1. For a refund, find the sale, return the money yourself, then record refund. Check totals after refunds for each coin separately.
 1. Tick the totals review, download the current CSV and check the file. Use Back up now and verify the encrypted download too.
 1. Confirm the backup in the checklist, then tap Confirm day closed. Later changes can reopen the day.
-1. For a longer report set From and To, or tap This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.
+1. For a longer report set From and To, or tap Yesterday / This month / Last month / This year → Download this range, Summary CSV, or Range summary for a per-month table. For other tills use Hand this day to another phone → Adopt a day file on the master phone; pick several files from the same day and they merge in one go.
 
 **Limit:** Only completed sales count as takings; a manual line is stated separately from an observed one.
 
@@ -381,6 +381,7 @@ Keep your books if this device is lost or cleared.
 
 1. Choose a passphrase and keep it separate from the file. Tap Export encrypted backup.
 1. Check that the .slip file downloaded. Keep an off-device copy.
+1. Look at the storage note. It shows how much space this browser uses and how many wallets are set up here. Tap Ask the browser to keep my books so it will not clear your records for space if it can help it.
 1. Choose the file, enter the same passphrase and tap Test my backup — no changes.
 1. To restore, first back up the destination. Check the preview, confirm replacement twice, then verify the restored records.
 
@@ -425,7 +426,7 @@ The shop’s name, currency, tax, explorer and rate source in one place.
 1. Enter your shop details, currency and tax rate.
 1. Turn on Fetch the rate for me. Leave the URL empty for public prices. Pick your shop currency from the 20 live ones. Recheck menu prices after switching.
 1. Tap Save settings, then check the currency on Sell.
-1. Own a thermal printer? Under Print on payment open the model guide, set the paper width and page, then tap Save test slip. The slip says TEST SLIP — no sale. Chrome or Edge on a desktop can send it over USB instead.
+1. Own a thermal printer? Under Print on payment, open Test a thermal printer. Pick the paper — 24 columns for a small slip, 32 for 58 mm, 48 for 80 mm — tick Two copies if you want a second one headed COPY, then read the preview. Tap Save test slip for a file, or send it over USB in Chrome or Edge on a desktop. The slip says TEST SLIP — no sale.
 
 **Limit:** An empty rate endpoint does not turn off automatic prices. Use Fetch the rate for me to choose.
 

@@ -39,6 +39,11 @@ const browser = await chromium.launch({ executablePath: chromePath(), args: ['--
   await showPanel(page, 'settings');
   const box = page.locator('[data-escpos-test]');
   check('settings shows the thermal printer test block', await box.isVisible());
+  check('the printer test block starts folded', (await box.evaluate((el) => el.open)) === false);
+  await box.locator('summary').click();
+  const previewText = await box.locator('[data-escpos-preview]').innerText();
+  check('the on-screen preview shows the same test slip words', /TEST SLIP/.test(previewText) && /no sale/i.test(previewText));
+  check('the preview says the printer width and that it is only a test', previewText.includes('32') && /same\s+bytes/i.test(previewText));
 
   await page.selectOption('#st-escpos-columns', '48');
   await page.check('#st-escpos-ascii');
@@ -60,6 +65,19 @@ const browser = await chromium.launch({ executablePath: chromePath(), args: ['--
   await showPanel(page, 'settings');
   check('paper width survives Save settings', (await page.locator('#st-escpos-columns').inputValue()) === '48');
   check('ASCII-only survives Save settings', await page.locator('#st-escpos-ascii').isChecked());
+  await box.locator('summary').click();
+  await page.selectOption('#st-escpos-columns', '24');
+  await page.check('#st-escpos-copies');
+  await page.uncheck('#st-escpos-ascii');
+  const preview24 = await box.locator('[data-escpos-preview]').innerText();
+  check('preview follows the 24-column small slip', preview24.includes('24') && preview24.split('\n').slice(0, 6).some((line) => line.trim().length > 0 && line.length <= 24));
+  check('preview shows both copies, the second headed COPY', /COPY — TEST SLIP/.test(preview24) && preview24.split('TEST SLIP').length >= 3);
+  const [download2] = await Promise.all([
+    page.waitForEvent('download', { timeout: 15000 }),
+    box.getByRole('button', { name: 'Save test slip' }).click(),
+  ]);
+  const text2 = new TextDecoder('windows-1252').decode(await readFile(await download2.path()));
+  check('the saved two-copy slip carries a COPY heading', text2.includes('COPY') && text2.includes('TEST SLIP'));
   check('no runtime errors in settings', errs.length === 0, errs.join(' | '));
   await context.close();
 }

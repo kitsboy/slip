@@ -33,6 +33,13 @@ export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onC
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const key = event.key === 'Backspace' ? '⌫' : event.key;
+      if (event.key === 'Enter') {
+        if (!value || Number(value) <= 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        submit();
+        return;
+      }
       if (!/^[0-9.]$/.test(event.key) && event.key !== 'Backspace') return;
       event.preventDefault();
       event.stopPropagation();
@@ -40,13 +47,20 @@ export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onC
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open]);
+  }, [open, value]);
 
   if (!open) return null;
 
   const press = (key: string) => {
     setValue((v) => applyPadKey(v, key));
   };
+
+  function submit() {
+    if (!value || Number(value) <= 0) return;
+    onAmount(value);
+    setValue('');
+    onClose();
+  }
 
   return (
     <div ref={ref} tabIndex={-1} className="fixed inset-0 z-40 flex flex-col justify-end bg-black/50 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Amount">
@@ -74,6 +88,11 @@ export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onC
               {q}
             </button>
           ))}
+          {value && (
+            <button type="button" className="chip" onClick={() => setValue('')}>
+              Clear
+            </button>
+          )}
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -81,6 +100,7 @@ export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onC
             <button
               key={key}
               type="button"
+              aria-label={key === '⌫' ? 'Backspace' : undefined}
               onClick={() => press(key)}
               className="v2-key h-16 min-h-16 min-w-16 rounded-xl border border-line bg-surface text-xl font-semibold"
             >
@@ -93,13 +113,7 @@ export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onC
           type="button"
           className={`btn btn-primary mt-3 w-full${!value || Number(value) <= 0 ? ' v2-blocked' : ''}`}
           aria-disabled={!value || Number(value) <= 0 || undefined}
-          onClick={() => {
-            // Focusable while blocked, so the reason under it can be read (D-83).
-            if (!value || Number(value) <= 0) return;
-            onAmount(value);
-            setValue('');
-            onClose();
-          }}
+          onClick={submit}
         >
           Add to the sale
         </button>

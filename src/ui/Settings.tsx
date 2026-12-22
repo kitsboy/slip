@@ -14,7 +14,7 @@ import { c0, c4, c5, c11, c15, c17, c18, c22, c32, c36, c39, c43, c45 } from './
 import { useEffect,useState } from 'react';
 import { CURRENCIES } from '../core/currencies';
 import { LIVE_CURRENCIES, PUBLIC_PRICE_SOURCES } from '../core/providers/market';
-import { escposTestSlip } from '../core/escpos';
+import { escposTestSlip, escposTestText } from '../core/escpos';
 import {
   ASSIST_GROUPS,
   ASSIST_LABELS,
@@ -66,9 +66,12 @@ export default function Settings() {
     return ()=>window.removeEventListener('slip:settings-changed',sync);
   },[]);
   const [printWhenPaid, setPrintWhenPaid] = useState(loaded.settings.printWhenPaid);
-  const [escposColumns, setEscposColumns] = useState(loaded.settings.escposColumns === 48 ? 48 : 32);
+  const [escposColumns, setEscposColumns] = useState(
+    loaded.settings.escposColumns === 48 ? 48 : loaded.settings.escposColumns === 24 ? 24 : 32,
+  );
   const [escposAsciiOnly, setEscposAsciiOnly] = useState(loaded.settings.escposAsciiOnly);
   const [escposCut, setEscposCut] = useState(loaded.settings.escposCut);
+  const [escposCopies, setEscposCopies] = useState(loaded.settings.escposCopies === 2 ? 2 : 1);
   const [printerNote, setPrinterNote] = useState<string | null>(null);
   const [staff, setStaff] = useState<{ name: string; walletId: string }[]>([
     ...loaded.settings.staff,
@@ -110,6 +113,7 @@ export default function Settings() {
       escposColumns,
       escposAsciiOnly,
       escposCut,
+      escposCopies,
       staff,
       assist,
       signature,
@@ -218,11 +222,8 @@ export default function Settings() {
       }).settings,
     ) !== JSON.stringify(loaded.settings);
 
-  const buildTestSlip = () =>
-    escposTestSlip(
-      { ...loaded.settings, businessName },
-      { columns: escposColumns, asciiOnly: escposAsciiOnly, cut: escposCut },
-    );
+  const testOptions = { columns: escposColumns, asciiOnly: escposAsciiOnly, cut: escposCut, copies: escposCopies };
+  const buildTestSlip = () => escposTestSlip({ ...loaded.settings, businessName }, testOptions);
 
   function saveTestSlip() {
     const bytes = buildTestSlip();
@@ -450,11 +451,13 @@ export default function Settings() {
             </details>
           </span>
         </label>
-        <div className="mt-3 rounded-lg border border-line p-2" data-escpos-test>
-          <span className="eyebrow">Test a thermal printer</span>
+        <details className="mt-3 rounded-lg border border-line p-2" data-escpos-test>
+          <summary className="cursor-pointer rounded text-xs font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            Test a thermal printer
+          </summary>
           <p className={c39}>
-            Prints the same control bytes a receipt uses, labelled TEST SLIP — no sale. Set the
-            width and page to match your printer first.
+            Prints the same control bytes a receipt uses, labelled TEST SLIP — no sale. Pick the
+            width and page to match your printer, check the preview, then save or send it.
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="text-[11px] text-muted" htmlFor="st-escpos-columns">
@@ -462,11 +465,14 @@ export default function Settings() {
               <select
                 id="st-escpos-columns"
                 value={escposColumns}
-                onChange={(e) => setEscposColumns(e.target.value === '48' ? 48 : 32)}
+                onChange={(e) =>
+                  setEscposColumns(e.target.value === '48' ? 48 : e.target.value === '24' ? 24 : 32)
+                }
                 className="mt-0.5 block rounded-lg border border-line bg-card px-2 py-1 text-xs text-ink"
               >
-                <option value={32}>58 mm · 32 columns</option>
-                <option value={48}>80 mm · 48 columns</option>
+                <option value={24}>24 columns · small slip</option>
+                <option value={32}>32 columns · 58 mm</option>
+                <option value={48}>48 columns · 80 mm</option>
               </select>
             </label>
             <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-escpos-ascii">
@@ -487,6 +493,15 @@ export default function Settings() {
               />
               Cut after
             </label>
+            <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-escpos-copies">
+              <input
+                id="st-escpos-copies"
+                type="checkbox"
+                checked={escposCopies === 2}
+                onChange={(e) => setEscposCopies(e.target.checked ? 2 : 1)}
+              />
+              Two copies
+            </label>
             <button
               type="button"
               onClick={saveTestSlip}
@@ -504,12 +519,19 @@ export default function Settings() {
               </button>
             )}
           </div>
+          <pre
+            className="mt-2 overflow-x-auto rounded-lg border border-line bg-bg/60 p-2 font-mono text-[10px] leading-4 text-muted"
+            data-escpos-preview
+            aria-label="Test slip preview"
+          >
+            {escposTestText({ ...loaded.settings, businessName }, testOptions)}
+          </pre>
           {printerNote && (
             <p className={c39} data-printer-note role="status">
               {printerNote}
             </p>
           )}
-        </div>
+        </details>
       </div>
 
       <div className="mt-3 rounded-lg border border-line p-2">
