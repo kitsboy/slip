@@ -28,6 +28,8 @@ interface Props {
   readonly seconds?: number;
   /** Show the title beside the icon instead of the icon alone (used on the hero). */
   readonly label?: string;
+  /** Override the music credit line; pass null for a clip with no licensed music. */
+  readonly credit?: string | null;
   /**
    * A poster tile instead of an (i). The still is the only thing downloaded before a tap — the clip
    * itself still has `preload="none"` and mounts only when opened. Used where the film is the point.
@@ -38,7 +40,7 @@ interface Props {
 /** The music bed that runs under all six clips. Required by its licence. */
 const CREDIT = 'Music: Electro Cabello — Kevin MacLeod (incompetech.com), CC BY 4.0';
 
-export default function InfoVideo({ src, poster, title, seconds, label, card }: Props) {
+export default function InfoVideo({ src, poster, title, seconds, label, card, credit }: Props) {
   const [open, setOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -135,7 +137,9 @@ export default function InfoVideo({ src, poster, title, seconds, label, card }: 
               preload="none"
               data-info-player={src}
             />
-            <p className="mt-2 text-[11px] leading-snug text-secondary">{CREDIT}</p>
+            {credit === null ? null : (
+              <p className="mt-2 text-[11px] leading-snug text-secondary">{credit ?? CREDIT}</p>
+            )}
           </div>
         </div>
       )}

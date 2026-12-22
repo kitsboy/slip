@@ -549,6 +549,14 @@ export default function App() {
                       seconds={12}
                       label="What is slip? — 12 seconds"
                     />
+                    <InfoVideo
+                      src="videos/quick-intro.mp4"
+                      poster="videos/quick-intro.jpg"
+                      title="Quick intro"
+                      seconds={15}
+                      label="Quick intro"
+                      credit={null}
+                    />
                     <details className="v2-start-more">
                       <summary>How it works</summary>
                       <HowItWorks onboarded={onboarded} onStart={() => setWizardOpen(true)} />
