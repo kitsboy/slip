@@ -98,6 +98,7 @@ check('only the clip that was asked for was fetched', [...fetched].every((f) => 
 // --- Escape also closes -----------------------------------------------------
 await hero.click();
 await dialog.waitFor({ state: 'visible', timeout: 10_000 });
+await page.waitForFunction(() => Boolean(document.querySelector('[role="dialog"]')?.contains(document.activeElement)), null, { timeout: 5000 }).catch(() => {});
 await page.keyboard.press('Escape');
 await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 5000 }).catch(() => {});
 check('Escape closes the pop-up', (await page.locator('[role="dialog"]').count()) === 0);

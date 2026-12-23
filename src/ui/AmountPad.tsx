@@ -26,6 +26,16 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'] as c
 export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onClose, onAmount }: Props) {
   const [value, setValue] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const valueRef = useRef('');
+  valueRef.current = value;
+  const submitRef = useRef<() => void>(() => undefined);
+  submitRef.current = () => {
+    const current = valueRef.current;
+    if (!current || Number(current) <= 0) return;
+    onAmount(current);
+    setValue('');
+    onClose();
+  };
   useModalFocus(ref, open, onClose);
 
   useEffect(() => {
@@ -34,10 +44,10 @@ export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onC
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const key = event.key === 'Backspace' ? '⌫' : event.key;
       if (event.key === 'Enter') {
-        if (!value || Number(value) <= 0) return;
+        if (!valueRef.current || Number(valueRef.current) <= 0) return;
         event.preventDefault();
         event.stopPropagation();
-        submit();
+        submitRef.current();
         return;
       }
       if (!/^[0-9.]$/.test(event.key) && event.key !== 'Backspace') return;
@@ -47,7 +57,7 @@ export default function AmountPad({ currency, open, quick = [5, 10, 20, 50], onC
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, value]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -34,6 +34,7 @@ const browser = await chromium.launch({ executablePath: chromePath(), args: ['--
   await page.getByRole('button', { name: 'Keypad' }).click();
   const dialog = page.getByRole('dialog', { name: 'Amount' });
   await dialog.waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => Boolean(document.querySelector('[role="dialog"]')?.contains(document.activeElement)), null, { timeout: 5000 }).catch(() => {});
   await dialog.locator('.v2-key').filter({ hasText: /^5$/ }).click();
   const clear = dialog.getByRole('button', { name: 'Clear' });
   check('a Clear chip appears once an amount is typed', await clear.isVisible());
