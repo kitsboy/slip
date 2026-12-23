@@ -266,6 +266,19 @@ export default function Till() {
       .filter((item): item is CatalogItem => Boolean(item))
       .slice(0, 6);
   }, [items, ledger, receipt]);
+  // Up to eight pinned favourites from Settings, in the order the owner pinned them.
+  const favouriteItems = useMemo(
+    () =>
+      settings.favouriteItemIds
+        .map((id) => items.find((item) => item.id === id && item.active !== false))
+        .filter((item): item is CatalogItem => Boolean(item))
+        .slice(0, 8),
+    [items, settings.favouriteItemIds],
+  );
+  const firstSaleToday = useMemo(() => {
+    const localDay = new Date().toLocaleDateString('en-CA');
+    return !ledger.load().invoices.some((inv) => inv.status === 'complete' && inv.createdAt.slice(0, 10) === localDay);
+  }, [receipt, ledger]);
   const wallet = wallets.find((w) => w.id === walletId) ?? null;
 
   const payee = tipJar && staffId ? wallets.find((w) => w.id === staffId) : wallet;
@@ -541,13 +554,20 @@ export default function Till() {
   // Removing a line completely is destructive, so it leaves a way back for a moment.
   const [undone, setUndone] = useState<{ item: CatalogItem; quantity: number } | null>(null);
   const [padOpen, setPadOpen] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   // "/" jumps to item search from anywhere on Sell, unless a field or dialog is already focused.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (document.querySelector('[role="dialog"]')) return;
+      if (event.key === '?') {
+        event.preventDefault();
+        setShowShortcuts((v) => !v);
+        return;
+      }
+      if (event.key !== '/') return;
       const search = document.getElementById('tl-search') as HTMLInputElement | null;
       if (!search) return;
       event.preventDefault();
@@ -1727,7 +1747,35 @@ export default function Till() {
       </div>
       <div className="mt-1 flex items-center gap-2 v2-till-title">
         <h2 className="panel-title">Take a payment</h2>
+        {firstSaleToday && wallets.length > 0 && (
+          <span className="text-[11px] text-muted" data-first-sale>
+            Day open · first sale
+          </span>
+        )}
+        <button
+          type="button"
+          className="chip ml-auto"
+          aria-expanded={showShortcuts}
+          onClick={() => setShowShortcuts((v) => !v)}
+          data-shortcuts-toggle
+        >
+          ? Shortcuts
+        </button>
       </div>
+      {showShortcuts && (
+        <div className="mt-2 rounded-lg border border-line p-3 text-xs text-muted" data-shortcuts-panel>
+          <p>
+            <strong className="font-mono">/</strong> jump to item search ·{' '}
+            <strong className="font-mono">Enter</strong> add the first search result or confirm an amount where a
+            field asks for it · <strong className="font-mono">Esc</strong> close a dialog ·{' '}
+            <strong className="font-mono">?</strong> show or hide this list. A custom amount is under Tools.
+          </p>
+          <p className="mt-1 text-[11px]">
+            Shortcuts only fire when a text field or a dialog is not using the key — typing a price never pops a
+            panel over it.
+          </p>
+        </div>
+      )}
 
       <AwaitingStrip
         invoices={invoices}
@@ -1912,6 +1960,22 @@ export default function Till() {
                       }}
                     />
                   </div>
+                  {favouriteItems.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5" data-favourite-items>
+                      <span className="text-[11px] text-muted">Favourites:</span>
+                      {favouriteItems.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="chip"
+                          onClick={() => addLine(item)}
+                        >
+                          {item.emoji ? `${item.emoji} ` : ''}
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {recentItems.length > 0 && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5" data-recent-items>
                       <span className="text-[11px] text-muted">Recent:</span>

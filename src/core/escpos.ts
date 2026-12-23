@@ -24,6 +24,25 @@ import type { ShopSettings } from './settings';
 /** ESC/POS code page 16 = WPC1252 (Windows-1252). */
 export const ESCPOS_CODE_PAGE = 16;
 
+/** ESC/POS QR code (model 2) as native printer commands — GS ( k. */
+export function escposQr(bytes: readonly number[], text: string): number[] {
+  const data = new TextEncoder().encode(text);
+  if (data.length === 0 || data.length > 900) return [...bytes];
+  const out = [...bytes];
+  // model 2, module size 6, error correction M
+  out.push(0x1d, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00);
+  out.push(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x06);
+  out.push(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31);
+  const len = data.length + 3;
+  out.push(0x1d, 0x28, 0x6b, len & 0xff, (len >> 8) & 0xff, 0x31, 0x50, 0x30, ...data);
+  out.push(0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30);
+  return out;
+}
+
+function codePageOf(opts: EscposOptions): number {
+  return opts.codePage === 0 || opts.codePage === 2 ? opts.codePage : ESCPOS_CODE_PAGE;
+}
+
 /** 58 mm paper at Font A is 32 characters wide. */
 export const ESCPOS_COLUMNS = 32;
 
@@ -68,6 +87,10 @@ export interface EscposOptions {
   readonly copies?: number;
   /** Second or later print of the same sale — headed REPRINT so it never looks like the first. */
   readonly reprint?: boolean;
+  /** ESC t character page: 16 WPC1252 (default), 0 CP437, 2 CP850. */
+  readonly codePage?: number;
+  /** Text to print as a QR code below the footer (a proof link or invoice). */
+  readonly qrText?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -389,7 +412,7 @@ export function escposReceipt(
   for (let copy = 0; copy < copies; copy += 1) {
     const { heading, body } = render(sale, settings, opts);
     bytes.push(...ESCPOS_INIT);
-    bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE); // ESC t 16 — select WPC1252
+    bytes.push(0x1b, 0x74, codePageOf(opts)); // ESC t — select the chosen page
 
     bytes.push(0x1b, 0x61, 0x01); // ESC a 1 — centre
     if (opts.reprint) bytes.push(...encode('REPRINT — COPY'), 0x0a);
@@ -404,7 +427,10 @@ export function escposReceipt(
     }
 
     bytes.push(0x0a, 0x0a);
-    if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
+    const withQr = escposQr(bytes, opts.qrText ?? '');
+    if (opts.cut !== false) withQr.push(...ESCPOS_CUT_PARTIAL);
+    bytes.length = 0;
+    bytes.push(...withQr);
   }
   return Uint8Array.from(bytes);
 }
@@ -434,14 +460,15 @@ export function escposSummary(
   for (const line of lines) body.push(...wrap(clean(line), columns));
   body.push('-'.repeat(columns), ...wrap(clean('slip · watch-only · not a receipt'), columns));
 
-  const bytes: number[] = [...ESCPOS_INIT, 0x1b, 0x74, ESCPOS_CODE_PAGE];
+  const bytes: number[] = [...ESCPOS_INIT, 0x1b, 0x74, codePageOf(opts)];
   bytes.push(0x1b, 0x61, 0x01);
   for (const line of heading) bytes.push(...encode(line), 0x0a);
   bytes.push(0x1b, 0x61, 0x00);
   for (const line of body) bytes.push(...encode(line), 0x0a);
   bytes.push(0x0a, 0x0a);
-  if (opts.cut !== false) bytes.push(...ESCPOS_CUT_PARTIAL);
-  return Uint8Array.from(bytes);
+  const withQr = escposQr(bytes, opts.qrText ?? '');
+  if (opts.cut !== false) withQr.push(...ESCPOS_CUT_PARTIAL);
+  return Uint8Array.from(withQr);
 }
 
 interface TestBlock {
@@ -465,7 +492,17 @@ function testBlock(settings: ShopSettings, opts: EscposOptions, copy: number): T
     '='.repeat(columns),
     ...field('Date', clean(localStamp(new Date().toISOString(), opts.timeZone)), columns),
     ...field('Columns', String(columns), columns),
-    ...field('Page', asciiOnly ? 'ASCII only' : 'WPC1252 (16)', columns),
+    ...field(
+      'Page',
+      asciiOnly
+        ? 'ASCII only'
+        : opts.codePage === 0
+          ? 'CP437 (0)'
+          : opts.codePage === 2
+            ? 'CP850 (2)'
+            : 'WPC1252 (16)',
+      columns,
+    ),
     ...field('Cut', opts.cut === false ? 'off' : 'partial', columns),
     ...field('Copies', String(copies), columns),
     '-'.repeat(columns),
@@ -506,7 +543,7 @@ export function escposTestSlip(
   for (let copy = 0; copy < copies; copy += 1) {
     const { heading, body } = testBlock(settings, opts, copy);
     bytes.push(...ESCPOS_INIT);
-    bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE);
+    bytes.push(0x1b, 0x74, codePageOf(opts));
     bytes.push(0x1b, 0x61, 0x01);
     for (const line of heading) bytes.push(...encode(line), 0x0a);
     bytes.push(0x1b, 0x61, 0x00);

@@ -366,21 +366,31 @@ export default function Backup() {
                 <span className="font-mono">
                   {entry.at.slice(0, 16).replace('T', ' ')} · {(entry.bytes / 1024).toFixed(1)} KB
                 </span>
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={() => {
-                    const blob = new Blob([entry.text], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = entry.filename;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                >
-                  Download
-                </button>
+                <span className="flex gap-2">
+                  <button
+                    type="button"
+                    className="chip"
+                    onClick={() => void inspectFile(new File([entry.text], entry.filename, { type: 'application/json' }))}
+                    data-ring-restore
+                  >
+                    Use to restore
+                  </button>
+                  <button
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      const blob = new Blob([entry.text], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = entry.filename;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    Download
+                  </button>
+                </span>
               </li>
             ))}
           </ul>

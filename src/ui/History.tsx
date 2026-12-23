@@ -49,8 +49,9 @@ import InfoVideo from './InfoVideo';
 import Blocker from './Blocker';
 import { store as appStore } from '../core/storage';
 import { logAudit, readAudit } from '../core/audit';
-import { isDayLocked, lockDay, unlockDay } from '../core/day-lock';
+import { isDayLocked, lockDay, lockDaysBefore, unlockDay } from '../core/day-lock';
 import { verifyPin } from '../core/lock';
+import { isCashierMode } from '../core/roles';
 
 const COIN_WORD = { btc: 'Bitcoin', ltc: 'Litecoin' } as const;
 
@@ -75,7 +76,7 @@ export default function History() {
   const settings = loadSettings(appStore()).settings;
   const [thermalNote, setThermalNote] = useState<string | null>(null);
   /** A drawer sheet for the day close: same numbers as the A4, in 24/32/48 columns. */
-  function dayThermalBytes() {
+  function dayThermalBytes(title = 'DAY CLOSE') {
     const lines: string[] = [`Day: ${date}`, `Sales: ${close.count}`];
     for (const c of close.coins) {
       const t = close.byCoin[c];
@@ -85,7 +86,7 @@ export default function History() {
       lines.push(`  refunded: ${formatCoinAmount(t.refundedAtoms, c)}`);
     }
     lines.push(`Cancelled (not takings): ${close.cancelledCount}`);
-    return escposSummary(settings, `DAY CLOSE — ${date}`, lines, {
+    return escposSummary(settings, `${title} — ${date}`, lines, {
       columns: settings.escposColumns,
       asciiOnly: settings.escposAsciiOnly,
       cut: settings.escposCut,
@@ -101,6 +102,17 @@ export default function History() {
     a.click();
     URL.revokeObjectURL(url);
     setThermalNote('Day close saved for a thermal printer — not a receipt.');
+  }
+  function saveXReport() {
+    if (close.count === 0) return;
+    const bytes = dayThermalBytes('MID-DAY X');
+    const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `slip-x-report-${date}.bin`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setThermalNote('Mid-day X report saved for a thermal printer — not a receipt.');
   }
   async function printDayThermal() {
     if (close.count === 0) return;
@@ -190,6 +202,10 @@ export default function History() {
     backupCurrent &&
     backupConfirmed === fingerprint;
   async function confirmClose() {
+    if (isCashierMode()) {
+      setNote({ kind: 'warn', text: 'Cashier mode is on. The owner switches back in Settings before closing the day.' });
+      return;
+    }
     try {
       await ledger.transaction((draft) => {
         const latest = draft.load();
@@ -951,6 +967,15 @@ export default function History() {
         >
           Save thermal summary
         </button>
+        <button
+          type="button"
+          onClick={saveXReport}
+          aria-disabled={close.count === 0 || undefined}
+          className={`rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink${close.count === 0 ? ' v2-blocked' : ''}`}
+          data-x-report
+        >
+          Save mid-day X report
+        </button>
         {usbSerialSupported() && (
           <button
             type="button"
@@ -1004,6 +1029,24 @@ export default function History() {
                 data-day-lock
               >
                 Lock this day
+              </button>
+              <button
+                type="button"
+                className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-ink"
+                data-day-lock-before
+                onClick={() => {
+                  const n = lockDaysBefore(appStore(), date, days);
+                  setDayLocked(isDayLocked(appStore(), date));
+                  logAudit(appStore(), 'day-lock', `Locked ${n} earlier day${n === 1 ? '' : 's'} before ${date}.`);
+                  setAuditVersion((v) => v + 1);
+                  setLockNote(
+                    n > 0
+                      ? `Locked ${n} earlier day${n === 1 ? '' : 's'} before ${date}.`
+                      : `Every earlier day with sales was already locked.`,
+                  );
+                }}
+              >
+                Lock every earlier day
               </button>
               <span className="text-[11px] text-muted">
                 A curtain, not a vault: it stops rushed edits to a counted day.
@@ -1129,6 +1172,27 @@ export default function History() {
       ) : null}
       <details className="mt-3 text-[11px] text-muted" data-audit-log>
         <summary className="cursor-pointer">Recent changes on this device</summary>
+        <button
+          type="button"
+          className="chip mt-1"
+          data-audit-export
+          onClick={() => {
+            const rows = [
+              ['when', 'kind', 'what'],
+              ...readAudit(appStore()).map((entry) => [entry.at, entry.kind, entry.text]),
+            ]
+              .map((cells) => cells.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+              .join('\n');
+            const url = URL.createObjectURL(new Blob([rows], { type: 'text/csv' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'slip-activity.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          Download activity as CSV
+        </button>
         {(() => {
           const entries = readAudit(appStore()).slice(0, 25);
           if (entries.length === 0) {

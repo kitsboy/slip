@@ -46,6 +46,20 @@ export function unlockDay(store: Store, date: string): void {
   store.setItem(KEY, JSON.stringify(next));
 }
 
+/** Lock every listed day earlier than `date`. Returns how many were newly locked. */
+export function lockDaysBefore(store: Store, date: string, dates: readonly string[]): number {
+  const next = all(store);
+  let count = 0;
+  for (const day of dates) {
+    if (day < date && !next[day]) {
+      next[day] = { lockedAt: new Date().toISOString() };
+      count += 1;
+    }
+  }
+  if (count > 0) store.setItem(KEY, JSON.stringify(next));
+  return count;
+}
+
 export function lockedDayCount(store: Store): number {
   return Object.keys(all(store)).length;
 }

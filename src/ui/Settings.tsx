@@ -32,6 +32,7 @@ import { store as appStore, replaceShiftLog, replaceLedger } from '../core/stora
 import { createLedger } from '../core/ledger';
 import { itemsToCsv, parseItemsCsv } from '../core/catalog-csv';
 import { logAudit } from '../core/audit';
+import { isCashierMode, setCashierMode } from '../core/roles';
 import { persistState, recheckPersistence } from '../core/persist';
 import {
   hashPin,
@@ -59,6 +60,15 @@ export default function Settings() {
   const [businessName, setBusinessName] = useState(loaded.settings.businessName);
   const [currency, setCurrency] = useState(loaded.settings.currency);
   const [taxPercent, setTaxPercent] = useState(String(loaded.settings.taxBps / 100));
+  const [taxInclusive, setTaxInclusive] = useState(loaded.settings.taxInclusive);
+  const [codePage, setCodePage] = useState(
+    loaded.settings.escposCodePage === 0 ? 0 : loaded.settings.escposCodePage === 2 ? 2 : 16,
+  );
+  const [favourites, setFavourites] = useState<string[]>([...loaded.settings.favouriteItemIds]);
+  const [appendCsv, setAppendCsv] = useState(false);
+  const [cashier, setCashier] = useState(isCashierMode());
+  const [rolePin, setRolePin] = useState('');
+  const [roleNote, setRoleNote] = useState<string | null>(null);
   const [receiptFooter, setReceiptFooter] = useState(loaded.settings.receiptFooter);
   const [explorerUrl, setExplorerUrl] = useState(loaded.settings.explorerUrl);
   const [rateEndpoint, setRateEndpoint] = useState(loaded.settings.rateEndpoint);
@@ -103,6 +113,7 @@ export default function Settings() {
   const [persist, setPersist] = useState(() => persistState(appStore()));
   const [csvText, setCsvText] = useState('');
   const [csvNote, setCsvNote] = useState<string | null>(null);
+  const [menuVersion, setMenuVersion] = useState(0);
   function exportMenuCsv() {
     const items = createLedger(store).load().items;
     const csv = itemsToCsv(items);
@@ -122,27 +133,36 @@ export default function Settings() {
     const ledger = createLedger(store);
     const stamp = Date.now();
     await ledger.transaction((draft) => {
-      draft.replaceItems(
-        parsed.items.map((item, index) => ({
-          ...item,
-          id: `csv-${stamp}-${index}`,
-          sort: index,
-          active: item.active !== false,
-        })),
-      );
+      const existing = appendCsv ? draft.load().items : [];
+      const next = parsed.items.map((item, index) => ({
+        ...item,
+        id: `csv-${stamp}-${index}`,
+        sort: existing.length + index,
+        active: item.active !== false,
+      }));
+      draft.replaceItems([...existing, ...next]);
     });
-    setCsvNote(`Imported ${parsed.items.length} item${parsed.items.length === 1 ? '' : 's'}. The menu on Sell is replaced.`);
+    setCsvNote(
+      `Imported ${parsed.items.length} item${parsed.items.length === 1 ? '' : 's'}${appendCsv ? ' and kept the old menu' : '. The menu on Sell is replaced'}.`,
+    );
+    setMenuVersion((v) => v + 1);
     window.dispatchEvent(new Event('slip:data-changed'));
   }
 
   function save(
     pin: { pinSalt?: string | null; pinHash?: string | null; lockAfterMinutes?: number } = {},
   ) {
+    if (isCashierMode()) {
+      setNote({ kind: 'warn', text: 'Cashier mode is on. Leave it with the owner PIN before changing settings.' });
+      return;
+    }
     const { settings, warnings } = sanitizeSettings({
       businessName,
       currency,
       taxBps: Math.round(Number(taxPercent || '0') * 100),
-      taxInclusive: loaded.settings.taxInclusive,
+      taxInclusive,
+      escposCodePage: codePage,
+      favouriteItemIds: favourites,
       tipPresetsBps: loaded.settings.tipPresetsBps,
       receiptFooter,
       explorerUrl,
@@ -248,7 +268,9 @@ export default function Settings() {
         businessName,
         currency,
         taxBps: Math.round(Number(taxPercent || '0') * 100),
-        taxInclusive: loaded.settings.taxInclusive,
+        taxInclusive,
+        escposCodePage: codePage,
+        favouriteItemIds: favourites,
         tipPresetsBps: loaded.settings.tipPresetsBps,
         receiptFooter,
         explorerUrl,
@@ -264,7 +286,13 @@ export default function Settings() {
       }).settings,
     ) !== JSON.stringify(loaded.settings);
 
-  const testOptions = { columns: escposColumns, asciiOnly: escposAsciiOnly, cut: escposCut, copies: escposCopies };
+  const testOptions = {
+    columns: escposColumns,
+    asciiOnly: escposAsciiOnly,
+    cut: escposCut,
+    copies: escposCopies,
+    codePage,
+  };
   const buildTestSlip = () => escposTestSlip({ ...loaded.settings, businessName }, testOptions);
 
   function saveTestSlip() {
@@ -293,10 +321,61 @@ export default function Settings() {
 
   const usbPrinting = usbSerialSupported();
 
+  async function toggleCashierMode() {
+    if (pinSalt && pinHash) {
+      const ok = await verifyPin(rolePin, pinSalt, pinHash);
+      if (!ok) {
+        setRoleNote('That PIN did not match. The role stays as it is.');
+        return;
+      }
+    }
+    const next = !cashier;
+    setCashierMode(next);
+    setCashier(next);
+    setRolePin('');
+    setRoleNote(next ? 'Cashier mode is on in this tab.' : 'Owner mode is back.');
+    logAudit(store, 'role', next ? 'Switched the counter to cashier mode.' : 'Switched the counter back to owner mode.');
+  }
+
   return (
     <section className="mt-6 panel" data-panel="settings" id="settings">
       <p className="eyebrow">Your shop</p>
       <h2 className="panel-title mt-1">Settings</h2>
+      <div className="mt-2 rounded-lg border border-line p-3 text-xs" data-cashier-mode>
+        <p className="text-muted">
+          {cashier
+            ? 'Cashier mode is on: selling and refunds work, Settings and closing the day are closed. Leaving needs the owner PIN.'
+            : 'Owner mode. Switch the counter to cashier mode while someone else is on the till.'}
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {pinSalt && pinHash ? (
+            <label className="text-[11px] text-muted" htmlFor="st-role-pin">
+              Till PIN
+              <input
+                id="st-role-pin"
+                type="password"
+                inputMode="numeric"
+                value={rolePin}
+                onChange={(e) => setRolePin(e.target.value)}
+                className="ml-1 w-24 rounded border border-line bg-transparent px-1 py-0.5"
+                data-role-pin
+              />
+            </label>
+          ) : null}
+          <button type="button" className="btn btn-secondary text-xs" onClick={() => void toggleCashierMode()} data-role-toggle>
+            {cashier ? 'Back to owner mode' : 'Switch to cashier mode'}
+          </button>
+        </div>
+        {roleNote && (
+          <p className="mt-1 text-[11px] text-muted" role="status" data-role-note>
+            {roleNote}
+          </p>
+        )}
+        <p className="mt-1 text-[11px] text-muted">
+          A session flag in this tab, not an account: closing the tab forgets it, and it stops a
+          busy hand rather than a determined one.
+        </p>
+      </div>
 
       {/* Two choices that matter more than they look: the screen is read at arm's length, often by
           tired eyes, and a POS that only fits young eyesight gets zoomed and then looks broken. */}
@@ -362,6 +441,15 @@ export default function Settings() {
             inputMode="decimal"
             className={c5}
           />
+        </label>
+        <label className="flex items-center gap-2 text-xs text-muted" htmlFor="st-tax-inclusive">
+          <input
+            id="st-tax-inclusive"
+            type="checkbox"
+            checked={taxInclusive}
+            onChange={(e) => setTaxInclusive(e.target.checked)}
+          />
+          Tax is already included in my prices
         </label>
         <label className="block" htmlFor="st-footer">
           <span className="eyebrow">Receipt footer</span>
@@ -521,6 +609,18 @@ export default function Settings() {
               />
               Two copies
             </label>
+            <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-escpos-codepage">
+              <select
+                id="st-escpos-codepage"
+                value={codePage}
+                onChange={(e) => setCodePage(Number(e.target.value))}
+                className="rounded border border-line bg-transparent px-1 py-0.5 text-[11px]"
+              >
+                <option value={16}>WPC1252</option>
+                <option value={0}>CP437</option>
+                <option value={2}>CP850</option>
+              </select>
+              Page</label>
             <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-escpos-drawer">
               <input
                 id="st-escpos-drawer"
@@ -919,6 +1019,15 @@ export default function Settings() {
           <button type="button" onClick={() => void importMenuCsv()} className="btn btn-primary text-xs" data-menu-import>
             Import this menu
           </button>
+          <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-menu-append">
+            <input
+              id="st-menu-append"
+              type="checkbox"
+              checked={appendCsv}
+              onChange={(e) => setAppendCsv(e.target.checked)}
+            />
+            Add to the existing menu instead of replacing it
+          </label>
         </div>
         <label className="mt-2 block text-[11px] text-muted" htmlFor="st-menu-csv">
           Menu CSV
@@ -937,6 +1046,39 @@ export default function Settings() {
             {csvNote}
           </p>
         )}
+        <div className="mt-2" data-favourite-picker key={menuVersion}>
+          <p className="text-[11px] text-muted">
+            Pin up to 8 items as Favourites at the top of Sell (save settings after ticking):
+          </p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            {createLedger(store)
+              .load()
+              .items.filter((item) => item.active !== false)
+              .map((item) => {
+                const on = favourites.includes(item.id);
+                return (
+                  <label key={item.id} className="flex items-center gap-1 text-[11px] text-muted">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={!on && favourites.length >= 8}
+                      onChange={(e) =>
+                        setFavourites((prev) =>
+                          e.target.checked
+                            ? prev.length < 8
+                              ? [...prev, item.id]
+                              : prev
+                            : prev.filter((id) => id !== item.id),
+                        )
+                      }
+                    />
+                    {item.emoji ? `${item.emoji} ` : ''}
+                    {item.name}
+                  </label>
+                );
+              })}
+          </div>
+        </div>
       </details>
 
       <hr className="divider my-5" />

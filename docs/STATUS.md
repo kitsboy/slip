@@ -60,6 +60,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `report-range` | yes | yes |
 | `requests` | yes | yes |
 | `resume-sale` | yes | yes |
+| `roles` | yes | yes |
 | `save-state` | yes | yes |
 | `scanner` | yes | yes |
 | `selftest` | yes | yes |
@@ -78,12 +79,13 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 
 Every core module has a runtime import path.
 
-## Browser suites on disk (48)
+## Browser suites on disk (49)
 
 - `tests/e2e/a11y.mjs`
 - `tests/e2e/assist.mjs`
 - `tests/e2e/batch20.mjs`
 - `tests/e2e/boot-fallback.mjs`
+- `tests/e2e/care.mjs`
 - `tests/e2e/console-check.mjs`
 - `tests/e2e/customer-copy.mjs`
 - `tests/e2e/demo.mjs`

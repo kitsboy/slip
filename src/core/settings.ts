@@ -87,6 +87,10 @@ export interface ShopSettings {
   readonly escposDrawer: boolean;
   /** Send a paid sale to a chosen USB printer by itself, with no tap. Off by default. */
   readonly usbPrintWhenPaid: boolean;
+  /** ESC t code page: 16 = WPC1252, 0 = CP437, 2 = CP850. */
+  readonly escposCodePage: number;
+  /** Up to eight catalogue item ids pinned to the top of Sell for one-tap adding. */
+  readonly favouriteItemIds: string[];
 }
 
 export interface AssistOptions {
@@ -216,6 +220,8 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   escposCopies: 1,
   escposDrawer: false,
   usbPrintWhenPaid: false,
+  escposCodePage: 16,
+  favouriteItemIds: [],
 };
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -392,6 +398,10 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
       escposCopies: input.escposCopies === 2 ? 2 : 1,
       escposDrawer: input.escposDrawer === true,
       usbPrintWhenPaid: input.usbPrintWhenPaid === true,
+      escposCodePage: input.escposCodePage === 0 ? 0 : input.escposCodePage === 2 ? 2 : 16,
+      favouriteItemIds: Array.isArray(input.favouriteItemIds)
+        ? input.favouriteItemIds.filter((id): id is string => typeof id === 'string').slice(0, 8)
+        : [],
     },
     warnings,
   };
