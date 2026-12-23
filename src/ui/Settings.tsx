@@ -29,6 +29,9 @@ import { buildLabel } from '../core/buildinfo';
 import { createRepository, STORAGE_KEY } from '../core/accounts';
 import { SETTINGS_KEY } from '../core/settings';
 import { store as appStore, replaceShiftLog, replaceLedger } from '../core/storage';
+import { createLedger } from '../core/ledger';
+import { itemsToCsv, parseItemsCsv } from '../core/catalog-csv';
+import { logAudit } from '../core/audit';
 import { persistState, recheckPersistence } from '../core/persist';
 import {
   hashPin,
@@ -73,6 +76,8 @@ export default function Settings() {
   const [escposAsciiOnly, setEscposAsciiOnly] = useState(loaded.settings.escposAsciiOnly);
   const [escposCut, setEscposCut] = useState(loaded.settings.escposCut);
   const [escposCopies, setEscposCopies] = useState(loaded.settings.escposCopies === 2 ? 2 : 1);
+  const [escposDrawer, setEscposDrawer] = useState(loaded.settings.escposDrawer);
+  const [usbPrintWhenPaid, setUsbPrintWhenPaid] = useState(loaded.settings.usbPrintWhenPaid);
   const [printerNote, setPrinterNote] = useState<string | null>(null);
   const [staff, setStaff] = useState<{ name: string; walletId: string }[]>([
     ...loaded.settings.staff,
@@ -96,6 +101,39 @@ export default function Settings() {
   const [pinCurrent, setPinCurrent] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
   const [persist, setPersist] = useState(() => persistState(appStore()));
+  const [csvText, setCsvText] = useState('');
+  const [csvNote, setCsvNote] = useState<string | null>(null);
+  function exportMenuCsv() {
+    const items = createLedger(store).load().items;
+    const csv = itemsToCsv(items);
+    setCsvText(csv);
+    setCsvNote(`Exported ${items.length} item${items.length === 1 ? '' : 's'}. Copy this table or edit it below.`);
+  }
+  async function importMenuCsv() {
+    const parsed = parseItemsCsv(csvText);
+    if (parsed.errors.length > 0) {
+      setCsvNote(`Line ${parsed.errors[0]!.line}: ${parsed.errors[0]!.text}`);
+      return;
+    }
+    if (parsed.items.length === 0) {
+      setCsvNote('No item rows found.');
+      return;
+    }
+    const ledger = createLedger(store);
+    const stamp = Date.now();
+    await ledger.transaction((draft) => {
+      draft.replaceItems(
+        parsed.items.map((item, index) => ({
+          ...item,
+          id: `csv-${stamp}-${index}`,
+          sort: index,
+          active: item.active !== false,
+        })),
+      );
+    });
+    setCsvNote(`Imported ${parsed.items.length} item${parsed.items.length === 1 ? '' : 's'}. The menu on Sell is replaced.`);
+    window.dispatchEvent(new Event('slip:data-changed'));
+  }
 
   function save(
     pin: { pinSalt?: string | null; pinHash?: string | null; lockAfterMinutes?: number } = {},
@@ -115,6 +153,8 @@ export default function Settings() {
       escposAsciiOnly,
       escposCut,
       escposCopies,
+      escposDrawer,
+      usbPrintWhenPaid,
       staff,
       assist,
       signature,
@@ -128,6 +168,7 @@ export default function Settings() {
     });
 
     saveSettings(store, settings);
+    logAudit(store, 'settings', `Saved settings${settings.businessName ? ` for ${settings.businessName}` : ''}.`);
     // Other panels read settings once at mount; without this a merchant would have to reload the
     // page to feel a switch they just flicked.
     window.dispatchEvent(new Event('slip:settings-changed'));
@@ -479,6 +520,24 @@ export default function Settings() {
                 onChange={(e) => setEscposCopies(e.target.checked ? 2 : 1)}
               />
               Two copies
+            </label>
+            <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-escpos-drawer">
+              <input
+                id="st-escpos-drawer"
+                type="checkbox"
+                checked={escposDrawer}
+                onChange={(e) => setEscposDrawer(e.target.checked)}
+              />
+              Kick the cash drawer
+            </label>
+            <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-usb-print-when-paid">
+              <input
+                id="st-usb-print-when-paid"
+                type="checkbox"
+                checked={usbPrintWhenPaid}
+                onChange={(e) => setUsbPrintWhenPaid(e.target.checked)}
+              />
+              Print paid sales on USB by itself
             </label>
             <button
               type="button"
@@ -844,6 +903,41 @@ export default function Settings() {
           Ask again
         </button>
       </div>
+
+      <hr className="divider my-5" />
+
+      <details className="mb-4" data-menu-csv>
+        <summary className="cursor-pointer text-xs text-muted">Menu table — export or import items as CSV</summary>
+        <p className="mt-2 text-[11px] text-muted">
+          Columns: name, price, category, emoji, tax_percent, currency (FIAT or SATS). Price 12.50 means
+          twelve dollars and fifty cents; for SATS write whole sats. Importing replaces the whole menu.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" onClick={exportMenuCsv} className="btn btn-secondary text-xs">
+            Export my menu as CSV
+          </button>
+          <button type="button" onClick={() => void importMenuCsv()} className="btn btn-primary text-xs" data-menu-import>
+            Import this menu
+          </button>
+        </div>
+        <label className="mt-2 block text-[11px] text-muted" htmlFor="st-menu-csv">
+          Menu CSV
+          <textarea
+            id="st-menu-csv"
+            value={csvText}
+            onChange={(e) => setCsvText(e.target.value)}
+            rows={4}
+            placeholder="name,price,category,emoji,tax_percent,currency"
+            className="mt-1 w-full rounded-lg border border-line bg-bg p-2 font-mono text-xs outline-none focus:border-accent"
+            data-menu-csv-text
+          />
+        </label>
+        {csvNote && (
+          <p className="mt-1 text-[11px] text-muted" role="status" data-menu-csv-note>
+            {csvNote}
+          </p>
+        )}
+      </details>
 
       <hr className="divider my-5" />
 

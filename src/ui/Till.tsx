@@ -27,7 +27,7 @@ import { paymentGuidance } from '../core/selling-guidance';
 import { receiptLink } from '../core/digital-receipt';
 import { createLedger, type LedgerRepository } from '../core/ledger';
 import { toRow } from '../core/history';
-import { escposReceipt } from '../core/escpos';
+import { escposReceipt, ESCPOS_DRAWER_KICK } from '../core/escpos';
 import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import {
   applyStatus,
@@ -176,28 +176,49 @@ export default function Till() {
   }, [receipt, settings.printWhenPaid]);
   const [staffId, setStaffId] = useState<string>('');
   const [proof, setProof] = useState<ReceiptProof | null>(null);
+  const ledger = useMemo<LedgerRepository>(() => createLedger(appStore()), []);
   const [thermalNote, setThermalNote] = useState<string | null>(null);
-  async function printThermalReceipt() {
+  const printedThermal = useRef<Set<string>>(new Set());
+  const autoUsbPrinted = useRef<string | null>(null);
+  const printThermalReceipt = useCallback(async () => {
     if (!receipt) return;
     if (!usbSerialSupported()) {
       setThermalNote('This browser cannot open a USB printer. Use Print receipt instead.');
       return;
     }
     try {
-      const row = toRow(receipt, ledger.load().refunds, coinOf(receipt.walletId));
-      const bytes = escposReceipt(row, settings, {
+      const receiptCoin = wallets.find((w) => w.id === receipt.walletId)?.coin ?? 'btc';
+      const row = toRow(receipt, ledger.load().refunds, receiptCoin);
+      const reprint = printedThermal.current.has(receipt.id);
+      const receiptBytes = escposReceipt(row, settings, {
         columns: settings.escposColumns,
         asciiOnly: settings.escposAsciiOnly,
         cut: settings.escposCut,
         copies: settings.escposCopies,
+        reprint,
       });
+      const bytes = settings.escposDrawer
+        ? Uint8Array.from([...receiptBytes, ...ESCPOS_DRAWER_KICK])
+        : receiptBytes;
       setThermalNote('Sending to the USB printer…');
       await sendEscposBytes(bytes);
-      setThermalNote('Receipt sent over USB. Check the paper.');
+      printedThermal.current.add(receipt.id);
+      setThermalNote(
+        reprint
+          ? 'Reprint sent over USB — headed REPRINT. Check the paper.'
+          : 'Receipt sent over USB. Check the paper.',
+      );
     } catch (e) {
       setThermalNote(e instanceof Error ? `USB printing stopped: ${e.message}` : 'USB printing stopped.');
     }
-  }
+  }, [receipt, ledger, settings, wallets]);
+  // "Print paid sales on USB by itself" — only on a browser that can reach the printer, never a rehearsal.
+  useEffect(() => {
+    if (!receipt || !settings.usbPrintWhenPaid || !usbSerialSupported()) return;
+    if (receipt.note === 'rehearsal' || autoUsbPrinted.current === receipt.id) return;
+    autoUsbPrinted.current = receipt.id;
+    void printThermalReceipt();
+  }, [receipt, settings.usbPrintWhenPaid, printThermalReceipt]);
   /** A split sale's second leg: its own address, its own QR, its own status. */
   const [leg2, setLeg2] = useState<Invoice | null>(null);
   const [bigLeg, setBigLeg] = useState<1 | 2 | null>(null);
@@ -232,7 +253,6 @@ export default function Till() {
   const poller = useRef<number | null>(null);
   const focusSearch = useRef(false);
 
-  const ledger = useMemo<LedgerRepository>(() => createLedger(appStore()), []);
   // Up to six things this shop sold recently, one tap each — no search while a queue waits.
   const recentItems = useMemo(() => {
     const seen: string[] = [];

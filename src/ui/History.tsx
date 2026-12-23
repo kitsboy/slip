@@ -48,6 +48,9 @@ import Sheet from './Sheet';
 import InfoVideo from './InfoVideo';
 import Blocker from './Blocker';
 import { store as appStore } from '../core/storage';
+import { logAudit, readAudit } from '../core/audit';
+import { isDayLocked, lockDay, unlockDay } from '../core/day-lock';
+import { verifyPin } from '../core/lock';
 
 const COIN_WORD = { btc: 'Bitcoin', ltc: 'Litecoin' } as const;
 
@@ -116,6 +119,37 @@ export default function History() {
   const [version, setVersion] = useState(0);
   const todayIso = today();
   const [date, setDate] = useState(todayIso);
+  const [dayLocked, setDayLocked] = useState(() => isDayLocked(appStore(), todayIso));
+  const [unlockPin, setUnlockPin] = useState('');
+  const [lockNote, setLockNote] = useState<string | null>(null);
+  const [auditVersion, setAuditVersion] = useState(0);
+  useEffect(() => {
+    setDayLocked(isDayLocked(appStore(), date));
+    setUnlockPin('');
+    setLockNote(null);
+  }, [date]);
+  function lockThisDay() {
+    lockDay(appStore(), date);
+    setDayLocked(true);
+    logAudit(appStore(), 'day-lock', `Locked the day ${date} after closing.`);
+    setAuditVersion((v) => v + 1);
+    setLockNote(`Day ${date} locked. Unlock it before changing anything on that day.`);
+  }
+  async function unlockThisDay() {
+    if (settings.pinHash && settings.pinSalt) {
+      const ok = await verifyPin(unlockPin, settings.pinSalt, settings.pinHash);
+      if (!ok) {
+        setLockNote('That PIN did not match. The day stays locked.');
+        return;
+      }
+    }
+    unlockDay(appStore(), date);
+    setDayLocked(false);
+    setUnlockPin('');
+    logAudit(appStore(), 'day-unlock', `Unlocked the day ${date}.`);
+    setAuditVersion((v) => v + 1);
+    setLockNote(`Day ${date} unlocked.`);
+  }
   /** What the last handoff did, in the merchant's words. Empty until they use it. */
   const [handoffNote, setHandoffNote] = useState('');
   /** The range the merchant wants a report for; starts as the day they are looking at. */
@@ -268,6 +302,10 @@ export default function History() {
   const invoiceFor = (row: SaleRow) => data.invoices.find((i) => i.id === row.id)!;
 
   function startRefund(row: SaleRow) {
+    if (isDayLocked(appStore(), row.at.slice(0, 10))) {
+      setNote({ kind: 'warn', text: `The day ${row.at.slice(0, 10)} is locked. Unlock it before recording a refund.` });
+      return;
+    }
     const remaining = invoiceFor(row).amountAtoms - refundedSoFar(data.refunds, row.id);
     setRefundAddr('');
     setRefunding(row);
@@ -280,6 +318,10 @@ export default function History() {
 
   async function saveRefund() {
     if (!refunding) return;
+    if (isDayLocked(appStore(), refunding.at.slice(0, 10))) {
+      setNote({ kind: 'warn', text: `The day ${refunding.at.slice(0, 10)} is locked. Unlock it before recording a refund.` });
+      return;
+    }
     const invoice = invoiceFor(refunding);
     let value: bigint;
     try {
@@ -312,6 +354,12 @@ export default function History() {
       return;
     }
     setVersion((v) => v + 1);
+    logAudit(
+      appStore(),
+      'refund',
+      `Recorded a refund of ${value} sats for sale ${refunding.receiptNumber} (${METHOD_LABEL[method]}): ${reason.trim()}.`,
+    );
+    setAuditVersion((v) => v + 1);
     setRefunding(null);
     setNote({
       kind: 'ok',
@@ -376,6 +424,12 @@ export default function History() {
       setHandoffNote(
         `${said} ${files.length > 1 ? `${files.length} till files merged. ` : ''}Nothing from this phone was overwritten.`,
       );
+      logAudit(
+        appStore(),
+        'merge',
+        `Adopted ${files.length} day file${files.length === 1 ? '' : 's'} into the books: ${said}`,
+      );
+      setAuditVersion((v) => v + 1);
     } catch (e) {
       setHandoffNote(e instanceof Error ? e.message : 'that file could not be read');
     }
@@ -912,6 +966,56 @@ export default function History() {
             {thermalNote}
           </p>
         )}
+        <div className="mt-2 flex w-full flex-wrap items-center gap-2" data-day-lock-row>
+          {dayLocked ? (
+            <>
+              <span className="text-xs" data-day-locked>
+                This day is locked.
+              </span>
+              {settings.pinHash && settings.pinSalt ? (
+                <label className="text-[11px] text-muted" htmlFor="hs-unlock-pin">
+                  Till PIN
+                  <input
+                    id="hs-unlock-pin"
+                    type="password"
+                    inputMode="numeric"
+                    value={unlockPin}
+                    onChange={(e) => setUnlockPin(e.target.value)}
+                    className="ml-1 w-24 rounded border border-line bg-transparent px-1 py-0.5"
+                    data-day-unlock-pin
+                  />
+                </label>
+              ) : null}
+              <button
+                type="button"
+                className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-ink"
+                onClick={() => void unlockThisDay()}
+                data-day-unlock
+              >
+                Unlock this day
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-ink"
+                onClick={lockThisDay}
+                data-day-lock
+              >
+                Lock this day
+              </button>
+              <span className="text-[11px] text-muted">
+                A curtain, not a vault: it stops rushed edits to a counted day.
+              </span>
+            </>
+          )}
+          {lockNote && (
+            <span className="w-full text-xs text-muted" role="status" data-day-lock-note>
+              {lockNote}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={handOffDay}
@@ -1023,6 +1127,28 @@ export default function History() {
           {handoffNote}
         </p>
       ) : null}
+      <details className="mt-3 text-[11px] text-muted" data-audit-log>
+        <summary className="cursor-pointer">Recent changes on this device</summary>
+        {(() => {
+          const entries = readAudit(appStore()).slice(0, 25);
+          if (entries.length === 0) {
+            return <p className="mt-1">Nothing recorded yet. Refunds, locked days and restores will appear here.</p>;
+          }
+          return (
+            <ul className="mt-1 space-y-1" key={auditVersion}>
+              {entries.map((entry, i) => (
+                <li key={`${entry.at}-${i}`}>
+                  <span className="font-mono">{entry.at.slice(0, 16).replace('T', ' ')}</span> · {entry.text}
+                </li>
+              ))}
+            </ul>
+          );
+        })()}
+        <p className="mt-1">
+          A local memory aid, not tamper-proof evidence. The hash-chained shift log in Backups is the
+          integrity record.
+        </p>
+      </details>
       {rangeNote ? (
         <p className="mt-1 text-[11px] text-muted" role="status" data-range-note>
           {rangeNote}
@@ -1217,6 +1343,18 @@ export default function History() {
                 className={c3}
               />
             </label>
+            <div className="mt-1 flex flex-wrap gap-1.5" data-refund-reasons>
+              {['Wrong order', 'Damaged', 'Goodwill', 'Changed mind'].map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  className="chip"
+                  onClick={() => setReason(chip)}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
             {(() => {
               // The other half of a refund: not the record, the ask. slip has no keys and no customer
               // address, so it can only hand the merchant a link for their own wallet.

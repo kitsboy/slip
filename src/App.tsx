@@ -174,11 +174,13 @@ export default function App() {
     waiting: number;
     wallets: number;
     openAtoms: bigint | null;
+    openAt: string | null;
     sold: boolean;
   }>({
     waiting: 0,
     wallets: 0,
     openAtoms: null,
+    openAt: null,
     sold: false,
   });
   const [theme, setTheme] = useState<Theme>(() => {
@@ -215,9 +217,10 @@ export default function App() {
           sold: invoices.some((invoice) => invoice.status === 'complete'),
           // A sale that is still waiting is a customer standing there. It stays reachable.
           openAtoms: open ? open.amountAtoms : null,
+          openAt: open ? open.createdAt : null,
         });
       } catch {
-        setShellCounts({ waiting: 0, wallets: 0, openAtoms: null, sold: false });
+        setShellCounts({ waiting: 0, wallets: 0, openAtoms: null, openAt: null, sold: false });
       }
     };
     read();
@@ -568,7 +571,14 @@ export default function App() {
 
             {shellCounts.openAtoms !== null && activeSection !== 'sell' && (
               <a href="#till" data-open-sale className="v2-resume-sale">
-                A sale is still waiting · {formatSats(shellCounts.openAtoms)} · back to it
+                A sale is still waiting · {formatSats(shellCounts.openAtoms)}
+                {shellCounts.openAt
+                  ? (() => {
+                      const mins = Math.max(0, Math.floor((Date.now() - Date.parse(shellCounts.openAt)) / 60000));
+                      return mins < 1 ? ' · just now' : ` · ${mins} min ago`;
+                    })()
+                  : ''}
+                {' '}· back to it
               </a>
             )}
             <Group

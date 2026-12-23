@@ -30,6 +30,8 @@ import {
   recoverySaleSnapshot,
   store as appStore,
 } from '../core/storage';
+import { readBackupRing, rememberBackup } from '../core/backup-ring';
+import { logAudit } from '../core/audit';
 import { isWriteFailed, subscribeWriteState } from '../core/save-state';
 import { assembleBackupState, type BackupState } from '../core/backup-state';
 import { saveSettings } from '../core/settings';
@@ -46,6 +48,7 @@ export default function Backup() {
   const [log, setLog] = useState<ShiftLog | null>(null);
   const [verified, setVerified] = useState<{ ok: boolean; reason?: string } | null>(null);
   const [passphrase, setPassphrase] = useState('');
+  const [ring, setRing] = useState(() => readBackupRing(appStore()));
   const [busy, setBusy] = useState(false);
   const [preflight, setPreflight] = useState<number | null>(null);
   const generation = useRef(0);
@@ -142,6 +145,12 @@ export default function Backup() {
         recoveryWrites: snapshot.recovery,
       });
       const text = await createBackup(state, passphrase);
+      try {
+        rememberBackup(appStore(), text);
+        setRing(readBackupRing(appStore()));
+      } catch {
+        /* a full browser must not stop the download */
+      }
       const blob = new Blob([text], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -150,6 +159,7 @@ export default function Backup() {
       a.click();
       URL.revokeObjectURL(url);
       recordBackupTaken(appStore());
+      logAudit(appStore(), 'backup', `Made an encrypted backup (${(text.length / 1024).toFixed(1)} KB).`);
       if (!state.recoveryWrites) {
         try {
           appStore().setItem('slip.backup-books.v1', rawLedger ?? '');
@@ -259,6 +269,11 @@ export default function Backup() {
       // counters back but not the currency would quietly reprice every future sale.
       const hadSettings = state.settings !== undefined && state.settings !== null;
       if (hadSettings && state.settings) saveSettings(appStore(), state.settings);
+      logAudit(
+        appStore(),
+        'restore',
+        `Restored ${state.accounts.length} counter(s) from a backup made ${head.createdAt.slice(0, 10)}.`,
+      );
       setNote({
         kind: 'ok',
         text: `restored ${state.accounts.length} counter(s), ${state.pinHash ? 'the PIN' : 'no PIN'}${hadLedger ? ', the books' : ', no books in that file (older backup)'}${hadSettings ? ' and the shop settings' : ' — no shop settings in that file (older backup)'}${state.recoverySale || state.recoveryWrites ? ' — recovery notes are informational only; not automatically imported' : ''}, from a backup made ${head.createdAt.slice(0, 10)}.`,
@@ -336,6 +351,41 @@ export default function Backup() {
         )}
       </div>
 
+      {ring.length > 0 && (
+        <details className="mt-3 text-xs" data-backup-ring>
+          <summary className="cursor-pointer text-muted">
+            Saved encrypted copies on this device ({ring.length} of 7)
+          </summary>
+          <p className="mt-1 text-[11px] text-muted">
+            Still locked with the passphrase you chose. Kept here so a lost download is not the end of
+            it — a wiped phone loses these too, so keep a copy elsewhere.
+          </p>
+          <ul className="mt-1 space-y-1">
+            {ring.map((entry) => (
+              <li key={entry.at} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono">
+                  {entry.at.slice(0, 16).replace('T', ' ')} · {(entry.bytes / 1024).toFixed(1)} KB
+                </span>
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => {
+                    const blob = new Blob([entry.text], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = entry.filename;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                >
+                  Download
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <details className="mt-3" data-guided-recovery open><summary>Recover this device safely</summary>
         <ol><li>Keep a backup of this device first if you need its existing records.</li><li>Choose your encrypted .slip file, enter its original passphrase, then Test my backup — no changes.</li><li>Read the validation result before confirming replacement twice.</li></ol>
         <p>No file? Find your off-device copy; slip has no server copy. Forgotten passphrase? It cannot be reset. A wallet seed is not a slip backup — never paste seeds or private keys here.</p>

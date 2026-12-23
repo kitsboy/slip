@@ -83,6 +83,10 @@ export interface ShopSettings {
   readonly escposCut: boolean;
   /** 1 for one slip, 2 for a second copy headed COPY. */
   readonly escposCopies: number;
+  /** Kick the cash drawer wired to the printer after a thermal receipt. Off by default. */
+  readonly escposDrawer: boolean;
+  /** Send a paid sale to a chosen USB printer by itself, with no tap. Off by default. */
+  readonly usbPrintWhenPaid: boolean;
 }
 
 export interface AssistOptions {
@@ -210,6 +214,8 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   escposAsciiOnly: false,
   escposCut: true,
   escposCopies: 1,
+  escposDrawer: false,
+  usbPrintWhenPaid: false,
 };
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -384,6 +390,8 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
       escposAsciiOnly: input.escposAsciiOnly === true,
       escposCut: input.escposCut !== false,
       escposCopies: input.escposCopies === 2 ? 2 : 1,
+      escposDrawer: input.escposDrawer === true,
+      usbPrintWhenPaid: input.usbPrintWhenPaid === true,
     },
     warnings,
   };

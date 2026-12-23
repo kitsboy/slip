@@ -1,0 +1,106 @@
+/**
+ * Menu CSV — a shop's item list in and out as one plain table.
+ *
+ * Columns: name,price,category,emoji,tax_percent,currency. Price is a decimal in the chosen
+ * currency (12.50 dollars, or 1200 sats); it is converted to integer minor units, never a float
+ * in the ledger. Rows are checked by the same validator as any other item.
+ */
+
+import { validateItem, type CatalogItem, type CatalogItemInput } from './catalog';
+
+export interface CsvParseResult {
+  readonly items: CatalogItemInput[];
+  readonly errors: ReadonlyArray<{ line: number; text: string }>;
+}
+
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]!;
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      out.push(cur.trim());
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function quote(value: string): string {
+  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function itemsToCsv(items: readonly CatalogItem[]): string {
+  const header = 'name,price,category,emoji,tax_percent,currency';
+  const rows = items.map((item) => {
+    const currency = item.priceCurrency === 'SATS' ? 'SATS' : 'FIAT';
+    const price = currency === 'SATS' ? item.priceMinor.toString() : (Number(item.priceMinor) / 100).toFixed(2);
+    const tax = item.taxBps === undefined ? '' : (item.taxBps / 100).toFixed(2).replace(/\.00$/, '');
+    return [item.name, price, item.category, item.emoji ?? '', tax, currency].map(quote).join(',');
+  });
+  return [header, ...rows].join('\n');
+}
+
+export function parseItemsCsv(text: string): CsvParseResult {
+  const items: CatalogItemInput[] = [];
+  const errors: { line: number; text: string }[] = [];
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
+  if (lines.length === 0) return { items, errors: [{ line: 0, text: 'paste a header row and at least one item' }] };
+  for (let i = 0; i < lines.length; i += 1) {
+    const cells = splitCsvLine(lines[i]!);
+    const first = (cells[0] ?? '').toLowerCase();
+    if (i === 0 && first === 'name') continue;
+    const [name = '', priceText = '', category = '', emoji = '', taxText = '', currencyText = 'FIAT'] = cells;
+    if (!name) {
+      errors.push({ line: i + 1, text: 'name is empty' });
+      continue;
+    }
+    const currency = currencyText.toUpperCase() === 'SATS' ? 'SATS' : 'FIAT';
+    let priceMinor: bigint;
+    try {
+      if (!/^\d+(\.\d{1,2})?$/.test(priceText)) throw new Error('bad price');
+      priceMinor =
+        currency === 'SATS'
+          ? BigInt(priceText.split('.')[0] || '0')
+          : BigInt(priceText.split('.')[0] || '0') * 100n + BigInt((priceText.split('.')[1] || '').padEnd(2, '0'));
+    } catch {
+      errors.push({ line: i + 1, text: `price "${priceText}" is not a number like 12.50` });
+      continue;
+    }
+    let taxBps: number | undefined;
+    if (taxText !== '') {
+      const pct = Number(taxText);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+        errors.push({ line: i + 1, text: `tax "${taxText}" must be between 0 and 100` });
+        continue;
+      }
+      taxBps = Math.round(pct * 100);
+    }
+    const input: CatalogItemInput = {
+      name,
+      priceMinor,
+      priceCurrency: currency,
+      category: category || 'Menu',
+      active: true,
+      ...(emoji ? { emoji } : {}),
+      ...(taxBps !== undefined ? { taxBps } : {}),
+    };
+    const check = validateItem(input);
+    if (!check.ok) {
+      errors.push({ line: i + 1, text: check.error });
+      continue;
+    }
+    items.push(input);
+  }
+  if (items.length === 0 && errors.length === 0) errors.push({ line: 0, text: 'no item rows found' });
+  return { items, errors };
+}

@@ -11,16 +11,20 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `accounts` | yes | yes |
 | `addresses` | yes | yes |
 | `anchor` | yes | yes |
+| `audit` | yes | yes |
 | `awaiting` | yes | yes |
+| `backup-ring` | yes | yes |
 | `backup-schema` | yes | yes |
 | `backup-state` | yes | yes |
 | `backup` | yes | yes |
 | `brand` | yes | yes |
 | `buildinfo` | yes | **no test imports it** |
+| `catalog-csv` | yes | yes |
 | `catalog` | yes | yes |
 | `compare-stop` | yes | yes |
 | `currencies` | yes | yes |
 | `day-close` | yes | yes |
+| `day-lock` | yes | yes |
 | `day-sequence` | yes | yes |
 | `derive` | yes | yes |
 | `descriptors` | yes | yes |

@@ -66,6 +66,8 @@ export interface EscposOptions {
   readonly asciiOnly?: boolean;
   /** 1 for a normal slip, 2 to print the same slip twice (the second is headed COPY). */
   readonly copies?: number;
+  /** Second or later print of the same sale — headed REPRINT so it never looks like the first. */
+  readonly reprint?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -390,6 +392,7 @@ export function escposReceipt(
     bytes.push(0x1b, 0x74, ESCPOS_CODE_PAGE); // ESC t 16 — select WPC1252
 
     bytes.push(0x1b, 0x61, 0x01); // ESC a 1 — centre
+    if (opts.reprint) bytes.push(...encode('REPRINT — COPY'), 0x0a);
     if (copy === 1) bytes.push(...encode('COPY'), 0x0a);
     for (const line of heading) {
       bytes.push(...encode(line), 0x0a);
@@ -405,6 +408,9 @@ export function escposReceipt(
   }
   return Uint8Array.from(bytes);
 }
+
+/** ESC p 0 25 250 — kick the cash drawer wired to the printer's DK port. */
+export const ESCPOS_DRAWER_KICK: Uint8Array = Uint8Array.from([0x1b, 0x70, 0x00, 0x19, 0xfa]);
 
 /**
  * A short thermal sheet for something that is not a sale receipt — the day close, for the till
