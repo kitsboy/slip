@@ -18,7 +18,7 @@ for(const theme of ['dark','light']) for(const width of [320,390,768,1440]){
  check(name+' edit sale moves keyboard focus',await page.locator('#tl-cart').evaluate(e=>e===document.activeElement));
  await page.getByRole('button',{name:'Keypad',exact:true}).click();
  check(name+' keypad opens at every width',await page.getByRole('dialog').isVisible());await page.keyboard.press('Escape');
- await page.waitForFunction(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent?.trim()==='Keypad');return Boolean(b&&b===document.activeElement&&document.body.style.overflow!=='hidden');},null,{timeout:2000}).catch(()=>{});
+ await page.waitForFunction(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent?.trim()==='Keypad');return Boolean(b&&b===document.activeElement&&document.body.style.overflow!=='hidden');},null,{timeout:6000}).catch(()=>{});
  check(name+' Escape restores keypad opener and scrolling',await page.getByRole('button',{name:'Keypad',exact:true}).evaluate(e=>e===document.activeElement&&document.body.style.overflow!=='hidden'));
  await page.locator('.v2-find').scrollIntoViewIfNeeded();
  if(out)await page.screenshot({path:`${out}/${width}-sell-${theme}.png`,animations:'disabled'});

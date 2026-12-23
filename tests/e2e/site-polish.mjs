@@ -78,6 +78,11 @@ for (const theme of ['dark', 'light']) {
     await page.keyboard.press('Shift+Tab');
     check(`${theme}/${width}: sheet traps reverse Tab`, await dialog.getByRole('link', { name: 'Open Books', exact: true }).evaluate(el => el === document.activeElement));
     await page.keyboard.press('Escape');
+    await page.waitForFunction(
+      () => document.body.style.overflow !== 'hidden' && document.activeElement?.textContent?.trim() === 'Refunds',
+      null,
+      { timeout: 5000 },
+    ).catch(() => {});
     check(`${theme}/${width}: Escape restores opener and scrolling`, await opener.evaluate(el => el === document.activeElement && document.body.style.overflow !== 'hidden'));
     const explainUrl = new URL(base); explainUrl.searchParams.set('demo', '1'); explainUrl.searchParams.set('explain', '1');
     await page.goto(String(explainUrl));

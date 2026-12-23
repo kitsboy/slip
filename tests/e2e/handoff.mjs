@@ -61,7 +61,7 @@ await page.waitForFunction(() => /identical|nothing to adopt/i.test(document.que
 const same = (await page.locator('[data-handoff-note]').innerText()).trim();
 check('adopting what is already here says so', /identical|nothing to adopt/i.test(same), same);
 
-const rowsAfterSame = await page.locator('[data-panel="history"] li, [data-panel="history"] tr').count();
+const rowsAfterSame = await page.locator('[data-sale-row]').count();
 
 // A sale both phones describe differently must be reported and left alone.
 const tampered = {
@@ -82,7 +82,7 @@ await page.waitForFunction(
 );
 const conflicted = (await page.locator('[data-handoff-note]').innerText()).trim();
 check('a sale the two phones describe differently is reported, not merged', /differ between the two phones and were left alone/i.test(conflicted), conflicted);
-check('and the local books did not gain a row', (await page.locator('[data-panel="history"] li, [data-panel="history"] tr').count()) === rowsAfterSame);
+check('and the local books did not gain a row', (await page.locator('[data-sale-row]').count()) === rowsAfterSame);
 check('nothing on this path claims to be a sync', !/sync|synchronis/i.test(conflicted), conflicted);
 
 check('no runtime errors', errs.length === 0, errs.slice(0, 2).join(' | '));

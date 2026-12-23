@@ -44,6 +44,7 @@ const browser = await chromium.launch({ executablePath: chromePath(), args: ['--
   await dialog.locator('.v2-key').filter({ hasText: /^2$/ }).click();
   await page.keyboard.press('Enter');
   await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('#tl-custom')?.value === '12', null, { timeout: 5000 }).catch(() => {});
   check('Enter adds the typed amount and closes the keypad', (await page.locator('#tl-custom').inputValue()) === '12');
   check('the sale says the amount was added', /amount added/i.test(await page.locator('.v2-sale-status').innerText().catch(() => '')));
   await page.locator('body').click({ position: { x: 6, y: 6 } });

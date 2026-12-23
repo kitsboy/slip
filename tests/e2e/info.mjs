@@ -99,7 +99,7 @@ check('only the clip that was asked for was fetched', [...fetched].every((f) => 
 await hero.click();
 await dialog.waitFor({ state: 'visible', timeout: 10_000 });
 await page.keyboard.press('Escape');
-await page.waitForTimeout(200);
+await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 5000 }).catch(() => {});
 check('Escape closes the pop-up', (await page.locator('[role="dialog"]').count()) === 0);
 
 // --- the card icons open their own clip -------------------------------------
