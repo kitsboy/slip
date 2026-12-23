@@ -33,6 +33,11 @@ import { createLedger } from '../core/ledger';
 import { itemsToCsv, parseItemsCsv } from '../core/catalog-csv';
 import { logAudit } from '../core/audit';
 import { isCashierMode, setCashierMode } from '../core/roles';
+import { parseSettingsExport, settingsExportText } from '../core/settings-export';
+import { escapePrintHtml as escapeForPrint, priceListHtml, shelfLabelsHtml } from '../core/price-list';
+import { escposAlignment } from '../core/escpos';
+import { bluetoothSupported, sendEscposBluetooth } from '../core/escpos-bluetooth';
+import { openPrintable } from './print';
 import { persistState, recheckPersistence } from '../core/persist';
 import {
   hashPin,
@@ -66,6 +71,10 @@ export default function Settings() {
   );
   const [favourites, setFavourites] = useState<string[]>([...loaded.settings.favouriteItemIds]);
   const [appendCsv, setAppendCsv] = useState(false);
+  const [logoData, setLogoData] = useState(loaded.settings.logoDataUrl);
+  const [backupReminder, setBackupReminder] = useState(loaded.settings.backupReminder);
+  const [logoNote, setLogoNote] = useState<string | null>(null);
+  const [extrasNote, setExtrasNote] = useState<string | null>(null);
   const [cashier, setCashier] = useState(isCashierMode());
   const [rolePin, setRolePin] = useState('');
   const [roleNote, setRoleNote] = useState<string | null>(null);
@@ -163,6 +172,8 @@ export default function Settings() {
       taxInclusive,
       escposCodePage: codePage,
       favouriteItemIds: favourites,
+      logoDataUrl: logoData,
+      backupReminder,
       tipPresetsBps: loaded.settings.tipPresetsBps,
       receiptFooter,
       explorerUrl,
@@ -271,6 +282,8 @@ export default function Settings() {
         taxInclusive,
         escposCodePage: codePage,
         favouriteItemIds: favourites,
+        logoDataUrl: logoData,
+        backupReminder,
         tipPresetsBps: loaded.settings.tipPresetsBps,
         receiptFooter,
         explorerUrl,
@@ -406,6 +419,254 @@ export default function Settings() {
         </label>
       </div>
 
+      <div className="mt-4 grid gap-3 sm:grid-cols-2" data-logo-settings>
+        <label className="block text-xs text-muted" htmlFor="st-logo">
+          <span className="eyebrow">Shop logo</span>
+          <input
+            id="st-logo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="mt-1 block w-full text-xs"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (file.size > 28000) {
+                setLogoNote('That image is too large. Pick one under 28 KB — a simple black mark works best.');
+                return;
+              }
+              const reader = new FileReader();
+              reader.onload = () => {
+                const url = typeof reader.result === 'string' ? reader.result : '';
+                if (!/^data:image\/(png|jpeg|webp);base64,/.test(url) || url.length > 40000) {
+                  setLogoNote('Only PNG, JPEG or WebP under 28 KB can be printed.');
+                  return;
+                }
+                setLogoData(url);
+                setLogoNote('Logo loaded. Save settings to print it on thermal slips and A4 day sheets.');
+              };
+              reader.readAsDataURL(file);
+            }}
+          />
+        </label>
+        <div className="flex flex-col justify-end gap-1">
+          {logoData && (
+            <img src={logoData} alt="Shop logo preview" className="h-12 w-auto max-w-[180px] object-contain" />
+          )}
+          <div className="flex flex-wrap gap-2">
+            {logoData && (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  setLogoData('');
+                  setLogoNote('Logo removed. Save settings to apply.');
+                }}
+              >
+                Remove logo
+              </button>
+            )}
+            <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-backup-reminder">
+              <input
+                id="st-backup-reminder"
+                type="checkbox"
+                checked={backupReminder}
+                onChange={(e) => setBackupReminder(e.target.checked)}
+              />
+              Remind me at day close if no backup was made in 24 h
+            </label>
+          </div>
+          {logoNote && (
+            <p className="text-[11px] text-muted" role="status" data-logo-note>
+              {logoNote}
+            </p>
+          )}
+          <p className="text-[11px] text-muted">
+            Printed in black only, up to 256 dots wide. A simple dark mark reads best.
+          </p>
+        </div>
+      </div>
+
+      <hr className="divider my-4" />
+      <details className="text-xs" data-paper-extras>
+        <summary className="cursor-pointer font-medium">Paper, shop extras and settings file</summary>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="chip"
+            data-print-price-list
+            onClick={() => {
+              const items = createLedger(store).load().items;
+              if (!openPrintable(priceListHtml(items, loaded.settings), 'slip-price-list', 'width=900,height=1200')) {
+                setExtrasNote('Your browser blocked the price list window. Allow pop-ups for slip and try again.');
+              }
+            }}
+          >
+            Print price list
+          </button>
+          <button
+            type="button"
+            className="chip"
+            data-print-shelf-labels
+            onClick={() => {
+              const items = createLedger(store).load().items;
+              if (!openPrintable(shelfLabelsHtml(items, loaded.settings), 'slip-shelf-labels', 'width=900,height=1200')) {
+                setExtrasNote('Your browser blocked the shelf labels window. Allow pop-ups for slip and try again.');
+              }
+            }}
+          >
+            Print shelf labels
+          </button>
+          <button
+            type="button"
+            className="chip"
+            data-save-alignment
+            onClick={() => {
+              const bytes = escposAlignment(loaded.settings.escposColumns);
+              const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }));
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'slip-alignment-test.bin';
+              a.click();
+              URL.revokeObjectURL(url);
+              setExtrasNote('Alignment sheet saved for a thermal printer — not a sale.');
+            }}
+          >
+            Save alignment test
+          </button>
+          <button
+            type="button"
+            className="chip"
+            data-print-sign
+            onClick={() => {
+              const name = escapeForPrint(businessName || 'this shop');
+              const html = `<!doctype html><html><head><meta charset="utf-8"><title>Shop sign</title><style>
+@page { size: A4; margin: 18mm } body { font: 15px/1.5 system-ui, sans-serif; color: #000; background: #fff; margin: 0; text-align: center }
+.card { border: 3px solid #000; padding: 28mm 12mm; margin-bottom: 12mm } h1 { font-size: 46px; margin: 0 0 8px } p { font-size: 20px; margin: 6px 0 }
+.open { font-size: 72px; font-weight: 800; letter-spacing: .04em } .cut { border-top: 2px dashed #000; margin: 10mm 0 }
+</style></head><body>
+${logoData ? `<img src="${logoData}" alt="" style="height:64px;max-width:220px;object-fit:contain">` : ''}
+<div class="card"><h1>${name}</h1><div class="open">OPEN</div><p>Bitcoin and Lightning welcome here</p><p>Ask for the price in your currency — you pay exactly what the screen shows.</p></div>
+<div class="cut"></div>
+${logoData ? `<img src="${logoData}" alt="" style="height:52px;max-width:180px;object-fit:contain">` : ''}
+<div class="card"><h1>${name}</h1><div class="open">CLOSED</div><p>Back soon.</p></div>
+</body></html>`;
+              if (!openPrintable(html, 'slip-shop-sign', 'width=900,height=1200')) {
+                setExtrasNote('Your browser blocked the sign window. Allow pop-ups for slip and try again.');
+              }
+            }}
+          >
+            Print open / closed sign
+          </button>
+          <button
+            type="button"
+            className="chip"
+            data-print-standee
+            onClick={() => {
+              const name = escapeForPrint(businessName || 'this shop');
+              const html = `<!doctype html><html><head><meta charset="utf-8"><title>Pay here</title><style>
+@page { size: A4; margin: 16mm } body { font: 16px/1.5 system-ui, sans-serif; color: #000; background: #fff; margin: 0; text-align: center }
+.box { border: 2px solid #000; padding: 18mm 10mm } h1 { font-size: 34px; margin: 0 0 6px } .big { font-size: 60px; font-weight: 800; margin: 10px 0 } p { margin: 6px 0 }
+</style></head><body>${logoData ? `<img src="${logoData}" alt="" style="height:64px;max-width:220px;object-fit:contain;margin-bottom:8px">` : ''}<div class="box"><h1>${name}</h1><div class="big">PAY HERE</div><p>Bitcoin · Lightning · on-chain</p><p>The price is shown on the till screen. You pay straight into the shop's own wallet.</p><p>No account, no email, no app needed.</p></div></body></html>`;
+              if (!openPrintable(html, 'slip-standee', 'width=900,height=1200')) {
+                setExtrasNote('Your browser blocked the standee window. Allow pop-ups for slip and try again.');
+              }
+            }}
+          >
+            Print QR standee (place for till QR)
+          </button>
+          <button
+            type="button"
+            className="chip"
+            data-print-stamps
+            onClick={() => {
+              const name = escapeForPrint(businessName || 'this shop');
+              const stamps = Array.from({ length: 10 }, () => '<span class="stamp"></span>').join('');
+              const html = `<!doctype html><html><head><meta charset="utf-8"><title>Stamp cards</title><style>
+@page { size: A4; margin: 14mm } body { font: 14px/1.4 system-ui, sans-serif; color: #000; background: #fff; margin: 0 }
+.card { border: 1px solid #000; padding: 8mm; margin-bottom: 8mm; page-break-inside: avoid } h1 { font-size: 20px; margin: 0 0 4px }
+.stamps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5mm; margin: 6mm 0 } .stamp { border: 1.5px solid #000; border-radius: 50%; aspect-ratio: 1 }
+p { margin: 3px 0 } .small { font-size: 12px }
+</style></head><body>${[1, 2, 3].map(() => `<div class="card"><h1>${name} · stamp card</h1><p class="small">Ten visits, one on the house — the shop decides the free item. Keep this paper card.</p><div class="stamps">${stamps}</div><p class="small">A paper card, not an account. No phone number, no tracking.</p></div>`).join('')}</body></html>`;
+              if (!openPrintable(html, 'slip-stamp-cards', 'width=900,height=1200')) {
+                setExtrasNote('Your browser blocked the stamp card window. Allow pop-ups for slip and try again.');
+              }
+            }}
+          >
+            Print paper stamp cards
+          </button>
+          {bluetoothSupported() && (
+            <button
+              type="button"
+              className="chip"
+              data-bt-test
+              onClick={() => {
+                void (async () => {
+                  try {
+                    setExtrasNote('Choose the Bluetooth printer in the browser picker…');
+                    const nameSent = await sendEscposBluetooth(escposTestSlip({ ...loaded.settings, businessName }, testOptions));
+                    setExtrasNote(`Test slip sent to ${nameSent}. Check the paper.`);
+                  } catch (e) {
+                    setExtrasNote(e instanceof Error ? `Bluetooth printing stopped: ${e.message}` : 'Bluetooth printing stopped.');
+                  }
+                })();
+              }}
+            >
+              Send test slip over Bluetooth
+            </button>
+          )}
+          <button
+            type="button"
+            className="chip"
+            data-settings-export
+            onClick={() => {
+              const url = URL.createObjectURL(new Blob([settingsExportText(loaded.settings)], { type: 'application/json' }));
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'slip-settings.json';
+              a.click();
+              URL.revokeObjectURL(url);
+              setExtrasNote('Settings file saved. It contains shop settings only — no wallet keys, PIN or books.');
+            }}
+          >
+            Save settings file
+          </button>
+          <label className="chip cursor-pointer" htmlFor="st-settings-import">
+            Load a settings file
+            <input
+              id="st-settings-import"
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                void file.text().then((text) => {
+                  const parsed = parseSettingsExport(text);
+                  if (!parsed.ok) {
+                    setExtrasNote(parsed.error);
+                    return;
+                  }
+                  saveSettings(appStore(), parsed.settings);
+                  logAudit(appStore(), 'settings', 'Loaded shop settings from a settings file.');
+                  setExtrasNote('Settings file loaded. Close and reopen Settings to see every field refreshed.');
+                });
+              }}
+            />
+          </label>
+        </div>
+        {extrasNote && (
+          <p className="mt-1 text-[11px] text-muted" role="status" data-extras-note>
+            {extrasNote}
+          </p>
+        )}
+        <p className="mt-2 text-[11px] text-muted">
+          Network printer bridge: run <code>node scripts/print-bridge.mjs --printer 192.168.1.50 --token &lt;a-secret&gt;</code>{' '}
+          on a computer in the shop, then POST raw slip bytes to it with <code>Authorization: Bearer</code>. The
+          bridge is optional and never stores what it prints.
+        </p>
+      </details>
+
+      <hr className="divider my-4" />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="block" htmlFor="st-name">
           <span className="eyebrow">Shop name</span>

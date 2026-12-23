@@ -14,6 +14,8 @@ export interface CatalogItem {
   /** Tax rate in basis points for THIS item; omitted = use the shop default. */
   readonly taxBps?: number;
   readonly category: string;
+  /** Optional scannable code; a USB/Bluetooth wedge scanner typing into search matches it. */
+  readonly barcode?: string;
   readonly emoji?: string;
   readonly active: boolean;
   readonly sort: number;
@@ -117,6 +119,7 @@ export function validateItem(input: CatalogItemInput): { ok: true; item: Catalog
       priceCurrency: input.priceCurrency,
       category: input.category.trim() || 'Other',
       ...(input.emoji ? { emoji: input.emoji } : {}),
+      ...(input.barcode ? { barcode: input.barcode.trim() } : {}),
       ...(input.taxBps !== undefined ? { taxBps: input.taxBps } : {}),
       active: input.active ?? true,
       sort: Number.MAX_SAFE_INTEGER,
@@ -133,6 +136,9 @@ export function searchItems(items: readonly CatalogItem[], query: string): Catal
   const q = query.trim().toLowerCase();
   if (!q) return [...items];
   return items.filter(
-    (i) => i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q),
+    (i) =>
+      i.name.toLowerCase().includes(q) ||
+      i.category.toLowerCase().includes(q) ||
+      (i.barcode ? i.barcode.toLowerCase().includes(q) : false),
   );
 }

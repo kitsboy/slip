@@ -307,6 +307,16 @@ export function staffSummary(log: ShiftLog): StaffShift[] {
   return shifts;
 }
 
+/** Plain lines for a mid-shift handoff sheet: one row per staff shift, open shifts marked. */
+export function handoffSummaryLines(log: ShiftLog): string[] {
+  const shifts = staffSummary(log);
+  if (shifts.length === 0) return ['No shifts handed over yet.'];
+  return shifts.map((s) => {
+    const end = s.endedAt === null ? 'still open' : stampOf(s.endedAt);
+    return `${s.staff} · ${s.accountLabel} · ${stampOf(s.startedAt)} → ${end} · ${s.events} event${s.events === 1 ? '' : 's'}`;
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Day sheet
 // ---------------------------------------------------------------------------

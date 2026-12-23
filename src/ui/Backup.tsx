@@ -19,7 +19,9 @@ import {
 } from '../core/backup';
 import { testBackup } from '../core/test-backup';
 import ConfirmButton from './ConfirmButton';
-import { exportLogLines, staffSummary, verifyLog, type ShiftLog } from '../core/shifts';
+import { exportLogLines, handoffSummaryLines, staffSummary, verifyLog, type ShiftLog } from '../core/shifts';
+import { escposSummary } from '../core/escpos';
+import { loadSettings } from '../core/settings';
 import { LEDGER_KEY } from '../core/ledger';
 import {
   pendingWriteKeys,
@@ -539,6 +541,30 @@ export default function Backup() {
 
       <div className={c19}>
         <h3 className="text-sm font-semibold">Staff &amp; shift log</h3>
+        {log && (
+          <button
+            type="button"
+            className="chip"
+            data-handoff-sheet
+            onClick={() => {
+              const { settings } = loadSettings(appStore());
+              const body = handoffSummaryLines(log);
+              const bytes = escposSummary(settings, 'SHIFT HANDOFF', body, {
+                columns: settings.escposColumns,
+                asciiOnly: settings.escposAsciiOnly,
+                cut: settings.escposCut,
+              });
+              const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }));
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'slip-shift-handoff.bin';
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Save handoff sheet (thermal)
+          </button>
+        )}
         {verified && (
           <span className={`chip ${verified.ok ? 'chip-good' : 'border-bad text-bad'}`}>
             {verified.ok

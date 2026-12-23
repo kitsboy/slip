@@ -40,12 +40,12 @@ function quote(value: string): string {
 }
 
 export function itemsToCsv(items: readonly CatalogItem[]): string {
-  const header = 'name,price,category,emoji,tax_percent,currency';
+  const header = 'name,price,category,emoji,tax_percent,currency,barcode';
   const rows = items.map((item) => {
     const currency = item.priceCurrency === 'SATS' ? 'SATS' : 'FIAT';
     const price = currency === 'SATS' ? item.priceMinor.toString() : (Number(item.priceMinor) / 100).toFixed(2);
     const tax = item.taxBps === undefined ? '' : (item.taxBps / 100).toFixed(2).replace(/\.00$/, '');
-    return [item.name, price, item.category, item.emoji ?? '', tax, currency].map(quote).join(',');
+    return [item.name, price, item.category, item.emoji ?? '', tax, currency, item.barcode ?? ''].map(quote).join(',');
   });
   return [header, ...rows].join('\n');
 }
@@ -59,7 +59,7 @@ export function parseItemsCsv(text: string): CsvParseResult {
     const cells = splitCsvLine(lines[i]!);
     const first = (cells[0] ?? '').toLowerCase();
     if (i === 0 && first === 'name') continue;
-    const [name = '', priceText = '', category = '', emoji = '', taxText = '', currencyText = 'FIAT'] = cells;
+    const [name = '', priceText = '', category = '', emoji = '', taxText = '', currencyText = 'FIAT', barcode = ''] = cells;
     if (!name) {
       errors.push({ line: i + 1, text: 'name is empty' });
       continue;
@@ -92,6 +92,7 @@ export function parseItemsCsv(text: string): CsvParseResult {
       category: category || 'Menu',
       active: true,
       ...(emoji ? { emoji } : {}),
+      ...(barcode ? { barcode } : {}),
       ...(taxBps !== undefined ? { taxBps } : {}),
     };
     const check = validateItem(input);

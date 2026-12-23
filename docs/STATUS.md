@@ -30,11 +30,13 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `descriptors` | yes | yes |
 | `digit-guard` | yes | yes |
 | `digital-receipt` | yes | yes |
+| `escpos-bluetooth` | yes | **no test imports it** |
 | `escpos-serial` | yes | yes |
 | `escpos` | yes | yes |
 | `explain` | yes | yes |
 | `fedi` | yes | yes |
 | `findsale` | yes | yes |
+| `float` | yes | yes |
 | `freshness` | yes | yes |
 | `handoff` | yes | yes |
 | `handover` | yes | yes |
@@ -44,6 +46,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `ledger` | yes | yes |
 | `letter` | yes | yes |
 | `lock` | yes | **no test imports it** |
+| `logo` | yes | yes |
 | `money` | yes | yes |
 | `net-count` | yes | yes |
 | `network` | yes | yes |
@@ -51,6 +54,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `pair` | yes | yes |
 | `persist` | yes | yes |
 | `pin` | yes | yes |
+| `price-list` | yes | yes |
 | `proof` | yes | yes |
 | `qr` | yes | yes |
 | `reconcile-run` | yes | yes |
@@ -65,6 +69,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `scanner` | yes | yes |
 | `selftest` | yes | yes |
 | `selling-guidance` | yes | yes |
+| `settings-export` | yes | yes |
 | `settings` | yes | yes |
 | `shift-store` | yes | yes |
 | `shifts` | yes | yes |
@@ -79,7 +84,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 
 Every core module has a runtime import path.
 
-## Browser suites on disk (49)
+## Browser suites on disk (51)
 
 - `tests/e2e/a11y.mjs`
 - `tests/e2e/assist.mjs`
@@ -102,7 +107,9 @@ Every core module has a runtime import path.
 - `tests/e2e/live-check.mjs`
 - `tests/e2e/lock.mjs`
 - `tests/e2e/market.mjs`
+- `tests/e2e/next20.mjs`
 - `tests/e2e/next8.mjs`
+- `tests/e2e/offline-timing.mjs`
 - `tests/e2e/offline.mjs`
 - `tests/e2e/onboarding.mjs`
 - `tests/e2e/ops.mjs`

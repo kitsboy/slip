@@ -38,7 +38,8 @@ import {
 import { refundRequest } from '../core/refund';
 import { rangeClose, rangeCsv, rollUpMonths, summaryCsv } from '../core/report-range';
 import { loadSettings } from '../core/settings';
-import { escposSummary } from '../core/escpos';
+import { escposReceipt, escposSummary } from '../core/escpos';
+import { floatVarianceMinor, parseMoneyToMinor, readFloat, saveFloat } from '../core/float';
 import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import { lastBackupAt } from '../core/backup';
 import { formatCoinAmount } from '../core/money';
@@ -52,6 +53,7 @@ import { logAudit, readAudit } from '../core/audit';
 import { isDayLocked, lockDay, lockDaysBefore, unlockDay } from '../core/day-lock';
 import { verifyPin } from '../core/lock';
 import { isCashierMode } from '../core/roles';
+import { readBackupRing } from '../core/backup-ring';
 
 const COIN_WORD = { btc: 'Bitcoin', ltc: 'Litecoin' } as const;
 
@@ -131,6 +133,17 @@ export default function History() {
   const [version, setVersion] = useState(0);
   const todayIso = today();
   const [date, setDate] = useState(todayIso);
+  const savedFloat = readFloat(appStore(), date);
+  const [floatOpening, setFloatOpening] = useState(
+    typeof savedFloat.openingMinor === 'number' ? (savedFloat.openingMinor / 100).toFixed(2) : '',
+  );
+  const [floatCounted, setFloatCounted] = useState(
+    typeof savedFloat.countedMinor === 'number' ? (savedFloat.countedMinor / 100).toFixed(2) : '',
+  );
+  const [floatExpected, setFloatExpected] = useState(
+    typeof savedFloat.expectedMinor === 'number' ? (savedFloat.expectedMinor / 100).toFixed(2) : '',
+  );
+  const [floatNote, setFloatNote] = useState<string | null>(null);
   const [dayLocked, setDayLocked] = useState(() => isDayLocked(appStore(), todayIso));
   const [unlockPin, setUnlockPin] = useState('');
   const [lockNote, setLockNote] = useState<string | null>(null);
@@ -644,7 +657,7 @@ export default function History() {
   .foot { margin-top: 22px; padding-top: 10px; border-top: 1px solid #000; font: 13px/1.5 ui-monospace, Menlo, monospace }
   .foot p { margin: 0 }
 </style>
-<div class="page"><div class="rule"></div><h1>${escapeHtml(settings.businessName || 'slip')}</h1>
+<div class="page"><div class="rule"></div>${settings.logoDataUrl ? `<img src="${settings.logoDataUrl}" alt="" style="height:52px;width:auto;max-width:220px;object-fit:contain;display:block;margin:0 0 8px">` : ''}<h1>${escapeHtml(settings.businessName || 'slip')}</h1>
 <div class="sub">${escapeHtml(report.title)}</div>
 <table>${totals}</table>${close.rows.length ? `<table class="sales"><tr class="head"><td class="c0">Time</td><td class="c1">Invoice</td><td class="c2">Net</td><td class="c3">Rail</td><td class="c4">Count</td></tr>${sales}</table>` : ''}
 <div class="foot"><p>Nothing here was rounded. A manual confirmation counts only because you said so.</p>
@@ -856,7 +869,103 @@ export default function History() {
           />{' '}
           I checked that a current encrypted backup finished downloading
         </label>
+        <div className="mt-3 border border-line rounded-lg p-3" data-float-box>
+          <h4 className="text-sm font-semibold">Cash float desk — {date}</h4>
+          <p className="text-xs text-muted">
+            Optional. Write down what was in the drawer at open, then count it at close. slip does the subtraction and
+            keeps the note on this device; it never counts coins for you.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            <label className="block text-xs text-muted" htmlFor="float-opening">
+              Opening float ({settings.currency})
+              <input
+                id="float-opening"
+                className="input mt-1 w-full"
+                inputMode="decimal"
+                value={floatOpening}
+                onChange={(e) => setFloatOpening(e.target.value)}
+                placeholder="0.00"
+              />
+            </label>
+            <label className="block text-xs text-muted" htmlFor="float-expected">
+              Expected cash ({settings.currency})
+              <input
+                id="float-expected"
+                className="input mt-1 w-full"
+                inputMode="decimal"
+                value={floatExpected}
+                onChange={(e) => setFloatExpected(e.target.value)}
+                placeholder="optional"
+              />
+            </label>
+            <label className="block text-xs text-muted" htmlFor="float-counted">
+              Counted cash ({settings.currency})
+              <input
+                id="float-counted"
+                className="input mt-1 w-full"
+                inputMode="decimal"
+                value={floatCounted}
+                onChange={(e) => setFloatCounted(e.target.value)}
+                placeholder="0.00"
+              />
+            </label>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="chip"
+              data-save-float
+              onClick={() => {
+                const parseOr = (text: string) => {
+                  if (text.trim() === '') return undefined;
+                  const minor = parseMoneyToMinor(text);
+                  return minor === null ? null : minor;
+                };
+                const opening = parseOr(floatOpening);
+                const expected = parseOr(floatExpected);
+                const counted = parseOr(floatCounted);
+                if (opening === null || expected === null || counted === null) {
+                  setFloatNote('Use plain amounts like 12.50 (two decimals at most).');
+                  return;
+                }
+                const entry = {
+                  ...(opening !== undefined ? { openingMinor: opening } : {}),
+                  ...(expected !== undefined ? { expectedMinor: expected } : {}),
+                  ...(counted !== undefined ? { countedMinor: counted } : {}),
+                };
+                saveFloat(appStore(), date, entry);
+                const variance = floatVarianceMinor(entry);
+                setFloatNote(
+                  variance === null
+                    ? 'Float note saved on this device.'
+                    : variance === 0
+                      ? 'Saved. Counted cash matches expected exactly.'
+                      : `Saved. Counted is ${variance > 0 ? 'over' : 'short'} by ${settings.currency} ${(Math.abs(variance) / 100).toFixed(2)}.`,
+                );
+              }}
+            >
+              Save float note
+            </button>
+            {floatNote && (
+              <span className="text-xs text-muted" role="status" data-float-note>
+                {floatNote}
+              </span>
+            )}
+          </div>
+        </div>
+
         {!backupCurrent && <p>Make a fresh backup of these records before confirming it.</p>}
+        {(() => {
+          if (!settings.backupReminder) return null;
+          const newest = readBackupRing(appStore())[0]?.at;
+          const old = !newest || Date.now() - new Date(newest).getTime() > 24 * 60 * 60 * 1000;
+          if (!old) return null;
+          return (
+            <p className="text-xs text-muted" role="status" data-backup-reminder>
+              No new encrypted backup on this device in the last 24 hours. Back up now keeps a copy in the backup ring.
+            </p>
+          );
+        })()}
         <p>
           Export and backup completion are confirmed by you, not verified by the browser.{' '}
           <a className="underline" href="#backup">
@@ -1348,11 +1457,36 @@ export default function History() {
                   <button
                     type="button"
                     onClick={() => startRefund(row)}
-                    className="mt-1 rounded border border-line px-2 text-xs text-muted hover:text-ink"
+                    className="mt-1 mr-2 rounded border border-line px-2 text-xs text-muted hover:text-ink"
                   >
                     refund
                   </button>
                 )}
+                <button
+                  type="button"
+                  data-reprint-slip
+                  onClick={() => {
+                    const bytes = escposReceipt(row, settings, {
+                      columns: settings.escposColumns,
+                      asciiOnly: settings.escposAsciiOnly,
+                      cut: settings.escposCut,
+                      copies: 1,
+                      reprint: true,
+                      tipLine: true,
+                    });
+                    const url = URL.createObjectURL(
+                      new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }),
+                    );
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `slip-reprint-${row.receiptNumber ?? row.id}.bin`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="mt-1 rounded border border-line px-2 text-xs text-muted hover:text-ink"
+                >
+                  reprint
+                </button>
               </li>
             ))}
           </ul>

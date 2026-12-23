@@ -28,6 +28,7 @@ import { receiptLink } from '../core/digital-receipt';
 import { createLedger, type LedgerRepository } from '../core/ledger';
 import { toRow } from '../core/history';
 import { escposReceipt, ESCPOS_DRAWER_KICK } from '../core/escpos';
+import { logoRasterFromDataUrl } from './logo-image';
 import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import {
   applyStatus,
@@ -190,12 +191,18 @@ export default function Till() {
       const receiptCoin = wallets.find((w) => w.id === receipt.walletId)?.coin ?? 'btc';
       const row = toRow(receipt, ledger.load().refunds, receiptCoin);
       const reprint = printedThermal.current.has(receipt.id);
+      const logo = settings.logoDataUrl
+        ? await logoRasterFromDataUrl(settings.logoDataUrl, 256).catch(() => null)
+        : null;
       const receiptBytes = escposReceipt(row, settings, {
         columns: settings.escposColumns,
         asciiOnly: settings.escposAsciiOnly,
         cut: settings.escposCut,
         copies: settings.escposCopies,
         reprint,
+        logo: logo ?? undefined,
+        tipLine: settings.escposCopies === 2,
+        qrText: `Receipt ${row.receiptNumber ?? row.id} | sale ${row.id} | slip.giveabit.io/#verify`,
       });
       const bytes = settings.escposDrawer
         ? Uint8Array.from([...receiptBytes, ...ESCPOS_DRAWER_KICK])
@@ -504,6 +511,7 @@ export default function Till() {
       unitMinor: l.item.priceMinor,
       priceCurrency: l.item.priceCurrency,
       quantity: BigInt(l.quantity),
+      ...(l.item.taxBps !== undefined ? { taxBps: l.item.taxBps } : {}),
     }));
     const customMinor = custom.trim() ? parseFiatSafe(custom, settings.currency) : null;
     if (custom.trim() && customMinor === null) return null;

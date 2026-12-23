@@ -270,6 +270,10 @@ export interface OrderLineInput {
   readonly priceCurrency: 'FIAT' | 'SATS';
   readonly quantity: bigint;
   readonly modifiersMinor?: bigint;
+  /** Per-item tax rate in basis points; omitted = the order's default rate. */
+  readonly taxBps?: number;
+  /** Per-item inclusivity; omitted = the order's default inclusivity. */
+  readonly taxInclusive?: boolean;
 }
 
 export interface TotalRequest {
@@ -298,6 +302,7 @@ export function computeTotals(req: TotalRequest): OrderTotals {
   if (req.lines.length === 0) fail('an order needs at least one line');
 
   let subtotal = 0n;
+  const lineGross: bigint[] = [];
   for (const line of req.lines) {
     if (line.quantity <= 0n) fail('line quantity must be positive');
     const unit =
@@ -309,16 +314,52 @@ export function computeTotals(req: TotalRequest): OrderTotals {
             return (line.unitMinor * req.rateMinorPerCoin!) / SATS_PER_COIN;
           })()
         : line.unitMinor;
-    subtotal += (unit + (line.modifiersMinor ?? 0n)) * line.quantity;
+    const gross = (unit + (line.modifiersMinor ?? 0n)) * line.quantity;
+    lineGross.push(gross);
+    subtotal += gross;
   }
 
   const afterDiscount = req.discount ? applyDiscount(subtotal, req.discount) : subtotal;
   const discountMinor = subtotal - afterDiscount;
 
-  const tax = req.tax ? taxOnNet(afterDiscount, req.tax) : 0n;
-
-  // A tax-INCLUSIVE total already contains the tax; an exclusive one adds it.
-  const totalBeforeTip = req.tax?.inclusive ? afterDiscount : afterDiscount + tax;
+  const perItemTax = req.lines.some(
+    (line) => line.taxBps !== undefined || line.taxInclusive !== undefined,
+  );
+  let tax = 0n;
+  let totalBeforeTip = 0n;
+  if (perItemTax) {
+    // Discounts are shared out in proportion to each line's gross, with any rounding
+    // remainder landing on the last line, so the lines always add back to the subtotal.
+    let remainingDiscount = discountMinor;
+    let lastWithGross = -1;
+    for (let i = 0; i < lineGross.length; i += 1) {
+      if (lineGross[i]! > 0n) lastWithGross = i;
+    }
+    for (let i = 0; i < req.lines.length; i += 1) {
+      const line = req.lines[i]!;
+      const gross = lineGross[i]!;
+      let share = 0n;
+      if (discountMinor > 0n && subtotal > 0n) {
+        share =
+          i === lastWithGross
+            ? remainingDiscount
+            : (gross * discountMinor) / subtotal;
+        if (share > remainingDiscount) share = remainingDiscount;
+        remainingDiscount -= share;
+      }
+      const base = gross - share;
+      const rateBps = BigInt(line.taxBps ?? req.tax?.rateBps ?? 0);
+      const inclusive = line.taxInclusive ?? req.tax?.inclusive ?? false;
+      if (rateBps < 0n) fail('tax rate cannot be negative');
+      const lineTax = rateBps === 0n ? 0n : taxOnNet(base, { rateBps, inclusive });
+      tax += lineTax;
+      totalBeforeTip += inclusive ? base : base + lineTax;
+    }
+  } else {
+    tax = req.tax ? taxOnNet(afterDiscount, req.tax) : 0n;
+    // A tax-INCLUSIVE total already contains the tax; an exclusive one adds it.
+    totalBeforeTip = req.tax?.inclusive ? afterDiscount : afterDiscount + tax;
+  }
 
   const tipBase = req.tipOnPreTax ? afterDiscount : totalBeforeTip;
   const tip = req.tipBps ? tipAmount(tipBase, req.tipBps) : 0n;

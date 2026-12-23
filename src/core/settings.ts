@@ -91,6 +91,10 @@ export interface ShopSettings {
   readonly escposCodePage: number;
   /** Up to eight catalogue item ids pinned to the top of Sell for one-tap adding. */
   readonly favouriteItemIds: string[];
+  /** Small uploaded shop logo as a data URL; printed on thermal slips and A4 day sheets. */
+  readonly logoDataUrl: string;
+  /** Show a reminder at day close when no encrypted backup was made in the last 24 hours. */
+  readonly backupReminder: boolean;
 }
 
 export interface AssistOptions {
@@ -222,6 +226,8 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   usbPrintWhenPaid: false,
   escposCodePage: 16,
   favouriteItemIds: [],
+  logoDataUrl: '',
+  backupReminder: true,
 };
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -402,6 +408,13 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
       favouriteItemIds: Array.isArray(input.favouriteItemIds)
         ? input.favouriteItemIds.filter((id): id is string => typeof id === 'string').slice(0, 8)
         : [],
+      logoDataUrl:
+        typeof input.logoDataUrl === 'string' &&
+        /^data:image\/(png|jpeg|webp);base64,/.test(input.logoDataUrl) &&
+        input.logoDataUrl.length <= 40000
+          ? input.logoDataUrl
+          : '',
+      backupReminder: input.backupReminder !== false,
     },
     warnings,
   };

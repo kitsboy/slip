@@ -20,6 +20,7 @@ import { formatCoinAmount } from './money';
 import type { SaleRow } from './history';
 import { priceText } from './digital-receipt';
 import type { ShopSettings } from './settings';
+import { escposRaster, type LogoRaster } from './logo';
 
 /** ESC/POS code page 16 = WPC1252 (Windows-1252). */
 export const ESCPOS_CODE_PAGE = 16;
@@ -91,6 +92,10 @@ export interface EscposOptions {
   readonly codePage?: number;
   /** Text to print as a QR code below the footer (a proof link or invoice). */
   readonly qrText?: string;
+  /** Shop logo, already thresholded to one-bit dots by the page. */
+  readonly logo?: LogoRaster;
+  /** Print a blank tip line and a blank total line on a customer copy. */
+  readonly tipLine?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -415,6 +420,9 @@ export function escposReceipt(
     bytes.push(0x1b, 0x74, codePageOf(opts)); // ESC t — select the chosen page
 
     bytes.push(0x1b, 0x61, 0x01); // ESC a 1 — centre
+    if (opts.logo) {
+      bytes.push(...escposRaster([], opts.logo), 0x0a);
+    }
     if (opts.reprint) bytes.push(...encode('REPRINT — COPY'), 0x0a);
     if (copy === 1) bytes.push(...encode('COPY'), 0x0a);
     for (const line of heading) {
@@ -424,6 +432,10 @@ export function escposReceipt(
 
     for (const line of body) {
       bytes.push(...encode(line), 0x0a);
+    }
+    if (opts.tipLine) {
+      bytes.push(...encode('Tip: ______________'), 0x0a);
+      bytes.push(...encode('Total with tip: _____'), 0x0a);
     }
 
     bytes.push(0x0a, 0x0a);
@@ -437,6 +449,27 @@ export function escposReceipt(
 
 /** ESC p 0 25 250 — kick the cash drawer wired to the printer's DK port. */
 export const ESCPOS_DRAWER_KICK: Uint8Array = Uint8Array.from([0x1b, 0x70, 0x00, 0x19, 0xfa]);
+
+/** A small alignment sheet: ruler, edge marks, and a block that exposes a skewed head. */
+export function escposAlignment(columns = 32): Uint8Array {
+  const cols = columns === 24 || columns === 48 ? columns : 32;
+  const bytes: number[] = [...ESCPOS_INIT, 0x1b, 0x74, ESCPOS_CODE_PAGE, 0x1b, 0x61, 0x00];
+  const push = (line: string) => {
+    bytes.push(...encode(line), 0x0a);
+  };
+  push('ALIGNMENT TEST — not a sale');
+  push('|' + '-'.repeat(cols - 2) + '|');
+  for (let i = 1; i <= 9; i += 1) {
+    const line = String(i).padEnd(cols - 1);
+    push(line + '|');
+  }
+  push('|' + '-'.repeat(cols - 2) + '|');
+  push('LEFT EDGE IS HERE');
+  push('RIGHT EDGE IS HERE'.padStart(cols));
+  push('If the box is slanted or cut off, adjust the paper roll.');
+  bytes.push(0x0a, 0x0a, ...ESCPOS_CUT_PARTIAL);
+  return Uint8Array.from(bytes);
+}
 
 /**
  * A short thermal sheet for something that is not a sale receipt — the day close, for the till
