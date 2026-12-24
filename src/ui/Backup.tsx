@@ -38,6 +38,7 @@ import { isWriteFailed, subscribeWriteState } from '../core/save-state';
 import { assembleBackupState, type BackupState } from '../core/backup-state';
 import { saveSettings } from '../core/settings';
 import Tech from './Tech';
+import Archive from './Archive';
 
 interface PendingRestore {
   readonly file: File;
@@ -125,7 +126,7 @@ export default function Backup() {
 
   const strength = passphrase ? passphraseStrength(passphrase) : null;
 
-  async function exportFile() {
+  async function exportFile(preferFolder = false) {
     // Read the live store: a counter added in another panel must be in the backup even if
     // this component has not re-rendered yet.
     const live = createRepository(recoveryStore()).load().accounts;
@@ -154,12 +155,42 @@ export default function Backup() {
         /* a full browser must not stop the download */
       }
       const blob = new Blob([text], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `slip-backup-${new Date().toISOString().slice(0, 10)}.slip`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const filename = `slip-backup-${new Date().toISOString().slice(0, 10)}.slip`;
+      let savedToFolder = false;
+      const picker = (
+        window as unknown as {
+          showSaveFilePicker?: (opts: {
+            suggestedName: string;
+            types: { description: string; accept: Record<string, string[]> }[];
+          }) => Promise<{ createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }> }>;
+        }
+      ).showSaveFilePicker;
+      if (preferFolder && typeof picker === 'function') {
+        try {
+          const handle = await picker.call(window, {
+            suggestedName: filename,
+            types: [{ description: 'slip encrypted backup', accept: { 'application/json': ['.slip'] } }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          savedToFolder = true;
+        } catch (e) {
+          if (e instanceof Error && e.name === 'AbortError') {
+            setBusy(false);
+            return;
+          }
+          /* picker unavailable for this folder: fall back to the download below */
+        }
+      }
+      if (!savedToFolder) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
       recordBackupTaken(appStore());
       logAudit(appStore(), 'backup', `Made an encrypted backup (${(text.length / 1024).toFixed(1)} KB).`);
       if (!state.recoveryWrites) {
@@ -173,7 +204,7 @@ export default function Backup() {
       window.dispatchEvent(new Event('slip:data-changed'));
       setNote({
         kind: 'ok',
-        text: `Encrypted backup download requested (${(text.length / 1024).toFixed(1)} KB). Check that the file finished downloading.${state.recoveryWrites ? ' Includes unsaved recovery records; this does not save them to this device.' : ''} Keep it somewhere you would keep a bank statement.`,
+        text: `${savedToFolder ? 'Encrypted backup saved to the folder you chose' : 'Encrypted backup download requested'} (${(text.length / 1024).toFixed(1)} KB). ${savedToFolder ? 'Check the file is there.' : 'Check that the file finished downloading.'}${state.recoveryWrites ? ' Includes unsaved recovery records; this does not save them to this device.' : ''} Keep it somewhere you would keep a bank statement.`,
       });
       invalidatePreflight();
       setPassphrase('');
@@ -431,6 +462,21 @@ export default function Backup() {
         >
           Export encrypted backup
         </button>
+        {typeof (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker ===
+          'function' && (
+          <button
+            type="button"
+            data-backup-to-folder
+            onClick={() => {
+              if (busy) return;
+              void exportFile(true);
+            }}
+            aria-disabled={busy || undefined}
+            className={`rounded-lg border border-line px-3 py-2 text-xs${busy ? ' v2-blocked' : ''}`}
+          >
+            Save to a chosen folder…
+          </button>
+        )}
         {busy && (
           <p className="w-full text-xs text-warn" role="status" data-blocker>
             Working on the file now. The button comes back when it is written.
@@ -612,6 +658,7 @@ export default function Backup() {
         holding the device can still rewrite the whole chain — there is no server and no signature
         to prevent that, and claiming otherwise would be a lie.
       </p>
+      <Archive />
     </section>
   );
 }

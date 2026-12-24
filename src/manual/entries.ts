@@ -507,6 +507,27 @@ export const MANUAL: readonly ManualEntry[] = [
     group: 'start',
     status: 'live',
   },
+  {
+    id: 'archive',
+    title: 'Old days on this device',
+    why: 'Keep the books fast when a year of sales is sitting in the browser.',
+    say: 'Pack old days into one locked file you keep, then take those days off this phone.',
+    where: ['Setup', 'Backups & staff record', 'Old days on this device'],
+    steps: [
+      'Pick the date to keep from — everything before that date is packed.',
+      'Enter a passphrase and tap Save archive file. Keep the .sliparchive file and the passphrase somewhere else.',
+      'Only after the file is saved does “Trim archived days from this device” unlock. Tap it to take those days off this phone.',
+      'To bring days back, choose the .sliparchive file, enter the same passphrase and tap Restore archive.',
+    ],
+    script:
+      'Old days pile up on the phone. Pick a date, save one encrypted file, then trim those days from the device. Restoring merges the archive back in and never deletes what is already here. The file on your disk is the only copy, and nothing is trimmed until that file is saved first.',
+    limit:
+      'No server copy and no passphrase reset. A trimmed day lives only in the archive file — lose it and that day is gone from this device.',
+    code: ['src/core/archive.ts', 'src/ui/Archive.tsx'],
+    tests: ['tests/batch20.test.ts'],
+    group: 'records',
+    status: 'live',
+  },
 ];
 
 export const MANUAL_GROUPS: ReadonlyArray<{ id: ManualEntry['group']; label: string; why: string }> = [

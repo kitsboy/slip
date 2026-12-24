@@ -7,6 +7,7 @@
  */
 
 import { CURRENCIES } from './currencies';
+import type { Lang } from './i18n';
 
 export interface ShopSettings {
   readonly businessName: string;
@@ -50,7 +51,7 @@ export interface ShopSettings {
    */
   readonly textSize: 'normal' | 'large';
   readonly density: 'comfortable' | 'compact';
-  readonly language: 'en';
+  readonly language: Lang;
   readonly onboardedAt: string | null;
   /**
    * The till lock. A salt and a PBKDF2 hash of a 4–8 digit PIN — never the PIN itself, and never
@@ -59,6 +60,21 @@ export interface ShopSettings {
    */
   readonly pinSalt: string | null;
   readonly pinHash: string | null;
+  /** Optional second PIN for refunds, price overrides, imports and bulk changes. */
+  readonly managerPinSalt: string | null;
+  readonly managerPinHash: string | null;
+  /** Payment cue style: classic bell, softer chime, or a short spoken "paid". */
+  readonly paymentSound: 'bell' | 'soft' | 'voice';
+  /** Ask for a table/counter label and keep it with parked sales and receipts. */
+  readonly tableService: boolean;
+  /** HH:MM local reminder time, or empty for no closing nudge. */
+  readonly closingTime: string;
+  /** Private daily target in sats; 0 means off. */
+  readonly dailyTargetSats: number;
+  /** One-tap order discounts, e.g. Staff 10%. */
+  readonly discountPresets: readonly { readonly label: string; readonly bps: number }[];
+  /** Preset lines offered on the receipt (holiday hours, Wi-Fi, thank-you). */
+  readonly receiptMessages: readonly string[];
   /** Minutes of stillness before the till locks itself. 0 means "only when asked". */
   readonly lockAfterMinutes: number;
   /**
@@ -216,6 +232,14 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   onboardedAt: null,
   pinSalt: null,
   pinHash: null,
+  managerPinSalt: null,
+  managerPinHash: null,
+  paymentSound: 'bell',
+  tableService: false,
+  closingTime: '',
+  dailyTargetSats: 0,
+  discountPresets: [],
+  receiptMessages: [],
   lockAfterMinutes: 10,
   printWhenPaid: false,
   escposColumns: 32,
@@ -381,7 +405,10 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
             .map((s) => ({ name: s.name.slice(0, 40), walletId: s.walletId.slice(0, 64) }))
             .slice(0, 20)
         : [],
-      language: 'en',
+      language:
+        input.language === 'fr' || input.language === 'es' || input.language === 'de' || input.language === 'pt'
+          ? input.language
+          : 'en',
       onboardedAt: typeof input.onboardedAt === 'string' ? input.onboardedAt : null,
       // A stored hash is only trusted when it is a 64-hex digest and a salt came with it;
       // anything else is discarded rather than half-honoured, which would lock a merchant out.
@@ -390,6 +417,51 @@ export function sanitizeSettings(raw: unknown): { settings: ShopSettings; warnin
         typeof input.pinHash === 'string' && /^[0-9a-f]{64}$/i.test(input.pinHash) && typeof input.pinSalt === 'string'
           ? input.pinHash
           : null,
+      managerPinSalt:
+        typeof input.managerPinSalt === 'string' && /^[0-9a-f]{16,64}$/i.test(input.managerPinSalt)
+          ? input.managerPinSalt
+          : null,
+      managerPinHash:
+        typeof input.managerPinHash === 'string' &&
+        /^[0-9a-f]{64}$/i.test(input.managerPinHash) &&
+        typeof input.managerPinSalt === 'string'
+          ? input.managerPinHash
+          : null,
+      paymentSound:
+        input.paymentSound === 'soft' || input.paymentSound === 'voice' ? input.paymentSound : 'bell',
+      tableService: input.tableService === true,
+      closingTime:
+        typeof input.closingTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(input.closingTime)
+          ? input.closingTime
+          : '',
+      dailyTargetSats:
+        typeof input.dailyTargetSats === 'number' &&
+        Number.isFinite(input.dailyTargetSats) &&
+        input.dailyTargetSats >= 0
+          ? Math.min(1_000_000_000_000, Math.round(input.dailyTargetSats))
+          : 0,
+      discountPresets: Array.isArray(input.discountPresets)
+        ? input.discountPresets
+            .filter(
+              (p): p is { label: string; bps: number } =>
+                Boolean(p) &&
+                typeof (p as { label?: unknown }).label === 'string' &&
+                typeof (p as { bps?: unknown }).bps === 'number' &&
+                Number.isFinite((p as { bps: number }).bps),
+            )
+            .map((p) => ({
+              label: p.label.trim().slice(0, 20) || `${Math.round(p.bps / 100)}%`,
+              bps: Math.max(1, Math.min(10_000, Math.round(p.bps))),
+            }))
+            .slice(0, 8)
+        : [],
+      receiptMessages: Array.isArray(input.receiptMessages)
+        ? input.receiptMessages
+            .filter((m): m is string => typeof m === 'string')
+            .map((m) => m.trim().slice(0, 120))
+            .filter((m) => m.length > 0)
+            .slice(0, 12)
+        : [],
       lockAfterMinutes:
         typeof input.lockAfterMinutes === 'number' && Number.isFinite(input.lockAfterMinutes)
           ? Math.max(0, Math.min(240, Math.round(input.lockAfterMinutes)))

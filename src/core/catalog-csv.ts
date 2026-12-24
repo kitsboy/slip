@@ -40,12 +40,32 @@ function quote(value: string): string {
 }
 
 export function itemsToCsv(items: readonly CatalogItem[]): string {
-  const header = 'name,price,category,emoji,tax_percent,currency,barcode';
+  const header = 'name,price,category,emoji,tax_percent,currency,barcode,stock,age_restricted,options';
   const rows = items.map((item) => {
     const currency = item.priceCurrency === 'SATS' ? 'SATS' : 'FIAT';
     const price = currency === 'SATS' ? item.priceMinor.toString() : (Number(item.priceMinor) / 100).toFixed(2);
     const tax = item.taxBps === undefined ? '' : (item.taxBps / 100).toFixed(2).replace(/\.00$/, '');
-    return [item.name, price, item.category, item.emoji ?? '', tax, currency, item.barcode ?? ''].map(quote).join(',');
+    const options = (item.options ?? [])
+      .map((o) =>
+        currency === 'SATS'
+          ? `${o.name}:+${o.deltaMinor}`
+          : `${o.name}:+${(Number(o.deltaMinor) / 100).toFixed(2)}`,
+      )
+      .join('|');
+    return [
+      item.name,
+      price,
+      item.category,
+      item.emoji ?? '',
+      tax,
+      currency,
+      item.barcode ?? '',
+      item.stock === undefined ? '' : String(item.stock),
+      item.ageRestricted === true ? 'yes' : '',
+      options,
+    ]
+      .map(quote)
+      .join(',');
   });
   return [header, ...rows].join('\n');
 }
@@ -59,7 +79,18 @@ export function parseItemsCsv(text: string): CsvParseResult {
     const cells = splitCsvLine(lines[i]!);
     const first = (cells[0] ?? '').toLowerCase();
     if (i === 0 && first === 'name') continue;
-    const [name = '', priceText = '', category = '', emoji = '', taxText = '', currencyText = 'FIAT', barcode = ''] = cells;
+    const [
+      name = '',
+      priceText = '',
+      category = '',
+      emoji = '',
+      taxText = '',
+      currencyText = 'FIAT',
+      barcode = '',
+      stockText = '',
+      ageText = '',
+      optionsText = '',
+    ] = cells;
     if (!name) {
       errors.push({ line: i + 1, text: 'name is empty' });
       continue;
@@ -85,6 +116,22 @@ export function parseItemsCsv(text: string): CsvParseResult {
       }
       taxBps = Math.round(pct * 100);
     }
+    const stock = stockText === '' ? undefined : Number(stockText);
+    const parsedOptions = optionsText
+      ? optionsText.split('|').map((part) => {
+          const cut = part.lastIndexOf(':');
+          const optName = (cut >= 0 ? part.slice(0, cut) : part).trim();
+          const raw = (cut >= 0 ? part.slice(cut + 1) : '0').replace(/^\+/, '').trim();
+          let deltaMinor = 0n;
+          if (currency === 'SATS') deltaMinor = /^\d+$/.test(raw) ? BigInt(raw) : -1n;
+          else if (/^\d+(\.\d{1,2})?$/.test(raw))
+            deltaMinor =
+              BigInt(raw.split('.')[0] || '0') * 100n +
+              BigInt((raw.split('.')[1] || '').padEnd(2, '0'));
+          else deltaMinor = -1n;
+          return { name: optName, deltaMinor };
+        })
+      : undefined;
     const input: CatalogItemInput = {
       name,
       priceMinor,
@@ -94,6 +141,11 @@ export function parseItemsCsv(text: string): CsvParseResult {
       ...(emoji ? { emoji } : {}),
       ...(barcode ? { barcode } : {}),
       ...(taxBps !== undefined ? { taxBps } : {}),
+      ...(stock !== undefined ? { stock } : {}),
+      ...(ageText.toLowerCase() === 'yes' || ageText.toLowerCase() === 'true'
+        ? { ageRestricted: true }
+        : {}),
+      ...(parsedOptions && parsedOptions.length > 0 ? { options: parsedOptions } : {}),
     };
     const check = validateItem(input);
     if (!check.ok) {

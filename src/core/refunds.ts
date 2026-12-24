@@ -23,6 +23,8 @@ export interface Refund {
   readonly at: string;
   /** Free text: the txid they sent, or who handed the cash over. */
   readonly reference: string;
+  /** Which invoice lines were returned, when refunding by item. */
+  readonly lineIndexes?: readonly number[];
 }
 
 export const METHOD_LABEL: Readonly<Record<RefundMethod, string>> = {
@@ -70,6 +72,7 @@ export function makeRefund(input: {
   method: RefundMethod;
   reason: string;
   reference?: string;
+  lineIndexes?: readonly number[];
   now?: Date;
 }): Refund {
   const now = input.now ?? new Date();
@@ -81,7 +84,43 @@ export function makeRefund(input: {
     reason: input.reason.slice(0, 120),
     at: now.toISOString(),
     reference: (input.reference ?? '').slice(0, 120),
+    ...(input.lineIndexes && input.lineIndexes.length > 0
+      ? { lineIndexes: [...new Set(input.lineIndexes)].sort((a, b) => a - b) }
+      : {}),
   };
+}
+
+/**
+ * What a selection of invoice lines is worth in atoms. Lines carry either fiat minor units or
+ * atoms, so weights are converted to a common fiat figure when a rate is present; when a sale
+ * has only sats lines, their atoms are the weights directly.
+ */
+export function suggestedLineRefundAtoms(
+  invoice: Invoice,
+  refunds: readonly Refund[],
+  lineIndexes: readonly number[],
+): bigint {
+  if (lineIndexes.length === 0 || invoice.lines.length === 0) return 0n;
+  const rate = invoice.rateMinorPerCoin ?? 0n;
+  const weights = invoice.lines.map((line) => {
+    const qty = BigInt(line.quantity);
+    const base =
+      line.unitMinor > 0n
+        ? line.unitMinor
+        : rate > 0n && line.unitAtoms > 0n
+          ? (line.unitAtoms * rate) / 100_000_000n
+          : line.unitAtoms;
+    return base * qty;
+  });
+  const total = weights.reduce((a, b) => a + b, 0n);
+  const chosen = new Set(lineIndexes);
+  const selected = weights.reduce((sum, w, i) => (chosen.has(i) ? sum + w : sum), 0n);
+  const share =
+    total > 0n
+      ? (invoice.amountAtoms * selected) / total
+      : (invoice.amountAtoms * BigInt(chosen.size)) / BigInt(invoice.lines.length);
+  const remaining = invoice.amountAtoms - refundedSoFar(refunds, invoice.id);
+  return share > remaining ? (remaining > 0n ? remaining : 0n) : share;
 }
 
 /** True when the sale has been refunded in full — the receipt stops being a receipt for money. */

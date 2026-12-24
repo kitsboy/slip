@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.38.1** — 2026-12-24T01:51:20Z — `4e7d5d3c2637` — Shop floor: table service, kitchen tickets, stock, options, age prompt, per-line discounts, manager PIN, bulk menu edits, best sellers, X report, float movements, refund by item, five languages, closing nudge, daily target, old-day archive, 30-more list
+
 - **v0.38.0** — 2026-12-23T17:23:12Z — `4784980ffdd3` — deploy
 
 - **v0.37.0** — 2026-12-23T15:44:22Z — `bc01ea3f9fb1` — deploy

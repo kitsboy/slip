@@ -307,3 +307,23 @@ Testnet coins are worthless by design — that is the point of them.
 
 Nothing in slip can be "reset" by us. If you lose the device and have no backup, you lose
 local records. Your funds depend on access to your own wallet, not on slip.
+
+## 10. Table service, stock, options and discounts
+
+- **Tables.** Turn on table service in Settings. A small table box appears on the sale screen; the label prints on the receipt and the kitchen ticket. It is a label, not a table plan.
+- **Kitchen ticket.** A sale of items prints a second ticket with only what to make — items, options, notes, table. No prices, no payment details. Send it to the kitchen printer.
+- **Stock.** Put a count on an item in Settings → Menu table. Sold items take one off; refunding a line puts it back. At 0 the tile says Sold out; at the low mark it says Low. Stock is a reminder on this device, not a warehouse system.
+- **Options.** Give an item choices (Small, Large, Oat milk) with a price change each. The till asks which one when you tap the item, and the choice prints on the receipt.
+- **Age-restricted items.** Mark the item. Tapping it asks the counter to confirm ID; slip records only that the check was done on this sale, never any ID details.
+- **Discounts and new prices.** Tap a cart line to give it a note, a new price, or a percent or fixed discount. If a manager PIN is set, those changes ask for it first. The same PIN guards menu import, bulk menu edits and wipe.
+- **Order notes and receipt messages.** One note for the whole order, and one saved message (from Settings) picked per sale.
+
+## 11. What sold, the drawer, and old days
+
+- **Best sellers and busy hours.** Books shows what sold on a day and which hours were busiest. It is counted from the records on this device.
+- **Mid-shift X report.** A printable list of sales, refunds, net, open payments and drawer movements. Reading it changes nothing and does not close the day.
+- **Pay-in and pay-out.** Cash added to or taken from the drawer, with a reason. They sit beside the float and show on the X report and day close.
+- **Refund by item.** In Books, open a sale, tap Refund, tick the lines that came back. slip suggests the amount; you can still type your own. A refunded line puts stock back.
+- **Bulk menu edits.** In Settings, raise or lower every price by a percent, set a category, hide or show all items, or set a stock count for everything at once.
+- **Closing nudge and daily target.** Set a closing time and the till gently reminds you when the day is still open past it. Set a daily target in sats and the till shows a bar of takings against it.
+- **Old days archive.** Setup → Backups → Old days on this device. Pick a date, save an encrypted .sliparchive file, and only then trim those days from the phone. Restoring the file merges the days back in. No server copy exists — the file is the only copy.

@@ -356,7 +356,19 @@ function render(sale: SaleRow, settings: ShopSettings, opts: EscposOptions): Ren
   body.push('='.repeat(columns));
   body.push(...field('Receipt', clean(sale.receiptNumber ?? sale.id), columns));
   body.push(...field('Date', clean(localStamp(sale.at, opts.timeZone)), columns));
+  if (sale.tableLabel) body.push(...field('Table', clean(sale.tableLabel), columns));
+  if (sale.orderNote) body.push(...field('Note', clean(sale.orderNote), columns));
   body.push('-'.repeat(columns));
+
+  if (sale.items && sale.items.length > 0) {
+    for (const item of sale.items) {
+      body.push(...wrap(clean(`${item.quantity} x ${item.name}`), columns));
+      if (item.options.length > 0) body.push(...wrap(clean(`  ${item.options.join(', ')}`), columns));
+      if (item.note) body.push(...wrap(clean(`  Note: ${item.note}`), columns));
+      if (item.ageChecked) body.push(...wrap(clean('  ID checked'), columns));
+    }
+    body.push('-'.repeat(columns));
+  }
 
   const amount = clean(formatCoinAmount(sale.atoms, sale.coin));
   for (const line of wrap(amount, columns)) body.push(center(line, columns));
@@ -384,6 +396,7 @@ function render(sale: SaleRow, settings: ShopSettings, opts: EscposOptions): Ren
   body.push('-'.repeat(columns));
   const footer = clean(settings.receiptFooter.trim() || 'Thank you');
   body.push(...wrap(footer, columns));
+  if (sale.receiptMessage) body.push(...wrap(clean(sale.receiptMessage), columns));
   body.push(...wrap('slip · watch-only · no keys, no server', columns));
   body.push('-'.repeat(columns));
   return { heading, body };

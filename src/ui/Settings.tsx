@@ -31,7 +31,10 @@ import { SETTINGS_KEY } from '../core/settings';
 import { store as appStore, replaceShiftLog, replaceLedger } from '../core/storage';
 import { createLedger } from '../core/ledger';
 import { itemsToCsv, parseItemsCsv } from '../core/catalog-csv';
+import { LANGUAGES, type Lang } from '../core/i18n';
+import { validateItem, type CatalogItem } from '../core/catalog';
 import { logAudit } from '../core/audit';
+import ManagerGate from './ManagerGate';
 import { isCashierMode, setCashierMode } from '../core/roles';
 import { parseSettingsExport, settingsExportText } from '../core/settings-export';
 import { escapePrintHtml as escapeForPrint, priceListHtml, shelfLabelsHtml } from '../core/price-list';
@@ -57,6 +60,27 @@ const PERSIST_LABEL: Record<'kept' | 'not-guaranteed' | 'unknown', string> = {
   'not-guaranteed': 'not guaranteed',
   unknown: 'unknown',
 };
+
+function parseDiscountPresets(text: string): { label: string; bps: number }[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .flatMap((line) => {
+      const m = line.match(/^(.+?)\s*[:=]?\s*(\d+(?:\.\d+)?)\s*%?$/);
+      if (!m) return [];
+      const percent = Number(m[2]);
+      if (!Number.isFinite(percent) || percent <= 0 || percent > 100) return [];
+      return [{ label: m[1]!.trim().slice(0, 20), bps: Math.round(percent * 100) }];
+    });
+}
+
+function parseReceiptMessages(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
 
 export default function Settings() {
   const store = appStore();
@@ -114,6 +138,25 @@ export default function Settings() {
   const [confirmWipe, setConfirmWipe] = useState('');
   const [pinSalt, setPinSalt] = useState<string | null>(loaded.settings.pinSalt);
   const [pinHash, setPinHash] = useState<string | null>(loaded.settings.pinHash);
+  const [managerSalt, setManagerSalt] = useState<string | null>(loaded.settings.managerPinSalt);
+  const [managerHash, setManagerHash] = useState<string | null>(loaded.settings.managerPinHash);
+  const [managerNew, setManagerNew] = useState('');
+  const [managerConfirmField, setManagerConfirmField] = useState('');
+  const [managerCurrent, setManagerCurrent] = useState('');
+  const [managerBusy, setManagerBusy] = useState(false);
+  const [language, setLanguage] = useState<Lang>(loaded.settings.language);
+  const [paymentSound, setPaymentSound] = useState<'bell' | 'soft' | 'voice'>(
+    loaded.settings.paymentSound,
+  );
+  const [tableService, setTableService] = useState(loaded.settings.tableService);
+  const [closingTime, setClosingTime] = useState(loaded.settings.closingTime);
+  const [dailyTarget, setDailyTarget] = useState(String(loaded.settings.dailyTargetSats || ''));
+  const [discountPresetsText, setDiscountPresetsText] = useState(
+    loaded.settings.discountPresets.map((p) => `${p.label}: ${p.bps / 100}%`).join('\n'),
+  );
+  const [receiptMessagesText, setReceiptMessagesText] = useState(
+    loaded.settings.receiptMessages.join('\n'),
+  );
   const [lockAfter, setLockAfter] = useState(loaded.settings.lockAfterMinutes);
   const [pinNew, setPinNew] = useState('');
   const [pinConfirmField, setPinConfirmField] = useState('');
@@ -123,6 +166,69 @@ export default function Settings() {
   const [csvText, setCsvText] = useState('');
   const [csvNote, setCsvNote] = useState<string | null>(null);
   const [menuVersion, setMenuVersion] = useState(0);
+  const [bulkAction, setBulkAction] = useState('raise');
+  const [bulkValue, setBulkValue] = useState('');
+  const [gate, setGate] = useState<{ title: string; run: () => void } | null>(null);
+
+  /** Manager approval before a menu-wide action, when a manager PIN is set. */
+  function askManager(title: string, run: () => void) {
+    if (managerSalt && managerHash) setGate({ title, run });
+    else run();
+  }
+
+  async function applyBulkMenu() {
+    const ledger = createLedger(store);
+    const current = ledger.load().items;
+    if (current.length === 0) {
+      setCsvNote('No items on the menu to change.');
+      return;
+    }
+    const value = bulkValue.trim();
+    let next = current;
+    let what = '';
+    if (bulkAction === 'raise' || bulkAction === 'lower') {
+      const pct = Number(value);
+      if (!Number.isFinite(pct) || pct <= 0 || pct > 200) {
+        setCsvNote('Enter a percentage between 0 and 200.');
+        return;
+      }
+      const factor = BigInt(Math.round((bulkAction === 'raise' ? 100 + pct : 100 - pct) * 100));
+      next = current.map((item) => {
+        const scaled = (item.priceMinor * factor + 50n) / 100n;
+        return { ...item, priceMinor: scaled > 0n ? scaled : 0n };
+      });
+      what = `${bulkAction === 'raise' ? 'Raised' : 'Lowered'} every price by ${pct}%`;
+    } else if (bulkAction === 'category') {
+      if (value === '') {
+        setCsvNote('Type the category name first.');
+        return;
+      }
+      next = current.map((item) => ({ ...item, category: value.slice(0, 30) }));
+      what = `Set every item's category to “${value.slice(0, 30)}”`;
+    } else if (bulkAction === 'hide' || bulkAction === 'show') {
+      next = current.map((item) => ({ ...item, active: bulkAction === 'show' }));
+      what = bulkAction === 'hide' ? 'Hid every item from the till' : 'Showed every item on the till';
+    } else if (bulkAction === 'stock') {
+      if (value === '') {
+        next = current.map((item) => ({ ...item, stock: undefined }));
+        what = 'Stopped counting stock for every item';
+      } else {
+        const count = Number(value);
+        if (!Number.isInteger(count) || count < 0) {
+          setCsvNote('Stock must be a whole number, 0 or more.');
+          return;
+        }
+        next = current.map((item) => ({ ...item, stock: count }));
+        what = `Set every item's stock to ${count}`;
+      }
+    }
+    await ledger.transaction((draft) => {
+      draft.replaceItems(next);
+    });
+    setCsvNote(`${what}. ${next.length} item(s) changed.`);
+    setMenuVersion((v) => v + 1);
+    window.dispatchEvent(new Event('slip:data-changed'));
+  }
   function exportMenuCsv() {
     const items = createLedger(store).load().items;
     const csv = itemsToCsv(items);
@@ -159,7 +265,13 @@ export default function Settings() {
   }
 
   function save(
-    pin: { pinSalt?: string | null; pinHash?: string | null; lockAfterMinutes?: number } = {},
+    pin: {
+      pinSalt?: string | null;
+      pinHash?: string | null;
+      managerPinSalt?: string | null;
+      managerPinHash?: string | null;
+      lockAfterMinutes?: number;
+    } = {},
   ) {
     if (isCashierMode()) {
       setNote({ kind: 'warn', text: 'Cashier mode is on. Leave it with the owner PIN before changing settings.' });
@@ -191,10 +303,18 @@ export default function Settings() {
       signature,
       textSize,
       density,
-      language: 'en',
+      language,
+      paymentSound,
+      tableService,
+      closingTime,
+      dailyTargetSats: Math.max(0, Math.round(Number(dailyTarget || '0'))) || 0,
+      discountPresets: parseDiscountPresets(discountPresetsText),
+      receiptMessages: parseReceiptMessages(receiptMessagesText),
       onboardedAt: loaded.settings.onboardedAt ?? new Date().toISOString(),
       pinSalt: pin.pinSalt !== undefined ? pin.pinSalt : pinSalt,
       pinHash: pin.pinHash !== undefined ? pin.pinHash : pinHash,
+      managerPinSalt: pin.managerPinSalt !== undefined ? pin.managerPinSalt : managerSalt,
+      managerPinHash: pin.managerPinHash !== undefined ? pin.managerPinHash : managerHash,
       lockAfterMinutes: pin.lockAfterMinutes !== undefined ? pin.lockAfterMinutes : lockAfter,
     });
 
@@ -253,6 +373,47 @@ export default function Settings() {
     setNote({ kind: 'ok', text: 'PIN removed. The till opens to anyone who picks it up.' });
   }
 
+  async function setTheManagerPin() {
+    const clean = sanitizePin(managerNew);
+    if (!clean) {
+      setNote({ kind: 'bad', text: 'A manager PIN is 4 to 8 digits.' });
+      return;
+    }
+    if (clean !== managerConfirmField.replace(/\s+/g, '')) {
+      setNote({ kind: 'bad', text: 'The two manager PINs do not match.' });
+      return;
+    }
+    setManagerBusy(true);
+    const salt = newSalt();
+    const hash = await hashPin(clean, salt);
+    setManagerSalt(salt);
+    setManagerHash(hash);
+    save({ managerPinSalt: salt, managerPinHash: hash });
+    setManagerBusy(false);
+    setManagerNew('');
+    setManagerConfirmField('');
+    setNote({
+      kind: 'ok',
+      text: 'Manager PIN set. Refunds, price overrides, imports and bulk changes will ask for it.',
+    });
+  }
+
+  async function removeTheManagerPin() {
+    if (!managerSalt || !managerHash) return;
+    setManagerBusy(true);
+    const ok = await verifyPin(managerCurrent, managerSalt, managerHash);
+    setManagerBusy(false);
+    if (!ok) {
+      setNote({ kind: 'bad', text: 'That is not the current manager PIN.' });
+      return;
+    }
+    setManagerSalt(null);
+    setManagerHash(null);
+    setManagerCurrent('');
+    save({ managerPinSalt: null, managerPinHash: null });
+    setNote({ kind: 'ok', text: 'Manager PIN removed. Anyone at the counter can approve those actions again.' });
+  }
+
   async function wipe() {
     if (confirmWipe.trim().toUpperCase() !== 'WIPE') {
       setNote({ kind: 'bad', text: 'type WIPE to confirm — this cannot be undone' });
@@ -294,7 +455,13 @@ export default function Settings() {
         signature,
         textSize,
         density,
-        language: 'en',
+        language,
+        paymentSound,
+        tableService,
+        closingTime,
+        dailyTargetSats: Math.max(0, Math.round(Number(dailyTarget || '0'))) || 0,
+        discountPresets: parseDiscountPresets(discountPresetsText),
+        receiptMessages: parseReceiptMessages(receiptMessagesText),
         onboardedAt: loaded.settings.onboardedAt,
       }).settings,
     ) !== JSON.stringify(loaded.settings);
@@ -1071,6 +1238,119 @@ p { margin: 3px 0 } .small { font-size: 12px }
         </div>
       </div>
 
+      <hr className="divider my-5" />
+      <div data-counter-prefs>
+        <p className="eyebrow">Counter feel</p>
+        <div className="mt-2 grid gap-4 sm:grid-cols-2">
+          <label className="block" htmlFor="st-language">
+            <span className="eyebrow">Language on the main screens</span>
+            <select
+              id="st-language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as Lang)}
+              className={c4}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-[11px] text-muted">
+              Buttons and labels change. Receipts and the manual stay in your own words.
+            </span>
+          </label>
+          <label className="block" htmlFor="st-payment-sound">
+            <span className="eyebrow">Paid sound</span>
+            <select
+              id="st-payment-sound"
+              value={paymentSound}
+              onChange={(e) => setPaymentSound(e.target.value as 'bell' | 'soft' | 'voice')}
+              className={c4}
+            >
+              <option value="bell">Gentle bell</option>
+              <option value="soft">Soft chime</option>
+              <option value="voice">Say “paid” aloud</option>
+            </select>
+            <span className="mt-1 block text-[11px] text-muted">
+              A cue is a courtesy, never evidence. The screen and receipt still say what was seen.
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-xs sm:col-span-2" htmlFor="st-table-service">
+            <input
+              id="st-table-service"
+              type="checkbox"
+              checked={tableService}
+              onChange={(e) => setTableService(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Ask for a table or counter label on every sale
+              <span className="mt-0.5 block text-[11px] text-muted">
+                Shown on the receipt, kitchen ticket and parked sales. Leave it off for a simple counter.
+              </span>
+            </span>
+          </label>
+          <label className="block" htmlFor="st-closing-time">
+            <span className="eyebrow">Closing-time nudge</span>
+            <input
+              id="st-closing-time"
+              type="time"
+              value={closingTime}
+              onChange={(e) => setClosingTime(e.target.value)}
+              className={c5}
+            />
+            <span className="mt-1 block text-[11px] text-muted">
+              After this time, if today is still open, the till quietly offers the day close. Leave empty for no nudge.
+            </span>
+          </label>
+          <label className="block" htmlFor="st-daily-target">
+            <span className="eyebrow">Private daily target (sats)</span>
+            <input
+              id="st-daily-target"
+              type="number"
+              min={0}
+              step={1000}
+              value={dailyTarget}
+              onChange={(e) => setDailyTarget(e.target.value.replace(/[^\d]/g, ''))}
+              placeholder="off"
+              className={c5}
+            />
+            <span className="mt-1 block text-[11px] text-muted">
+              Only shown to you on this device. Empty means no target.
+            </span>
+          </label>
+          <label className="block sm:col-span-2" htmlFor="st-discount-presets">
+            <span className="eyebrow">One-tap discount presets</span>
+            <textarea
+              id="st-discount-presets"
+              value={discountPresetsText}
+              onChange={(e) => setDiscountPresetsText(e.target.value)}
+              rows={3}
+              placeholder={'Staff: 10%\nFriends: 15%\nClearance: 25%'}
+              className="mt-1 w-full rounded-lg border border-line bg-bg p-2 font-mono text-xs outline-none focus:border-accent"
+            />
+            <span className="mt-1 block text-[11px] text-muted">
+              One per line: a name, then a percent. Up to eight. Written on receipts as a discount.
+            </span>
+          </label>
+          <label className="block sm:col-span-2" htmlFor="st-receipt-messages">
+            <span className="eyebrow">Saved receipt messages</span>
+            <textarea
+              id="st-receipt-messages"
+              value={receiptMessagesText}
+              onChange={(e) => setReceiptMessagesText(e.target.value)}
+              rows={3}
+              placeholder={'Holiday hours: open 9 to 3\nThanks for shopping local'}
+              className="mt-1 w-full rounded-lg border border-line bg-bg p-2 text-xs outline-none focus:border-accent"
+            />
+            <span className="mt-1 block text-[11px] text-muted">
+              One per line. Pick one before charging to print it near the bottom of the receipt.
+            </span>
+          </label>
+        </div>
+      </div>
+
       <div className={c17}>
         <button
           type="button"
@@ -1219,6 +1499,83 @@ p { margin: 3px 0 } .small { font-size: 12px }
 
       <hr className="divider my-5" />
 
+      <div data-manager-lock>
+        <p className="eyebrow">Manager PIN (optional)</p>
+        <p className={c0}>
+          A second PIN for the jobs that change money already taken: refunds, a price override,
+          importing a menu, or a bulk change. Leave it empty and anyone at the counter can do them.
+          It uses the same local lock as the till PIN — a curtain, not encryption.
+        </p>
+        {managerHash ? (
+          <div className={c32}>
+            <label className="block sm:col-span-2" htmlFor="st-manager-current">
+              <span className="eyebrow">Current manager PIN, to change or remove it</span>
+              <div className="mt-1 flex flex-wrap gap-2">
+                <input
+                  id="st-manager-current"
+                  value={managerCurrent}
+                  onChange={(e) => setManagerCurrent(e.target.value.replace(/[^\d]/g, '').slice(0, 8))}
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  className="w-28 rounded-lg border border-line bg-bg p-2 font-mono text-sm outline-none focus:border-accent"
+                />
+                <button
+                  type="button"
+                  onClick={() => void removeTheManagerPin()}
+                  aria-disabled={managerBusy || undefined}
+                  className="btn btn-secondary"
+                  id="st-manager-remove"
+                >
+                  Remove the manager PIN
+                </button>
+              </div>
+            </label>
+          </div>
+        ) : (
+          <p className="mt-2 text-xs text-muted">No manager PIN yet.</p>
+        )}
+        <div className={c11}>
+          <label className="block" htmlFor="st-manager-new">
+            <span className="eyebrow">{managerHash ? 'New manager PIN' : 'Set a manager PIN'}</span>
+            <input
+              id="st-manager-new"
+              value={managerNew}
+              onChange={(e) => setManagerNew(e.target.value.replace(/[^\d]/g, '').slice(0, 8))}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="4 to 8 digits"
+              className={c5}
+            />
+          </label>
+          <label className="block" htmlFor="st-manager-confirm">
+            <span className="eyebrow">Once more</span>
+            <input
+              id="st-manager-confirm"
+              value={managerConfirmField}
+              onChange={(e) => setManagerConfirmField(e.target.value.replace(/[^\d]/g, '').slice(0, 8))}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="the same digits"
+              className={c5}
+            />
+          </label>
+        </div>
+        <button
+          type="button"
+          onClick={() => void setTheManagerPin()}
+          aria-disabled={managerBusy || undefined}
+          className="btn btn-secondary mt-2"
+          id="st-manager-save"
+        >
+          {managerBusy ? 'Working…' : managerHash ? 'Replace manager PIN' : 'Set manager PIN'}
+        </button>
+      </div>
+
+      <hr className="divider my-5" />
+
       <div data-persist-status>
         <p className="eyebrow">Keeping the books on this device</p>
         <p className={c0}>
@@ -1270,14 +1627,17 @@ p { margin: 3px 0 } .small { font-size: 12px }
       <details className="mb-4" data-menu-csv>
         <summary className="cursor-pointer text-xs text-muted">Menu table — export or import items as CSV</summary>
         <p className="mt-2 text-[11px] text-muted">
-          Columns: name, price, category, emoji, tax_percent, currency (FIAT or SATS). Price 12.50 means
-          twelve dollars and fifty cents; for SATS write whole sats. Importing replaces the whole menu.
+          Columns: name, price, category, emoji, tax_percent, currency (FIAT or SATS), barcode,
+          stock, age_restricted, options. Price 12.50 means twelve dollars and fifty cents; for SATS
+          write whole sats. Options look like <code>Oat milk:+0.50|Extra shot:+0.80</code> and are
+          added to the item price. Leave stock empty to stop counting that item. Importing replaces
+          the whole menu unless you tick “Add to the existing menu”.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" onClick={exportMenuCsv} className="btn btn-secondary text-xs">
             Export my menu as CSV
           </button>
-          <button type="button" onClick={() => void importMenuCsv()} className="btn btn-primary text-xs" data-menu-import>
+          <button type="button" onClick={() => askManager('Replace the menu from this CSV', () => void importMenuCsv())} className="btn btn-primary text-xs" data-menu-import>
             Import this menu
           </button>
           <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-menu-append">
@@ -1307,6 +1667,65 @@ p { margin: 3px 0 } .small { font-size: 12px }
             {csvNote}
           </p>
         )}
+        <div className="mt-3" data-item-rules key={`rules-${menuVersion}`}>
+          <p className="text-[11px] text-muted">
+            Stock, options and ID checks per item — changes save straight to the menu:
+          </p>
+          <div className="mt-1 space-y-2">
+            {createLedger(store)
+              .load()
+              .items.filter((item) => item.active !== false)
+              .map((item) => (
+                <ItemRuleRow
+                  key={item.id}
+                  item={item}
+                  onMessage={(text) => {
+                    setCsvNote(text);
+                    setMenuVersion((v) => v + 1);
+                    window.dispatchEvent(new Event('slip:data-changed'));
+                  }}
+                />
+              ))}
+          </div>
+        </div>
+        <div className="mt-3 border-t border-line pt-2" data-bulk-menu>
+          <p className="text-[11px] text-muted">Bulk change the whole menu (asks for the manager PIN when one is set):</p>
+          <div className="mt-1 flex flex-wrap items-end gap-2">
+            <label className="text-[11px] text-muted">
+              Action
+              <select
+                value={bulkAction}
+                onChange={(e) => setBulkAction(e.target.value)}
+                className="mt-1 block rounded-lg border border-line bg-bg p-1.5 text-xs"
+              >
+                <option value="raise">Raise price by %</option>
+                <option value="lower">Lower price by %</option>
+                <option value="category">Set category</option>
+                <option value="hide">Hide all items</option>
+                <option value="show">Show all items</option>
+                <option value="stock">Set stock count</option>
+              </select>
+            </label>
+            <label className="text-[11px] text-muted">
+              Value
+              <input
+                value={bulkValue}
+                onChange={(e) => setBulkValue(e.target.value)}
+                placeholder={bulkAction === 'category' ? 'Drinks' : bulkAction === 'stock' ? '10' : '10'}
+                className="mt-1 block w-24 rounded-lg border border-line bg-bg p-1.5 text-xs"
+                data-bulk-value
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-secondary text-xs"
+              data-bulk-apply
+              onClick={() => askManager('Bulk edit the menu', () => void applyBulkMenu())}
+            >
+              Apply to whole menu
+            </button>
+          </div>
+        </div>
         <div className="mt-2" data-favourite-picker key={menuVersion}>
           <p className="text-[11px] text-muted">
             Pin up to 8 items as Favourites at the top of Sell (save settings after ticking):
@@ -1360,7 +1779,7 @@ p { margin: 3px 0 } .small { font-size: 12px }
         />
         <button
           type="button"
-          onClick={() => void wipe()}
+          onClick={() => askManager('Wipe this device', () => void wipe())}
           disabled={confirmWipe.trim().toUpperCase() !== 'WIPE'}
           className="btn btn-danger"
         >
@@ -1375,6 +1794,136 @@ p { margin: 3px 0 } .small { font-size: 12px }
           Type WIPE to confirm. The button stays grey until then.
         </p>
       )}
+      <ManagerGate
+        open={!!gate}
+        salt={managerSalt}
+        hash={managerHash}
+        title={gate?.title ?? 'Manager approval'}
+        onCancel={() => setGate(null)}
+        onOk={() => {
+          const run = gate?.run;
+          setGate(null);
+          run?.();
+        }}
+      />
     </section>
+  );
+}
+
+function deltaToText(deltaMinor: bigint, currency: CatalogItem['priceCurrency']): string {
+  return currency === 'SATS' ? deltaMinor.toString() : (Number(deltaMinor) / 100).toFixed(2);
+}
+
+function textToDelta(text: string, currency: CatalogItem['priceCurrency']): bigint | null {
+  const raw = text.trim().replace(/^\+/, '');
+  if (currency === 'SATS') return /^\d+$/.test(raw) ? BigInt(raw) : null;
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
+  const [whole = '0', frac = ''] = raw.split('.');
+  return BigInt(whole) * 100n + BigInt(frac.padEnd(2, '0'));
+}
+
+/** One compact row for stock, low-stock badge, ID prompt and add-on choices. */
+function ItemRuleRow({ item, onMessage }: { item: CatalogItem; onMessage: (text: string) => void }) {
+  const [stock, setStock] = useState(item.stock === undefined ? '' : String(item.stock));
+  const [threshold, setThreshold] = useState(
+    item.lowStockThreshold === undefined ? '' : String(item.lowStockThreshold),
+  );
+  const [age, setAge] = useState(item.ageRestricted === true);
+  const [optionsText, setOptionsText] = useState(
+    (item.options ?? [])
+      .map((o) => `${o.name}: +${deltaToText(o.deltaMinor, item.priceCurrency)}`)
+      .join('\n'),
+  );
+  const [note, setNote] = useState<string | null>(null);
+
+  async function saveRow() {
+    const parsedOptions = optionsText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const cut = line.lastIndexOf(':');
+        const name = (cut >= 0 ? line.slice(0, cut) : line).trim();
+        const raw = cut >= 0 ? line.slice(cut + 1) : '';
+        const deltaMinor = textToDelta(raw, item.priceCurrency);
+        return deltaMinor === null ? null : { name, deltaMinor };
+      });
+    if (parsedOptions.some((o) => o === null)) {
+      setNote('Options need a name and a plus amount, like “Oat milk: +0.50”.');
+      return;
+    }
+    const input = {
+      ...item,
+      stock: stock === '' ? undefined : Number(stock),
+      lowStockThreshold: threshold === '' ? undefined : Number(threshold),
+      ageRestricted: age || undefined,
+      options: parsedOptions.length > 0 ? (parsedOptions as { name: string; deltaMinor: bigint }[]) : undefined,
+    };
+    const checked = validateItem(input);
+    if (!checked.ok) {
+      setNote(checked.error);
+      return;
+    }
+    const ledger = createLedger(appStore());
+    await ledger.transaction((draft) => {
+      draft.replaceItems(
+        draft.load().items.map((current) =>
+          current.id === item.id ? { ...current, ...checked.item } : current,
+        ),
+      );
+    });
+    setNote('saved');
+    onMessage(`Saved ${item.name}.`);
+  }
+
+  return (
+    <div className="rounded-lg border border-line p-2" data-item-rule={item.id}>
+      <div className="flex flex-wrap items-end gap-2">
+        <span className="min-w-28 flex-1 text-xs font-medium">
+          {item.emoji ? `${item.emoji} ` : ''}
+          {item.name}
+        </span>
+        <label className="text-[10px] text-muted">
+          Stock
+          <input
+            type="number"
+            min={0}
+            value={stock}
+            onChange={(e) => setStock(e.target.value.replace(/[^\d]/g, ''))}
+            placeholder="off"
+            className="ml-1 w-16 rounded border border-line bg-bg px-1 py-0.5 text-xs"
+          />
+        </label>
+        <label className="text-[10px] text-muted">
+          Low at
+          <input
+            type="number"
+            min={0}
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value.replace(/[^\d]/g, ''))}
+            placeholder="3"
+            className="ml-1 w-12 rounded border border-line bg-bg px-1 py-0.5 text-xs"
+          />
+        </label>
+        <label className="flex items-center gap-1 text-[10px] text-muted">
+          <input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} />
+          Ask for ID
+        </label>
+        <button type="button" onClick={() => void saveRow()} className="btn btn-secondary text-[11px]">
+          Save item
+        </button>
+      </div>
+      <label className="mt-1 block text-[10px] text-muted">
+        Add-on choices — one per line, “Name: +amount”
+        <textarea
+          value={optionsText}
+          onChange={(e) => setOptionsText(e.target.value)}
+          rows={item.options && item.options.length > 0 ? 2 : 1}
+          placeholder="Oat milk: +0.50"
+          className="mt-0.5 w-full rounded border border-line bg-bg p-1 font-mono text-[11px]"
+        />
+      </label>
+      {note && <p className="mt-1 text-[10px] text-muted">{note}</p>}
+    </div>
   );
 }

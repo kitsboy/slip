@@ -430,6 +430,21 @@ The shop’s name, currency, tax, explorer and rate source in one place.
 
 **Limit:** An empty rate endpoint does not turn off automatic prices. Use Fetch the rate for me to choose.
 
+### Old days on this device  `archive`
+
+Keep the books fast when a year of sales is sitting in the browser.
+
+**Say:** Pack old days into one locked file you keep, then take those days off this phone.
+
+**Tap:** Setup → Backups & staff record → Old days on this device
+
+1. Pick the date to keep from — everything before that date is packed.
+1. Enter a passphrase and tap Save archive file. Keep the .sliparchive file and the passphrase somewhere else.
+1. Only after the file is saved does “Trim archived days from this device” unlock. Tap it to take those days off this phone.
+1. To bring days back, choose the .sliparchive file, enter the same passphrase and tap Restore archive.
+
+**Limit:** No server copy and no passphrase reset. A trimmed day lives only in the archive file — lose it and that day is gone from this device.
+
 ## Figures worth explaining on camera
 
 | Figure | One sentence |

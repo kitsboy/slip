@@ -4,11 +4,21 @@
  */
 const KEY = 'slip.float.v1';
 
+export interface FloatMovement {
+  readonly id: string;
+  readonly kind: 'pay-in' | 'pay-out';
+  readonly amountMinor: number;
+  readonly reason: string;
+  readonly at: string;
+}
+
 export interface DayFloat {
   readonly openingMinor?: number;
   readonly countedMinor?: number;
   /** The expected cash takings the merchant compared against, in fiat minor units. */
   readonly expectedMinor?: number;
+  /** Cash put into or taken out of the drawer during the day. */
+  readonly movements?: readonly FloatMovement[];
 }
 
 type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void };
@@ -37,6 +47,35 @@ export function saveFloat(store: Store, date: string, entry: DayFloat): void {
 export function floatVarianceMinor(entry: DayFloat): number | null {
   if (typeof entry.countedMinor !== 'number' || typeof entry.expectedMinor !== 'number') return null;
   return entry.countedMinor - entry.expectedMinor;
+}
+
+/** Pay-ins minus pay-outs for the day, in fiat minor units. */
+export function floatMovementNetMinor(entry: DayFloat): number {
+  return (entry.movements ?? []).reduce(
+    (sum, m) => sum + (m.kind === 'pay-in' ? m.amountMinor : -m.amountMinor),
+    0,
+  );
+}
+
+export function addFloatMovement(
+  store: Store,
+  date: string,
+  movement: Omit<FloatMovement, 'id' | 'at'> & { at?: string },
+): DayFloat {
+  const current = readFloat(store, date);
+  const full: FloatMovement = {
+    id: `fm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 4)}`,
+    kind: movement.kind,
+    amountMinor: Math.round(Math.abs(movement.amountMinor)),
+    reason: movement.reason.trim().slice(0, 80),
+    at: movement.at ?? new Date().toISOString(),
+  };
+  const next: DayFloat = {
+    ...current,
+    movements: [...(current.movements ?? []), full],
+  };
+  saveFloat(store, date, next);
+  return next;
 }
 
 /** Parse a plain fiat amount like "12.50" to cents without floats leaking into arithmetic. */

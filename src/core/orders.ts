@@ -29,6 +29,16 @@ export interface InvoiceLine {
   readonly quantity: number;
   readonly unitAtoms: bigint;
   readonly unitMinor: bigint;
+  /** Catalogue id, when the line came from Sell — lets stock and reports find the item. */
+  readonly itemId?: string;
+  /** Chosen sizes / add-ons, in the order they were shown to the customer. */
+  readonly options?: readonly string[];
+  /** A short note for the kitchen or the customer. */
+  readonly note?: string;
+  /** Optional per-line discount, recorded so a refund share is honest. */
+  readonly discountMinor?: bigint;
+  /** True when this line was an age-restricted item and the counter confirmed ID. */
+  readonly ageChecked?: boolean;
 }
 
 export interface Invoice {
@@ -59,6 +69,12 @@ export interface Invoice {
    */
   readonly receivedAtoms?: bigint | null;
   readonly note: string;
+  /** Table or counter label chosen on Sell; printed on the receipt and kitchen ticket. */
+  readonly tableLabel?: string;
+  /** Free-form order note, printed only when filled in. */
+  readonly orderNote?: string;
+  /** One saved receipt message picked for this sale. */
+  readonly receiptMessage?: string;
 }
 
 export interface CreateInvoiceRequest {
@@ -73,6 +89,9 @@ export interface CreateInvoiceRequest {
   readonly now?: Date;
   readonly buildAddress: (index: number) => string;
   readonly note?: string;
+  readonly tableLabel?: string;
+  readonly orderNote?: string;
+  readonly receiptMessage?: string;
 }
 
 export interface CreateInvoiceResult {
@@ -111,6 +130,9 @@ export function createInvoice(req: CreateInvoiceRequest): CreateInvoiceResult {
     confirmedAt: null,
     manual: false,
     note: req.note ?? '',
+    ...(req.tableLabel?.trim() ? { tableLabel: req.tableLabel.trim().slice(0, 40) } : {}),
+    ...(req.orderNote?.trim() ? { orderNote: req.orderNote.trim().slice(0, 240) } : {}),
+    ...(req.receiptMessage?.trim() ? { receiptMessage: req.receiptMessage.trim().slice(0, 240) } : {}),
   };
 
   // RESERVE only. The index is burned when the address is actually shown to a payer, which

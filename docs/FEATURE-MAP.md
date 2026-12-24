@@ -115,3 +115,26 @@ Paths are relative to the repo root, but older rows were written against `/root/
 | D-84 text size and spacing | Setup → Settings | `normal/large`, `comfortable/compact`, applied to `<html>` |
 | A till you can leave | Settings → Till lock | a PIN locks the whole app, not a drawer; the copy says it is a curtain, not encryption |
 | A sale above the ask | receipt, Books, day close, CSV | named in words; the totals stay at the amount asked for |
+
+## Shop floor: the 20-item counter batch
+
+| Area | What it does | Status | Code |
+|---|---|---|---|
+| Table service | A table label on a sale, printed on the receipt and kept on the row | live | `src/core/orders.ts`, `src/ui/Till.tsx`, `src/core/history.ts` |
+| Kitchen and bar tickets | Items, options and notes only — no prices — printed to a second printer | live | `src/core/kitchen.ts`, `src/ui/Till.tsx` |
+| Stock counts | Stock taken off once per completed sale, put back on an item refund; low and sold-out badges | live | `src/core/ledger.ts`, `src/core/catalog.ts`, `src/ui/Till.tsx` |
+| Item options | Sizes and add-ons per item, priced in minor units, chosen per line | live | `src/core/catalog.ts`, `src/core/catalog-csv.ts`, `src/ui/Till.tsx` |
+| Age-restricted items | An age prompt on the line that records only that the check was done | live | `src/ui/Till.tsx`, `src/core/escpos.ts` |
+| Per-line discounts and overrides | A note, a new price, a percent or fixed discount per line, with a manager PIN gate | live | `src/ui/Till.tsx`, `src/ui/ManagerGate.tsx`, `src/core/money.ts` |
+| Order notes and receipt messages | One order note and one saved receipt message per sale | live | `src/core/settings.ts`, `src/core/orders.ts`, `src/ui/Till.tsx` |
+| Cash helper | Change due, shortfall, and quick tender amounts in whole minor units | live | `src/core/cash.ts`, `src/ui/Till.tsx` |
+| Five languages | English, French, Spanish, German and Portuguese interface strings | live (Till labels partial) | `src/core/i18n.ts`, `src/ui/Settings.tsx` |
+| Mid-shift X report | Sales, refunds, net, open payments and float movements in one printable list | live | `src/core/reports.ts`, `src/ui/History.tsx` |
+| Best sellers and busy hours | What sold and when, from the books on this device | live | `src/core/reports.ts`, `src/ui/History.tsx` |
+| Pay-ins and pay-outs | Cash added to or taken from the drawer, with a reason, kept beside the float | live | `src/core/float.ts`, `src/ui/History.tsx` |
+| Refund by item | Ticking lines suggests the refund share and records which lines came back | live | `src/core/refunds.ts`, `src/ui/History.tsx` |
+| Manager PIN | Gates line price changes, discounts, menu import, bulk edits and wipe | live | `src/core/lock.ts`, `src/ui/ManagerGate.tsx`, `src/ui/Settings.tsx` |
+| Bulk menu edits | Raise or lower every price by %, set a category, hide or show, set stock | live | `src/ui/Settings.tsx` |
+| Closing nudge and daily target | A nudge past closing time while the day is open, and a sats-today bar against a target | live | `src/core/nudge.ts`, `src/ui/Till.tsx` |
+| Old-day archive | Pack old days into one encrypted file, trim after saving, restore by merging | live | `src/core/archive.ts`, `src/ui/Archive.tsx` |
+| Save to a chosen folder | Backups can be saved through the browser's folder picker | live | `src/ui/Backup.tsx` |

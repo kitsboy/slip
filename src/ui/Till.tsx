@@ -48,6 +48,7 @@ import {
   type CatalogItem,
 } from '../core/catalog';
 import {
+  applyDiscount,
   computeTotals,
   fiatToAtoms,
   formatCoinAmount,
@@ -98,10 +99,24 @@ import AmountPad from './AmountPad';
 import Failure from './Failure';
 import ItemMark from './Mark';
 import { announceOnce, cueForTransition, primeAudio } from '../core/sound';
+import { t } from '../core/i18n';
+import { closingNudge, dailyTargetProgress } from '../core/nudge';
+import { dayFingerprint } from '../core/day-close';
+import { kitchenTicketHtml } from '../core/kitchen';
+import { cashChange, quickTenderAmounts } from '../core/cash';
+import ManagerGate from './ManagerGate';
 
 interface CartLine {
+  /** Stable per-line key: the same item with different choices stays two lines. */
+  readonly key: string;
   readonly item: CatalogItem;
   quantity: number;
+  readonly options: readonly string[];
+  readonly optionDeltaMinor: bigint;
+  readonly overrideMinor?: bigint;
+  readonly discount?: { kind: 'percent'; bps: bigint } | { kind: 'fixed'; minor: bigint };
+  readonly note?: string;
+  readonly ageChecked?: boolean;
 }
 
 const POLL_MS = 10_000;
@@ -129,6 +144,25 @@ export default function Till() {
   const [category, setCategory] = useState<string>('All');
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [optionPick, setOptionPick] = useState<CatalogItem | null>(null);
+  const [optionChoice, setOptionChoice] = useState<Record<string, boolean>>({});
+  const [agePrompt, setAgePrompt] = useState<{
+    item: CatalogItem;
+    options: readonly string[];
+    delta: bigint;
+  } | null>(null);
+  const [tableLabel, setTableLabel] = useState('');
+  const [orderNote, setOrderNote] = useState('');
+  const [receiptMessage, setReceiptMessage] = useState('');
+  const [cashGiven, setCashGiven] = useState('');
+  const [editLineKey, setEditLineKey] = useState<string | null>(null);
+  const [editNote, setEditNote] = useState('');
+  const [editPreviewPrice, setEditPreviewPrice] = useState('');
+  const [editPercent, setEditPercent] = useState('');
+  const [editFixed, setEditFixed] = useState('');
+  const [managerAction, setManagerAction] = useState<null | (() => void)>(null);
+  const [managerTitle, setManagerTitle] = useState('Manager approval');
+  const [editReason, setEditReason] = useState('Change a saved line');
   const [custom, setCustom] = useState('');
   const [tipJar, setTipJar] = useState(false);
   const [busyCounter, setBusyCounter] = useState(() => appStore().getItem('slip.busy-counter.v1') === '1');
@@ -507,12 +541,18 @@ export default function Till() {
 
   const totals = useMemo(() => {
     if (!wallet) return null;
-    const lines = cart.map((l) => ({
-      unitMinor: l.item.priceMinor,
-      priceCurrency: l.item.priceCurrency,
-      quantity: BigInt(l.quantity),
-      ...(l.item.taxBps !== undefined ? { taxBps: l.item.taxBps } : {}),
-    }));
+    const lines = cart.map((l) => {
+      const base = l.overrideMinor ?? l.item.priceMinor;
+      const addOn = l.overrideMinor === undefined && l.item.priceCurrency === 'FIAT' ? l.optionDeltaMinor : 0n;
+      return {
+        unitMinor: base,
+        priceCurrency: l.item.priceCurrency,
+        quantity: BigInt(l.quantity),
+        ...(addOn > 0n ? { modifiersMinor: addOn } : {}),
+        ...(l.discount ? { discount: l.discount } : {}),
+        ...(l.item.taxBps !== undefined ? { taxBps: l.item.taxBps } : {}),
+      };
+    });
     const customMinor = custom.trim() ? parseFiatSafe(custom, settings.currency) : null;
     if (custom.trim() && customMinor === null) return null;
     if (customMinor !== null)
@@ -559,8 +599,20 @@ export default function Till() {
   const pair=previewSplit();
   const chargeLabel=pair&&otherWallet?`${formatCoinAmount(pair.atoms,coin)} + ${formatCoinAmount(pair.second.sats,otherWallet.coin)}`:mixedSplit?'Check both prices':formatCoinAmount(chargeSats??0n,coin);
 
+  // Cash helper: what to hand back when the customer pays with notes. Nothing is stored.
+  const cashChangeNote = (() => {
+    if (!cashGiven.trim() || !totals) return '';
+    const given = parseFiatSafe(cashGiven, settings.currency);
+    if (given === null) return `Check the amount in ${settings.currency}`;
+    const out = cashChange(Number(given), Number(totals.totalMinor));
+    if (out.shortMinor > 0) {
+      return `Short ${formatFiat({ minor: BigInt(out.shortMinor), currency: settings.currency })}`;
+    }
+    return `${t(settings.language, 'change')} ${formatFiat({ minor: BigInt(out.changeMinor), currency: settings.currency })}`;
+  })();
+
   // Removing a line completely is destructive, so it leaves a way back for a moment.
-  const [undone, setUndone] = useState<{ item: CatalogItem; quantity: number } | null>(null);
+  const [undone, setUndone] = useState<CartLine | null>(null);
   const [padOpen, setPadOpen] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   // "/" jumps to item search from anywhere on Sell, unless a field or dialog is already focused.
@@ -585,21 +637,195 @@ export default function Till() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  function addLine(item: CatalogItem) {
+  function addResolved(
+    item: CatalogItem,
+    options: readonly string[],
+    optionDeltaMinor: bigint,
+    ageChecked: boolean,
+  ) {
     setCart((lines) => {
-      const existing = lines.find((l) => l.item.id === item.id);
-      if (existing)
-        return lines.map((l) => (l.item.id === item.id ? { ...l, quantity: l.quantity + 1 } : l));
-      return [...lines, { item, quantity: 1 }];
+      const same = lines.find(
+        (l) =>
+          l.item.id === item.id &&
+          l.options.join('|') === options.join('|') &&
+          l.ageChecked === (ageChecked || undefined) &&
+          l.overrideMinor === undefined &&
+          l.discount === undefined &&
+          l.note === undefined,
+      );
+      if (same)
+        return lines.map((l) => (l.key === same.key ? { ...l, quantity: l.quantity + 1 } : l));
+      return [
+        ...lines,
+        {
+          key: `ln_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          item,
+          quantity: 1,
+          options,
+          optionDeltaMinor,
+          ...(ageChecked ? { ageChecked: true } : {}),
+        },
+      ];
     });
   }
 
-  function removeLine(id: string) {
+  function addLine(item: CatalogItem) {
+    const live = items.find((i) => i.id === item.id) ?? item;
+    if (live.stock !== undefined && live.stock <= 0) {
+      setStatus(`${live.name} is out of stock. Add stock in Settings → Menu table.`);
+      return;
+    }
+    if (live.options && live.options.length > 0) {
+      setOptionChoice({});
+      setOptionPick(live);
+      return;
+    }
+    if (live.ageRestricted) {
+      setAgePrompt({ item: live, options: [], delta: 0n });
+      return;
+    }
+    addResolved(live, [], 0n, false);
+  }
+
+  function confirmOptions() {
+    if (!optionPick) return;
+    const chosen = (optionPick.options ?? []).filter((o) => optionChoice[o.name]);
+    const names = chosen.map((o) => o.name);
+    const delta = chosen.reduce((sum, o) => sum + o.deltaMinor, 0n);
+    const item = optionPick;
+    setOptionPick(null);
+    if (item.ageRestricted) setAgePrompt({ item, options: names, delta });
+    else addResolved(item, names, delta, false);
+  }
+
+  function removeLine(key: string) {
     setCart((lines) =>
       lines
-        .map((l) => (l.item.id === id ? { ...l, quantity: l.quantity - 1 } : l))
+        .map((l) => (l.key === key ? { ...l, quantity: l.quantity - 1 } : l))
         .filter((l) => l.quantity > 0),
     );
+  }
+
+  function bumpLine(line: CartLine) {
+    if (
+      line.overrideMinor !== undefined ||
+      line.discount !== undefined ||
+      (line.note ?? '').trim() !== '' ||
+      line.ageChecked
+    ) {
+      setCart((lines) =>
+        lines.map((l) => (l.key === line.key ? { ...l, quantity: l.quantity + 1 } : l)),
+      );
+      return;
+    }
+    addResolved(line.item, line.options, line.optionDeltaMinor, false);
+  }
+
+  function confirmAge() {
+    if (!agePrompt) return;
+    addResolved(agePrompt.item, agePrompt.options, agePrompt.delta, true);
+    setAgePrompt(null);
+  }
+
+  function minorToInput(minor: bigint): string {
+    const decimals = minorUnitsOf(settings.currency);
+    const digits = minor.toString().padStart(decimals + 1, '0');
+    return decimals === 0
+      ? digits
+      : `${digits.slice(0, digits.length - decimals)}.${digits.slice(digits.length - decimals)}`;
+  }
+
+  function openLineEdit(l: CartLine) {
+    setEditLineKey(l.key);
+    setEditNote(l.note ?? '');
+    setEditPreviewPrice(
+      l.overrideMinor === undefined
+        ? ''
+        : l.item.priceCurrency === 'SATS'
+          ? l.overrideMinor.toString()
+          : minorToInput(l.overrideMinor),
+    );
+    setEditPercent(l.discount?.kind === 'percent' ? String(l.discount.bps / 100n) : '');
+    setEditFixed(l.discount?.kind === 'fixed' ? minorToInput(l.discount.minor) : '');
+    setEditReason('Change a saved line');
+  }
+
+  function applyLineEdit(next: Partial<CartLine>) {
+    if (!editLineKey) return;
+    setCart((lines) => lines.map((l) => (l.key === editLineKey ? { ...l, ...next } : l)));
+  }
+
+  function saveLineEdit() {
+    if (!editLineKey) return;
+    const base = cart.find((l) => l.key === editLineKey);
+    if (!base) {
+      setEditLineKey(null);
+      return;
+    }
+    const note = editNote.trim();
+    let discount: CartLine['discount'] | undefined;
+    const pct = editPercent.trim();
+    const fixed = editFixed.trim();
+    if (pct) {
+      const n = Number(pct);
+      if (!Number.isFinite(n) || n <= 0 || n > 100) {
+        setStatus('Enter a discount from 0 to 100.');
+        return;
+      }
+      discount = { kind: 'percent', bps: BigInt(Math.round(n * 100)) };
+    } else if (fixed) {
+      const minor = parseFiatSafe(fixed, settings.currency);
+      if (minor === null || minor <= 0n) {
+        setStatus(`Check the discount amount in ${settings.currency}.`);
+        return;
+      }
+      discount = { kind: 'fixed', minor };
+    }
+    let overrideMinor: bigint | undefined;
+    const px = editPreviewPrice.trim();
+    if (px) {
+      if (base.item.priceCurrency === 'SATS') {
+        if (!/^\d+$/.test(px)) {
+          setStatus('Enter a whole number of sats for the new price.');
+          return;
+        }
+        overrideMinor = BigInt(px);
+      } else {
+        const minor = parseFiatSafe(px, settings.currency);
+        if (minor === null || minor <= 0n) {
+          setStatus(`Check the new price in ${settings.currency}.`);
+          return;
+        }
+        overrideMinor = minor;
+      }
+    }
+    applyLineEdit({
+      note: note || undefined,
+      discount,
+      overrideMinor,
+      ...(editReason.trim() ? { editReason: editReason.trim() } : {}),
+    });
+    setEditLineKey(null);
+  }
+
+  function presetDiscount(bps: bigint) {
+    if (!editLineKey) return;
+    setEditPercent(String(bps / 100n));
+    setEditFixed('');
+  }
+
+  function withManager(title: string, action: () => void) {
+    if (settings.managerPinHash && settings.managerPinSalt) {
+      setManagerTitle(title);
+      setManagerAction(() => action);
+    } else {
+      action();
+    }
+  }
+
+  function printKitchen(invoice: Invoice) {
+    const html = kitchenTicketHtml(invoice, settings.businessName);
+    openPrintable(html, 'slip-kitchen', 'width=380,height=620');
   }
 
   function saveTabs(next: ParkedTab[]) {
@@ -640,7 +866,14 @@ export default function Till() {
     const missing: string[] = [];
     for (const line of tab.lines) {
       const item = items.find((i) => i.id === line.itemId);
-      if (item) lines.push({ item, quantity: line.quantity });
+      if (item)
+        lines.push({
+          key: `ln_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          item,
+          quantity: line.quantity,
+          options: [],
+          optionDeltaMinor: 0n,
+        });
       else missing.push(line.name);
     }
     setCart(lines);
@@ -663,7 +896,14 @@ export default function Till() {
     const lines: CartLine[] = [];
     for (const line of lastSale.lines) {
       const item = items.find((i) => i.id === line.itemId);
-      if (item) lines.push({ item, quantity: line.quantity });
+      if (item)
+        lines.push({
+          key: `ln_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+          item,
+          quantity: line.quantity,
+          options: [],
+          optionDeltaMinor: 0n,
+        });
     }
     setCart(lines);
     setCustom(lastSale.custom);
@@ -767,12 +1007,23 @@ export default function Till() {
       return;
     }
 
-    const lines = cart.map((l) => ({
-      name: l.item.name,
-      quantity: l.quantity,
-      unitAtoms: l.item.priceCurrency === 'SATS' ? l.item.priceMinor : 0n,
-      unitMinor: l.item.priceCurrency === 'SATS' ? 0n : l.item.priceMinor,
-    }));
+    const lines = cart.map((l) => {
+      const base = l.overrideMinor ?? l.item.priceMinor;
+      const addOn = l.overrideMinor === undefined && l.item.priceCurrency === 'FIAT' ? l.optionDeltaMinor : 0n;
+      const raw = (base + addOn) * BigInt(l.quantity);
+      const discountMinor = l.discount ? raw - applyDiscount(raw, l.discount) : 0n;
+      return {
+        name: l.item.name,
+        quantity: l.quantity,
+        unitAtoms: l.item.priceCurrency === 'SATS' ? base : 0n,
+        unitMinor: l.item.priceCurrency === 'SATS' ? 0n : base + addOn,
+        itemId: l.item.id,
+        ...(l.options.length > 0 ? { options: l.options } : {}),
+        ...(l.note?.trim() ? { note: l.note.trim() } : {}),
+        ...(discountMinor > 0n ? { discountMinor } : {}),
+        ...(l.ageChecked ? { ageChecked: true } : {}),
+      };
+    });
 
     try {
       const { created, secondInvoice } = await ledger.transaction((ledger) => {
@@ -791,6 +1042,9 @@ export default function Till() {
           note: tipJar
             ? `tip jar${staffId ? ` for ${settings.staff.find((s) => s.walletId === staffId)?.name ?? ''}` : ''}`
             : '',
+          ...(tableLabel.trim() ? { tableLabel: tableLabel.trim() } : {}),
+          ...(orderNote.trim() ? { orderNote: orderNote.trim() } : {}),
+          ...(receiptMessage.trim() ? { receiptMessage: receiptMessage.trim() } : {}),
         });
         // The address is about to reach a payer, so the index is burned now — not at
         // creation, so an abandoned cart never consumes one.
@@ -908,7 +1162,7 @@ export default function Till() {
           if (!live || !sameInvoice(live, target)) throw new Error('This sale changed in another tab. Reopen it before checking again.');
           draft.touchInvoice(live.id, { status: updated.status, seenAt: updated.seenAt, confirmedAt: updated.confirmedAt, receivedAtoms: updated.receivedAtoms });
         });
-        if (cue) announceOnce(updated.id, cue, { enabled: settings.assist.soundOnPayment });
+        if (cue) announceOnce(updated.id, cue, { enabled: settings.assist.soundOnPayment, style: settings.paymentSound });
         setInvoice((cur) => (cur && cur.id === updated.id ? updated : cur));
         const bothIn = !leg2 || leg2.status === 'complete';
         const displayPaid = updated.status === 'complete' && bothIn;
@@ -1218,7 +1472,7 @@ export default function Till() {
       });
       return;
     }
-    announceOnce(updated.id, 'paid', { enabled: settings.assist.soundOnPayment });
+    announceOnce(updated.id, 'paid', { enabled: settings.assist.soundOnPayment, style: settings.paymentSound });
     const anchor = ledger.load().anchors.find((a) => a.date === updated.createdAt.slice(0, 10));
     setProof({
       id: updated.id,
@@ -1725,6 +1979,16 @@ export default function Till() {
               Print on thermal
             </button>
           )}
+          {receipt.note !== 'rehearsal' && (
+            <button
+              type="button"
+              data-kitchen-ticket
+              onClick={() => printKitchen(receipt)}
+              className="btn btn-secondary"
+            >
+              {t(settings.language, 'kitchen')}
+            </button>
+          )}
           {thermalNote && (
             <span className="w-full text-[11px] text-muted" role="status" data-thermal-note>
               {thermalNote}
@@ -1742,6 +2006,16 @@ export default function Till() {
   const blocked = !wallet || !payee || statusOf(payee) !== 'ready' || !totals || !chargeSats || compareStopped;
   const cats = ['All', ...categories(items)];
   const walletTakings = wallet ? takingsToday(ledger.load().invoices, wallet.id) : 0n;
+  // Daily target is in sats; only shown for a BTC wallet where atoms are sats.
+  const targetProgress =
+    wallet && wallet.coin !== 'ltc' ? dailyTargetProgress(walletTakings, settings.dailyTargetSats) : null;
+  const todayDay = new Date().toISOString().slice(0, 10);
+  const todayLedger = ledger.load();
+  // "Closed today" only counts when the closure still matches today's books — a new sale re-opens it.
+  const todayClosed = (todayLedger.closures ?? []).some(
+    (c) => c.date === todayDay && c.fingerprint === dayFingerprint(todayLedger, todayDay),
+  );
+  const showClosingNudge = closingNudge(settings.closingTime, new Date(), todayClosed);
 
   return (
     <section className="mt-6 panel" data-panel="till" data-busy-counter={busyCounter ? "on" : "off"}>
@@ -2023,13 +2297,16 @@ export default function Till() {
                   >
                     {visible.map((i) => {
                       const inCart = cart.find((l) => l.item.id === i.id);
+                      const soldOut = i.stock !== undefined && i.stock <= 0;
+                      const low = !soldOut && i.stock !== undefined && i.stock <= (i.lowStockThreshold ?? 3);
                       return (
                         <button
                           key={i.id}
                           type="button"
                           tabIndex={3}
                           onClick={() => addLine(i)}
-                          className={`relative flex min-h-24 flex-col justify-between rounded-xl border border-line bg-surface-2 p-3 text-left transition hover:border-accent active:scale-[0.98] v2-tile`}
+                          aria-disabled={soldOut || undefined}
+                          className={`relative flex min-h-24 flex-col justify-between rounded-xl border border-line bg-surface-2 p-3 text-left transition hover:border-accent active:scale-[0.98] v2-tile${soldOut ? ' opacity-50' : ''}`}
                         >
                           {inCart && (
                             <span
@@ -2039,6 +2316,15 @@ export default function Till() {
                               ×{inCart.quantity}
                             </span>
                           )}
+                          {soldOut ? (
+                            <span className="absolute left-2 top-2 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold text-secondary">
+                              Sold out
+                            </span>
+                          ) : low ? (
+                            <span className="absolute left-2 top-2 rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold text-warn">
+                              Low · {i.stock}
+                            </span>
+                          ) : null}
                           <span className="block" aria-hidden>
                             <ItemMark id={i.id} emoji={i.emoji} />
                           </span>
@@ -2274,44 +2560,117 @@ export default function Till() {
               <h3 className="v2-cart-heading">
                 Current sale <span>{cart.reduce((n, line) => n + line.quantity, 0)} items</span>
               </h3>
+              {showClosingNudge && (
+                <p
+                  className="mt-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs"
+                  role="status"
+                  data-closing-nudge
+                >
+                  It is past closing time ({settings.closingTime}). Close today's books in
+                  History when you are ready.
+                </p>
+              )}
+              {targetProgress && (
+                <div className="mt-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs" data-target>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>
+                      {t(settings.language, 'target')}: {formatSats(targetProgress.todayAtoms)} /{' '}
+                      {formatSats(targetProgress.targetAtoms)}
+                    </span>
+                    <span className="figure">{targetProgress.percent}%</span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: `${targetProgress.percent}%` }}
+                    />
+                  </div>
+                  {targetProgress.met && (
+                    <p className="mt-1 text-muted">Target met today.</p>
+                  )}
+                </div>
+              )}
               {cart.length > 0 && (
                 <ul className="mt-3 space-y-1 v2-cart-lines">
-                  {cart.map((l) => (
-                    <li
-                      key={l.item.id}
-                      className="flex items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-sm"
-                    >
-                      <span className="flex-1 v2-cart-name">{l.item.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeLine(l.item.id)}
-                        className={c27}
-                        aria-label={`One fewer ${l.item.name}`}
+                  {cart.map((l) => {
+                    const base = l.overrideMinor ?? l.item.priceMinor;
+                    const addOn =
+                      l.overrideMinor === undefined && l.item.priceCurrency === 'FIAT'
+                        ? l.optionDeltaMinor
+                        : 0n;
+                    const unit = base + addOn;
+                    return (
+                      <li
+                        key={l.key}
+                        className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-sm"
                       >
-                        −
-                      </button>
-                      <span className="figure w-6 text-center tabular-nums">{l.quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => addLine(l.item)}
-                        className={c27}
-                        aria-label={`One more ${l.item.name}`}
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUndone({ item: l.item, quantity: l.quantity });
-                          setCart((lines) => lines.filter((x) => x.item.id !== l.item.id));
-                        }}
-                        className={`grid h-9 w-9 place-items-center rounded-lg border border-line text-base text-secondary v2-qremove`}
-                        aria-label={`Remove ${l.item.name} entirely`}
-                      >
-                        ×
-                      </button>
-                    </li>
-                  ))}
+                        <span className="flex-1 v2-cart-name">
+                          {l.item.name}
+                          {l.options.length > 0 && (
+                            <span className="block text-[11px] text-muted">
+                              {l.options.join(', ')}
+                            </span>
+                          )}
+                          {(l.overrideMinor !== undefined || l.discount || l.note || l.ageChecked) && (
+                            <span className="block text-[11px] text-muted">
+                              {l.overrideMinor !== undefined && (
+                                <>
+                                  price set to{' '}
+                                  {l.item.priceCurrency === 'SATS'
+                                    ? formatSats(l.overrideMinor)
+                                    : formatFiat({ minor: l.overrideMinor, currency: settings.currency })}
+                                  {' · '}
+                                </>
+                              )}
+                              {l.discount && <>discount {describeDiscount(l.discount, settings.currency)} · </>}
+                              {l.ageChecked && <>ID checked · </>}
+                              {l.note && <>“{l.note}”</>}
+                              <button
+                                type="button"
+                                className="ml-1 underline"
+                                onClick={() => openLineEdit(l)}
+                              >
+                                edit
+                              </button>
+                            </span>
+                          )}
+                        </span>
+                        <span className="figure text-[11px] text-muted">
+                          {l.item.priceCurrency === 'SATS'
+                            ? formatSats(unit)
+                            : formatFiat({ minor: unit, currency: settings.currency })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeLine(l.key)}
+                          className={c27}
+                          aria-label={`One fewer ${l.item.name}`}
+                        >
+                          −
+                        </button>
+                        <span className="figure w-6 text-center tabular-nums">{l.quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() => bumpLine(l)}
+                          className={c27}
+                          aria-label={`One more ${l.item.name}`}
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUndone(l);
+                            setCart((lines) => lines.filter((x) => x.key !== l.key));
+                          }}
+                          className={`grid h-9 w-9 place-items-center rounded-lg border border-line text-base text-secondary v2-qremove`}
+                          aria-label={`Remove ${l.item.name} entirely`}
+                        >
+                          ×
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 
@@ -2329,16 +2688,13 @@ export default function Till() {
                     type="button"
                     className="btn btn-secondary px-2 py-1 text-xs"
                     onClick={() => {
-                      setCart((lines) => {
-                        const existing = lines.find((l) => l.item.id === undone.item.id);
-                        return existing
-                          ? lines.map((l) =>
-                              l.item.id === undone.item.id
-                                ? { ...l, quantity: l.quantity + undone.quantity }
-                                : l,
-                            )
-                          : [...lines, { item: undone.item, quantity: undone.quantity }];
-                      });
+                      setCart((lines) => [
+                        ...lines,
+                        {
+                          ...undone,
+                          key: `ln_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                        },
+                      ]);
                       setUndone(null);
                     }}
                   >
@@ -2354,6 +2710,74 @@ export default function Till() {
                   </button>
                 </p>
               )}
+
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {settings.tableService && (
+                  <label className="text-xs text-secondary">
+                    {t(settings.language, 'table')}
+                    <input
+                      type="text"
+                      value={tableLabel}
+                      onChange={(e) => setTableLabel(e.target.value)}
+                      maxLength={16}
+                      placeholder="12 or patio"
+                      className="mt-1 w-full rounded-lg border border-line px-2 py-1.5 text-sm"
+                    />
+                  </label>
+                )}
+                <label className="text-xs text-secondary">
+                  {t(settings.language, 'note')}
+                  <input
+                    type="text"
+                    value={orderNote}
+                    onChange={(e) => setOrderNote(e.target.value)}
+                    maxLength={120}
+                    placeholder="for the kitchen"
+                    className="mt-1 w-full rounded-lg border border-line px-2 py-1.5 text-sm"
+                  />
+                </label>
+                {settings.receiptMessages.length > 0 && (
+                  <label className="text-xs text-secondary sm:col-span-2">
+                    Receipt message
+                    <select
+                      value={receiptMessage}
+                      onChange={(e) => setReceiptMessage(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-line px-2 py-1.5 text-sm"
+                    >
+                      <option value="">None</option>
+                      {settings.receiptMessages.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="text-xs text-secondary sm:col-span-2">
+                  {t(settings.language, 'tendered')}
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={cashGiven}
+                      onChange={(e) => setCashGiven(e.target.value)}
+                      placeholder={settings.currency}
+                      className="w-28 rounded-lg border border-line px-2 py-1.5 text-sm"
+                    />
+                    {quickTenderAmounts(Number(totals?.totalMinor ?? 0n), settings.currency).map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setCashGiven(minorToInput(BigInt(amt)))}
+                        className="btn btn-secondary px-2 py-1 text-xs"
+                      >
+                        {formatFiat({ minor: BigInt(amt), currency: settings.currency })}
+                      </button>
+                    ))}
+                    {cashChangeNote && <span className="text-xs text-muted">{cashChangeNote}</span>}
+                  </div>
+                </label>
+              </div>
               {totals && (
                 <div className="mt-3 rounded-xl border border-line bg-surface p-3" data-totals>
                   <p className="mt-2 text-xs text-muted">
@@ -2507,6 +2931,219 @@ export default function Till() {
               setStatus('amount added — check it, then charge');
             }}
           />
+          {optionPick && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Options for ${optionPick.name}`}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+              data-options-dialog
+            >
+              <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-4 shadow-2xl">
+                <p className="eyebrow">Options</p>
+                <h3 className="mt-1 font-serif text-lg">{optionPick.name}</h3>
+                <div className="mt-3 space-y-1">
+                  {(optionPick.options ?? []).map((opt) => (
+                    <label
+                      key={opt.name}
+                      className="flex items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!optionChoice[opt.name]}
+                        onChange={(e) =>
+                          setOptionChoice((c) => ({ ...c, [opt.name]: e.target.checked }))
+                        }
+                      />
+                      <span className="flex-1">{opt.name}</span>
+                      <span className="figure text-xs text-muted">
+                        {opt.deltaMinor > 0n
+                          ? `+${
+                              optionPick.priceCurrency === 'SATS'
+                                ? formatSats(opt.deltaMinor)
+                                : formatFiat({ minor: opt.deltaMinor, currency: settings.currency })
+                            }`
+                          : 'no charge'}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-secondary text-xs"
+                    onClick={() => setOptionPick(null)}
+                  >
+                    {t(settings.language, 'cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary text-xs"
+                    data-options-add
+                    onClick={confirmOptions}
+                  >
+                    Add to sale
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {agePrompt && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Check ID"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+              data-age-dialog
+            >
+              <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-4 shadow-2xl">
+                <p className="eyebrow">Age check</p>
+                <h3 className="mt-1 font-serif text-lg">{agePrompt.item.name}</h3>
+                <p className="mt-2 text-sm text-secondary">
+                  Check the customer's ID and confirm they are old enough. slip does not store ID
+                  details — only that the check was done on this sale.
+                </p>
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-secondary text-xs"
+                    onClick={() => setAgePrompt(null)}
+                  >
+                    {t(settings.language, 'cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary text-xs"
+                    data-age-confirm
+                    onClick={confirmAge}
+                  >
+                    ID checked — add
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {editLineKey && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Edit line"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+              data-line-editor
+            >
+              <div className="w-full max-w-sm rounded-2xl border border-line bg-card p-4 shadow-2xl">
+                <p className="eyebrow">{t(settings.language, 'discount')} · {t(settings.language, 'note')}</p>
+                <h3 className="mt-1 font-serif text-lg">
+                  {cart.find((l) => l.key === editLineKey)?.item.name ?? 'Line'}
+                </h3>
+                <label className="mt-3 block text-xs text-muted">
+                  {t(settings.language, 'note')}
+                  <input
+                    type="text"
+                    value={editNote}
+                    onChange={(e) => setEditNote(e.target.value)}
+                    maxLength={90}
+                    placeholder="no onions"
+                    className="mt-1 w-full rounded-lg border border-line bg-bg p-2 text-sm"
+                  />
+                </label>
+                <label className="mt-3 block text-xs text-muted">
+                  New price (leave empty for the menu price)
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={editPreviewPrice}
+                    onChange={(e) => setEditPreviewPrice(e.target.value)}
+                    placeholder={settings.currency}
+                    className="mt-1 w-full rounded-lg border border-line bg-bg p-2 text-sm"
+                  />
+                </label>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <label className="text-xs text-muted">
+                    {t(settings.language, 'discount')} %
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={editPercent}
+                      onChange={(e) => {
+                        setEditPercent(e.target.value);
+                        setEditFixed('');
+                      }}
+                      className="mt-1 w-full rounded-lg border border-line bg-bg p-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs text-muted">
+                    or fixed {settings.currency}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={editFixed}
+                      onChange={(e) => {
+                        setEditFixed(e.target.value);
+                        setEditPercent('');
+                      }}
+                      className="mt-1 w-full rounded-lg border border-line bg-bg p-2 text-sm"
+                    />
+                  </label>
+                </div>
+                {settings.discountPresets.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {settings.discountPresets.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        className="btn btn-secondary px-2 py-1 text-xs"
+                        onClick={() => presetDiscount(BigInt(Math.round(p.bps)))}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-secondary text-xs"
+                    onClick={() => setEditLineKey(null)}
+                  >
+                    {t(settings.language, 'cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary text-xs"
+                    data-line-save
+                    onClick={() => {
+                      const needsApproval =
+                        !!settings.managerPinHash &&
+                        !!settings.managerPinSalt &&
+                        (editPreviewPrice.trim() !== '' ||
+                          editPercent.trim() !== '' ||
+                          editFixed.trim() !== '');
+                      if (needsApproval) withManager('Apply a discount or new price', saveLineEdit);
+                      else saveLineEdit();
+                    }}
+                  >
+                    {t(settings.language, 'save')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <ManagerGate
+            open={!!managerAction}
+            salt={settings.managerPinSalt}
+            hash={settings.managerPinHash}
+            title={managerTitle}
+            onCancel={() => setManagerAction(null)}
+            onOk={() => {
+              const run = managerAction;
+              setManagerAction(null);
+              run?.();
+            }}
+          />
         </>
       )}
     </section>
@@ -2610,4 +3247,13 @@ function parseFiatSafe(text: string, currency: string): bigint | null {
   } catch {
     return null;
   }
+}
+
+function describeDiscount(
+  d: { kind: 'percent'; bps: bigint } | { kind: 'fixed'; minor: bigint },
+  currency: string,
+): string {
+  return d.kind === 'percent'
+    ? `${Number(d.bps) / 100}%`
+    : formatFiat({ minor: d.minor, currency });
 }

@@ -39,6 +39,8 @@ export interface Ledger {
   anchors: Anchor[];
   /** Refunds are records of money the merchant moved elsewhere — never movements by slip. */
   refunds: Refund[];
+  /** Invoice ids whose catalogue stock has already been taken off the shelf. */
+  stockApplied?: string[];
 }
 
 export function emptyLedger(): Ledger {
@@ -53,12 +55,18 @@ export function emptyLedger(): Ledger {
   };
 }
 
-interface WireItem extends Omit<CatalogItem, 'priceMinor'> {
-  priceMinor: string;
+interface WireOption {
+  name: string;
+  deltaMinor: string;
 }
-interface WireLine extends Omit<InvoiceLine, 'unitAtoms' | 'unitMinor'> {
+interface WireItem extends Omit<CatalogItem, 'priceMinor' | 'options'> {
+  priceMinor: string;
+  options?: WireOption[];
+}
+interface WireLine extends Omit<InvoiceLine, 'unitAtoms' | 'unitMinor' | 'discountMinor'> {
   unitAtoms: string;
   unitMinor: string;
+  discountMinor?: string;
 }
 interface WireInvoice
   extends Omit<
@@ -81,6 +89,7 @@ export interface WireLedger {
   watches?: Watch[];
   anchors?: Anchor[];
   refunds?: (Omit<Refund, 'atoms'> & { atoms: string })[];
+  stockApplied?: string[];
   items: WireItem[];
   invoices: WireInvoice[];
   requests: WireRequest[];
@@ -95,7 +104,13 @@ export function toWire(ledger: Ledger): WireLedger {
   return {
     version: 1,
     closures: ledger.closures,
-    items: ledger.items.map((i) => ({ ...i, priceMinor: i.priceMinor.toString() })),
+    items: ledger.items.map(({ options, ...item }) => ({
+      ...item,
+      priceMinor: item.priceMinor.toString(),
+      ...(options
+        ? { options: options.map((o) => ({ name: o.name, deltaMinor: o.deltaMinor.toString() })) }
+        : {}),
+    })),
     invoices: ledger.invoices.map((i) => ({
       ...i,
       amountAtoms: i.amountAtoms.toString(),
@@ -105,10 +120,11 @@ export function toWire(ledger: Ledger): WireLedger {
           ? null
           : i.receivedAtoms.toString(),
       rateMinorPerCoin: i.rateMinorPerCoin === null ? null : i.rateMinorPerCoin.toString(),
-      lines: i.lines.map((l) => ({
-        ...l,
-        unitAtoms: l.unitAtoms.toString(),
-        unitMinor: l.unitMinor.toString(),
+      lines: i.lines.map(({ discountMinor, ...line }) => ({
+        ...line,
+        unitAtoms: line.unitAtoms.toString(),
+        unitMinor: line.unitMinor.toString(),
+        ...(discountMinor !== undefined ? { discountMinor: discountMinor.toString() } : {}),
       })),
     })),
     requests: ledger.requests.map((r) => ({ ...r, amountMinor: r.amountMinor.toString() })),
@@ -116,13 +132,20 @@ export function toWire(ledger: Ledger): WireLedger {
     watches: ledger.watches,
     anchors: ledger.anchors,
     refunds: ledger.refunds.map((r) => ({ ...r, atoms: r.atoms.toString() })),
+    stockApplied: ledger.stockApplied ?? [],
   };
 }
 
 export function fromWire(wire: WireLedger): Ledger {
   const result: Ledger = {
     closures: wire.closures ?? [],
-    items: (wire.items ?? []).map((i) => ({ ...i, priceMinor: big(i.priceMinor) })),
+    items: (wire.items ?? []).map(({ options, ...item }) => ({
+      ...item,
+      priceMinor: big(item.priceMinor),
+      ...(options
+        ? { options: options.map((o) => ({ name: o.name, deltaMinor: big(o.deltaMinor) })) }
+        : {}),
+    })),
     invoices: (wire.invoices ?? []).map((i) => ({
       ...i,
       // A stored status is a claim; an unknown one falls back to awaiting rather than
@@ -143,10 +166,11 @@ export function fromWire(wire: WireLedger): Ledger {
       receivedAtoms:
         i.receivedAtoms === null || i.receivedAtoms === undefined ? null : big(i.receivedAtoms),
       rateMinorPerCoin: i.rateMinorPerCoin === null ? null : big(i.rateMinorPerCoin),
-      lines: (i.lines ?? []).map((l) => ({
-        ...l,
-        unitAtoms: big(l.unitAtoms),
-        unitMinor: big(l.unitMinor),
+      lines: (i.lines ?? []).map(({ discountMinor, ...line }) => ({
+        ...line,
+        unitAtoms: big(line.unitAtoms),
+        unitMinor: big(line.unitMinor),
+        ...(discountMinor !== undefined ? { discountMinor: big(discountMinor) } : {}),
       })),
     })),
     requests: (wire.requests ?? []).map((r) => ({ ...r, amountMinor: big(r.amountMinor) })),
@@ -162,6 +186,9 @@ export function fromWire(wire: WireLedger): Ledger {
     refunds: (wire.refunds ?? [])
       .filter((r) => Boolean(r) && typeof r.invoiceId === 'string')
       .map((r) => ({ ...r, atoms: big(r.atoms) })),
+    stockApplied: Array.isArray(wire.stockApplied)
+      ? wire.stockApplied.filter((id): id is string => typeof id === 'string')
+      : [],
   };
   numberReceipts(result);
   return result;
@@ -220,6 +247,38 @@ export interface LedgerRepository {
   refunds(): Refund[];
 }
 
+/**
+ * Takes sold quantities off tracked stock once per completed invoice. Runs inside save so every
+ * path that settles a sale — chain check, manual mark, restored backup — obeys the same rule.
+ */
+function applyStock(ledger: Ledger): Ledger {
+  const applied = new Set(ledger.stockApplied ?? []);
+  const completed = ledger.invoices.filter(
+    (i) => i.status === 'complete' && i.note !== 'rehearsal' && !applied.has(i.id),
+  );
+  if (completed.length === 0) return ledger;
+  const stock = new Map<string, number>();
+  for (const item of ledger.items) if (item.stock !== undefined) stock.set(item.id, item.stock);
+  for (const invoice of completed) {
+    applied.add(invoice.id);
+    for (const line of invoice.lines) {
+      if (!line.itemId) continue;
+      const left = stock.get(line.itemId);
+      if (left === undefined) continue;
+      stock.set(line.itemId, Math.max(0, left - line.quantity));
+    }
+  }
+  return {
+    ...ledger,
+    items: ledger.items.map((item) =>
+      stock.has(item.id) && item.stock !== undefined
+        ? { ...item, stock: stock.get(item.id) ?? item.stock }
+        : item,
+    ),
+    stockApplied: [...applied],
+  };
+}
+
 export function createLedger(store: LedgerStore): LedgerRepository {
   const load = (): Ledger => {
     const raw = store.getItem(LEDGER_KEY);
@@ -235,7 +294,7 @@ export function createLedger(store: LedgerStore): LedgerRepository {
   };
   const save = (ledger: Ledger) => {
     numberReceipts(ledger);
-    store.setItem(LEDGER_KEY, JSON.stringify(toWire(ledger)));
+    store.setItem(LEDGER_KEY, JSON.stringify(toWire(applyStock(ledger))));
   };
 
   const repo: LedgerRepository = {
@@ -306,7 +365,21 @@ export function createLedger(store: LedgerStore): LedgerRepository {
 
     addRefund(refund) {
       const l = load();
-      save({ ...l, refunds: [refund, ...l.refunds] });
+      const invoice = l.invoices.find((i) => i.id === refund.invoiceId);
+      let items = l.items;
+      if (invoice && refund.lineIndexes && refund.lineIndexes.length > 0) {
+        const byItem = new Map<string, number>();
+        for (const index of refund.lineIndexes) {
+          const line = invoice.lines[index];
+          if (!line?.itemId) continue;
+          byItem.set(line.itemId, (byItem.get(line.itemId) ?? 0) + line.quantity);
+        }
+        items = l.items.map((item) => {
+          const back = byItem.get(item.id);
+          return back && item.stock !== undefined ? { ...item, stock: item.stock + back } : item;
+        });
+      }
+      save({ ...l, items, refunds: [refund, ...l.refunds] });
     },
 
     refunds() {

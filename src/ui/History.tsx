@@ -33,13 +33,15 @@ import {
   checkRefund,
   makeRefund,
   refundedSoFar,
+  suggestedLineRefundAtoms,
   type RefundMethod,
 } from '../core/refunds';
 import { refundRequest } from '../core/refund';
 import { rangeClose, rangeCsv, rollUpMonths, summaryCsv } from '../core/report-range';
 import { loadSettings } from '../core/settings';
 import { escposReceipt, escposSummary } from '../core/escpos';
-import { floatVarianceMinor, parseMoneyToMinor, readFloat, saveFloat } from '../core/float';
+import { floatVarianceMinor, parseMoneyToMinor, readFloat, saveFloat, addFloatMovement, floatMovementNetMinor } from '../core/float';
+import { bestSellers, busyHours } from '../core/reports';
 import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import { lastBackupAt } from '../core/backup';
 import { formatCoinAmount } from '../core/money';
@@ -144,6 +146,10 @@ export default function History() {
     typeof savedFloat.expectedMinor === 'number' ? (savedFloat.expectedMinor / 100).toFixed(2) : '',
   );
   const [floatNote, setFloatNote] = useState<string | null>(null);
+  const [floatVersion, setFloatVersion] = useState(0);
+  const [payKind, setPayKind] = useState<'pay-in' | 'pay-out'>('pay-in');
+  const [payAmount, setPayAmount] = useState('');
+  const [payReason, setPayReason] = useState('');
   const [dayLocked, setDayLocked] = useState(() => isDayLocked(appStore(), todayIso));
   const [unlockPin, setUnlockPin] = useState('');
   const [lockNote, setLockNote] = useState<string | null>(null);
@@ -313,6 +319,7 @@ export default function History() {
   );
 
   const [refunding, setRefunding] = useState<SaleRow | null>(null);
+  const [refundLines, setRefundLines] = useState<number[]>([]);
   const [atoms, setAtoms] = useState('');
   const [method, setMethod] = useState<RefundMethod>('onchain-sent');
   const [reason, setReason] = useState('');
@@ -338,6 +345,7 @@ export default function History() {
     const remaining = invoiceFor(row).amountAtoms - refundedSoFar(data.refunds, row.id);
     setRefundAddr('');
     setRefunding(row);
+    setRefundLines([]);
     setAtoms(remaining.toString());
     setMethod('onchain-sent');
     setReason('');
@@ -368,7 +376,14 @@ export default function History() {
       setNote({ kind: 'bad', text: 'give a reason — your future self will want it' });
       return;
     }
-    const refund = makeRefund({ invoice, atoms: value, method, reason, reference });
+    const refund = makeRefund({
+      invoice,
+      atoms: value,
+      method,
+      reason,
+      reference,
+      ...(refundLines.length > 0 ? { lineIndexes: refundLines } : {}),
+    });
     try {
       await ledger.transaction((draft) => {
         const live = draft.load();
@@ -928,7 +943,9 @@ export default function History() {
                   setFloatNote('Use plain amounts like 12.50 (two decimals at most).');
                   return;
                 }
+                const current = readFloat(appStore(), date);
                 const entry = {
+                  ...current,
                   ...(opening !== undefined ? { openingMinor: opening } : {}),
                   ...(expected !== undefined ? { expectedMinor: expected } : {}),
                   ...(counted !== undefined ? { countedMinor: counted } : {}),
@@ -951,6 +968,110 @@ export default function History() {
                 {floatNote}
               </span>
             )}
+          </div>
+
+          <div className="mt-3 border-t border-line pt-3" data-payinout>
+            <h5 className="text-xs font-semibold">Pay in / pay out — {date}</h5>
+            <p className="text-xs text-muted">
+              Money moved in or out of the drawer during the day (a cash drop, petty change). Kept on
+              this device with the float note. Nothing is sent anywhere.
+            </p>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="text-xs text-muted">
+                Type
+                <select
+                  className="input mt-1 block"
+                  value={payKind}
+                  onChange={(e) => setPayKind(e.target.value === 'pay-out' ? 'pay-out' : 'pay-in')}
+                >
+                  <option value="pay-in">Pay in (to drawer)</option>
+                  <option value="pay-out">Pay out (from drawer)</option>
+                </select>
+              </label>
+              <label className="text-xs text-muted">
+                Amount ({settings.currency})
+                <input
+                  className="input mt-1 w-24"
+                  inputMode="decimal"
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  placeholder="0.00"
+                />
+              </label>
+              <label className="text-xs text-muted">
+                Reason
+                <input
+                  className="input mt-1 w-40"
+                  value={payReason}
+                  onChange={(e) => setPayReason(e.target.value)}
+                  maxLength={80}
+                  placeholder="change run"
+                />
+              </label>
+              <button
+                type="button"
+                className="chip"
+                data-add-movement
+                onClick={() => {
+                  const minor = parseMoneyToMinor(payAmount);
+                  if (minor === null || minor <= 0) {
+                    setFloatNote('Enter a pay in/out amount like 12.50.');
+                    return;
+                  }
+                  if (!payReason.trim()) {
+                    setFloatNote('Give the pay in/out a short reason.');
+                    return;
+                  }
+                  addFloatMovement(appStore(), date, {
+                    kind: payKind,
+                    amountMinor: minor,
+                    reason: payReason,
+                  });
+                  setPayAmount('');
+                  setPayReason('');
+                  setFloatVersion((v) => v + 1);
+                  setFloatNote(
+                    payKind === 'pay-in'
+                      ? `Pay in recorded: ${settings.currency} ${(minor / 100).toFixed(2)}.`
+                      : `Pay out recorded: ${settings.currency} ${(minor / 100).toFixed(2)}.`,
+                  );
+                }}
+              >
+                Record movement
+              </button>
+            </div>
+            {(() => {
+              const entry = readFloat(appStore(), date);
+              const moves = entry.movements ?? [];
+              const net = floatMovementNetMinor(entry);
+              return (
+                <div className="mt-2 text-xs" data-movement-list key={floatVersion}>
+                  {moves.length === 0 ? (
+                    <p className="text-muted">No pay ins or pay outs recorded for {date}.</p>
+                  ) : (
+                    <>
+                      <ul className="space-y-0.5">
+                        {moves.map((m) => (
+                          <li key={m.id} className="flex justify-between gap-2">
+                            <span>
+                              {m.kind === 'pay-in' ? 'In' : 'Out'} · {m.reason || 'no reason'}
+                            </span>
+                            <span className="figure">
+                              {m.kind === 'pay-in' ? '+' : '−'}
+                              {settings.currency} {(m.amountMinor / 100).toFixed(2)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1 text-muted">
+                        Net movement: {net >= 0 ? '+' : '−'}
+                        {settings.currency} {(Math.abs(net) / 100).toFixed(2)}
+                      </p>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -1002,6 +1123,54 @@ export default function History() {
           </div>
         ))}
       </div>
+
+      <details className="mt-3 rounded-lg border border-line p-3" data-seller-reports>
+        <summary className="cursor-pointer text-sm font-semibold">
+          What sold on {date} — best sellers and busy hours
+        </summary>
+        {(() => {
+          const dayInvoices = data.invoices.filter(
+            (i) => i.createdAt.slice(0, 10) === date && i.note !== 'rehearsal',
+          );
+          const sellers = bestSellers(dayInvoices);
+          const hours = busyHours(dayInvoices);
+          if (sellers.length === 0) {
+            return <p className="mt-2 text-xs text-muted">No completed sales on {date}.</p>;
+          }
+          return (
+            <div className="mt-2 grid gap-4 sm:grid-cols-2">
+              <div>
+                <h5 className="text-xs font-semibold">Best sellers</h5>
+                <ul className="mt-1 space-y-0.5 text-xs">
+                  {sellers.map((s) => (
+                    <li key={s.name} className="flex justify-between gap-2">
+                      <span>
+                        {s.name} <span className="text-muted">×{s.quantity}</span>
+                      </span>
+                      <span className="figure">
+                        {formatCoinAmount(s.atoms, 'btc')}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h5 className="text-xs font-semibold">Busy hours</h5>
+                <ul className="mt-1 space-y-0.5 text-xs">
+                  {hours.map((h) => (
+                    <li key={h.hour} className="flex justify-between gap-2">
+                      <span>{String(h.hour).padStart(2, '0')}:00</span>
+                      <span className="figure">
+                        {h.sales} {h.sales === 1 ? 'sale' : 'sales'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          );
+        })()}
+      </details>
 
       <div className={`mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 v2-leaders`} data-books-rails>
         {(
@@ -1505,6 +1674,40 @@ export default function History() {
                 className={c36}
               />
             </label>
+            {refunding && invoiceFor(refunding).lines.length > 0 && (
+              <fieldset className="mt-2 rounded-lg border border-line p-2" data-refund-lines>
+                <legend className="px-1 text-xs text-muted">Refund by item (pick what came back)</legend>
+                {invoiceFor(refunding).lines.map((line, index) => {
+                  const checked = refundLines.includes(index);
+                  return (
+                    <label key={index} className="flex items-center gap-2 py-0.5 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...refundLines, index]
+                            : refundLines.filter((i) => i !== index);
+                          setRefundLines(next);
+                          if (next.length > 0) {
+                            const invoice = invoiceFor(refunding);
+                            const remaining =
+                              invoice.amountAtoms - refundedSoFar(data.refunds, invoice.id);
+                            const suggested = suggestedLineRefundAtoms(invoice, data.refunds, next);
+                            const clamped = suggested > remaining ? remaining : suggested;
+                            setAtoms(clamped.toString());
+                          }
+                        }}
+                      />
+                      <span className="flex-1">
+                        {line.quantity} × {line.name}
+                        {line.options && line.options.length > 0 ? ` (${line.options.join(', ')})` : ''}
+                      </span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            )}
             <div className={c26}>
               <label className="block" htmlFor="rf-method">
                 <span className="eyebrow">How it went back</span>

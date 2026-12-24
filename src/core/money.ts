@@ -274,6 +274,8 @@ export interface OrderLineInput {
   readonly taxBps?: number;
   /** Per-item inclusivity; omitted = the order's default inclusivity. */
   readonly taxInclusive?: boolean;
+  /** A discount applied to this line only, before any order-level discount. */
+  readonly discount?: { kind: 'percent'; bps: bigint } | { kind: 'fixed'; minor: bigint };
 }
 
 export interface TotalRequest {
@@ -302,6 +304,7 @@ export function computeTotals(req: TotalRequest): OrderTotals {
   if (req.lines.length === 0) fail('an order needs at least one line');
 
   let subtotal = 0n;
+  let lineDiscounts = 0n;
   const lineGross: bigint[] = [];
   for (const line of req.lines) {
     if (line.quantity <= 0n) fail('line quantity must be positive');
@@ -314,13 +317,17 @@ export function computeTotals(req: TotalRequest): OrderTotals {
             return (line.unitMinor * req.rateMinorPerCoin!) / SATS_PER_COIN;
           })()
         : line.unitMinor;
-    const gross = (unit + (line.modifiersMinor ?? 0n)) * line.quantity;
-    lineGross.push(gross);
-    subtotal += gross;
+    const raw = (unit + (line.modifiersMinor ?? 0n)) * line.quantity;
+    subtotal += raw;
+    const net = line.discount ? applyDiscount(raw, line.discount) : raw;
+    lineDiscounts += raw - net;
+    lineGross.push(net);
   }
 
-  const afterDiscount = req.discount ? applyDiscount(subtotal, req.discount) : subtotal;
-  const discountMinor = subtotal - afterDiscount;
+  const afterLineSubtotal = subtotal - lineDiscounts;
+  const afterDiscount = req.discount ? applyDiscount(afterLineSubtotal, req.discount) : afterLineSubtotal;
+  const orderDiscountMinor = afterLineSubtotal - afterDiscount;
+  const discountMinor = lineDiscounts + orderDiscountMinor;
 
   const perItemTax = req.lines.some(
     (line) => line.taxBps !== undefined || line.taxInclusive !== undefined,
@@ -330,7 +337,7 @@ export function computeTotals(req: TotalRequest): OrderTotals {
   if (perItemTax) {
     // Discounts are shared out in proportion to each line's gross, with any rounding
     // remainder landing on the last line, so the lines always add back to the subtotal.
-    let remainingDiscount = discountMinor;
+    let remainingDiscount = orderDiscountMinor;
     let lastWithGross = -1;
     for (let i = 0; i < lineGross.length; i += 1) {
       if (lineGross[i]! > 0n) lastWithGross = i;
@@ -339,11 +346,11 @@ export function computeTotals(req: TotalRequest): OrderTotals {
       const line = req.lines[i]!;
       const gross = lineGross[i]!;
       let share = 0n;
-      if (discountMinor > 0n && subtotal > 0n) {
+      if (orderDiscountMinor > 0n && afterLineSubtotal > 0n) {
         share =
           i === lastWithGross
             ? remainingDiscount
-            : (gross * discountMinor) / subtotal;
+            : (gross * orderDiscountMinor) / afterLineSubtotal;
         if (share > remainingDiscount) share = remainingDiscount;
         remainingDiscount -= share;
       }

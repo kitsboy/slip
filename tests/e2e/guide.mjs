@@ -209,7 +209,7 @@ await page.waitForTimeout(400);
 check('after a sale, repeat last is offered', (await page.getByRole('button', { name: 'repeat last' }).count()) === 1);
 await page.getByRole('button', { name: 'repeat last' }).click();
 await page.waitForTimeout(250);
-check('repeat last restores the same lines', (await page.locator('li:has-text("Espresso")').count()) === 1);
+check('repeat last restores the same lines', (await page.locator('.v2-cart-lines li:has-text("Espresso")').count()) === 1, `found ${await page.locator('.v2-cart-lines li:has-text("Espresso")').count()}`);
 
 // --- and the footer changes when the books change -----------------------------------
 const sealAfter = await page.locator('[data-book-seal]').first().getAttribute('data-book-seal');

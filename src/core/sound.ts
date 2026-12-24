@@ -91,10 +91,31 @@ export function primeAudio(): void {
   if (ctx.state === 'suspended') void ctx.resume();
 }
 
+export type PaymentSound = 'bell' | 'soft' | 'voice';
+
 /** Play one cue. Returns false when there is no audio (or the cue is switched off). */
-export function playCue(cue: Cue, options: { enabled?: boolean; haptics?: boolean } = {}): boolean {
-  const { enabled = true, haptics = true } = options;
+export function playCue(
+  cue: Cue,
+  options: { enabled?: boolean; haptics?: boolean; style?: PaymentSound } = {},
+): boolean {
+  const { enabled = true, haptics = true, style = 'bell' } = options;
   if (!enabled) return false;
+  if (style === 'voice' && cue === 'paid' && typeof window !== 'undefined') {
+    const synth = (window as unknown as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
+    if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+      try {
+        const utterance = new SpeechSynthesisUtterance('Paid');
+        utterance.rate = 1;
+        utterance.volume = 0.8;
+        synth.cancel();
+        synth.speak(utterance);
+        if (haptics) haptic(30);
+        return true;
+      } catch {
+        /* fall through to the chime */
+      }
+    }
+  }
   const ctx = audioContext();
   if (!ctx) return false;
   const spec = CUES[cue];
@@ -104,11 +125,12 @@ export function playCue(cue: Cue, options: { enabled?: boolean; haptics?: boolea
       const gain = ctx.createGain();
       const start = ctx.currentTime + note.at / 1000;
       const end = start + note.ms / 1000;
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(note.hz, start);
+      osc.type = style === 'soft' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(style === 'soft' ? note.hz * 0.94 : note.hz, start);
       // A short attack and a longer decay: a click is a bug, a bell is a chime.
+      const level = style === 'soft' ? note.gain * 0.55 : note.gain;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(note.gain, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(level, start + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, end);
       osc.connect(gain).connect(ctx.destination);
       osc.start(start);
@@ -149,14 +171,18 @@ export function cueForTransition(
  * Announce a cue at most once per invoice, and never downgrade it: a sale that has chimed "paid"
  * does not later chime "seen" because another poller read an older observation.
  */
-export function announceOnce(invoiceId: string, cue: Cue, options: { enabled?: boolean } = {}): boolean {
-  const { enabled = true } = options;
+export function announceOnce(
+  invoiceId: string,
+  cue: Cue,
+  options: { enabled?: boolean; style?: PaymentSound } = {},
+): boolean {
+  const { enabled = true, style } = options;
   if (!enabled) return false;
   const already = announced.get(invoiceId);
   if (already === 'paid') return false;
   if (already === cue) return false;
   announced.set(invoiceId, cue);
-  return playCue(cue, { enabled: true });
+  return playCue(cue, { enabled: true, style });
 }
 
 /** Forget everything about a sale — used when it is cancelled or leaves the counter. */

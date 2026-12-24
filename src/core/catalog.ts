@@ -6,6 +6,13 @@
  * special case. The catalog is local: no sync, no server, no account.
  */
 
+export interface CatalogOption {
+  /** Choice shown on the till, e.g. Oat milk or Large. */
+  readonly name: string;
+  /** Added to the unit price in minor units (or sats). May be zero. */
+  readonly deltaMinor: bigint;
+}
+
 export interface CatalogItem {
   readonly id: string;
   readonly name: string;
@@ -17,6 +24,14 @@ export interface CatalogItem {
   /** Optional scannable code; a USB/Bluetooth wedge scanner typing into search matches it. */
   readonly barcode?: string;
   readonly emoji?: string;
+  /** Sizes, milk choices or add-ons. The customer may pick any number of them. */
+  readonly options?: readonly CatalogOption[];
+  /** Count on the shelf. Undefined means the shop does not track stock for this item. */
+  readonly stock?: number;
+  /** Badge "Low" when stock is at or below this number. Defaults to 3. */
+  readonly lowStockThreshold?: number;
+  /** Ask the counter to check ID before adding this item. */
+  readonly ageRestricted?: boolean;
   readonly active: boolean;
   readonly sort: number;
 }
@@ -110,6 +125,28 @@ export function validateItem(input: CatalogItemInput): { ok: true; item: Catalog
   if (input.taxBps !== undefined && (input.taxBps < 0 || input.taxBps > 10_000)) {
     return { ok: false, error: 'tax must be between 0% and 100%' };
   }
+  const options = input.options?.map((o) => ({
+    name: o.name.trim().slice(0, 40),
+    deltaMinor: o.deltaMinor,
+  }));
+  if (options && options.some((o) => o.name.length === 0)) {
+    return { ok: false, error: 'an option needs a name' };
+  }
+  if (options && options.some((o) => o.deltaMinor < 0n)) {
+    return { ok: false, error: 'an option price cannot be negative' };
+  }
+  if (options && options.length > 20) {
+    return { ok: false, error: 'an item can carry up to 20 options' };
+  }
+  if (input.stock !== undefined && (!Number.isSafeInteger(input.stock) || input.stock < 0)) {
+    return { ok: false, error: 'stock must be a whole number, zero or more' };
+  }
+  if (
+    input.lowStockThreshold !== undefined &&
+    (!Number.isSafeInteger(input.lowStockThreshold) || input.lowStockThreshold < 0)
+  ) {
+    return { ok: false, error: 'the low-stock number must be a whole number, zero or more' };
+  }
   return {
     ok: true,
     item: {
@@ -121,10 +158,20 @@ export function validateItem(input: CatalogItemInput): { ok: true; item: Catalog
       ...(input.emoji ? { emoji: input.emoji } : {}),
       ...(input.barcode ? { barcode: input.barcode.trim() } : {}),
       ...(input.taxBps !== undefined ? { taxBps: input.taxBps } : {}),
+      ...(options && options.length > 0 ? { options } : {}),
+      ...(input.stock !== undefined ? { stock: input.stock } : {}),
+      ...(input.lowStockThreshold !== undefined ? { lowStockThreshold: input.lowStockThreshold } : {}),
+      ...(input.ageRestricted === true ? { ageRestricted: true } : {}),
       active: input.active ?? true,
       sort: Number.MAX_SAFE_INTEGER,
     },
   };
+}
+
+/** True when an item is tracked and at or below its low-stock mark. */
+export function isLowStock(item: CatalogItem): boolean {
+  if (item.stock === undefined) return false;
+  return item.stock <= (item.lowStockThreshold ?? 3);
 }
 
 export function categories(items: readonly CatalogItem[]): string[] {

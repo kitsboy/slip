@@ -11,6 +11,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `accounts` | yes | yes |
 | `addresses` | yes | yes |
 | `anchor` | yes | yes |
+| `archive` | yes | yes |
 | `audit` | yes | yes |
 | `awaiting` | yes | yes |
 | `backup-ring` | yes | yes |
@@ -19,6 +20,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `backup` | yes | yes |
 | `brand` | yes | yes |
 | `buildinfo` | yes | **no test imports it** |
+| `cash` | yes | yes |
 | `catalog-csv` | yes | yes |
 | `catalog` | yes | yes |
 | `compare-stop` | yes | yes |
@@ -41,8 +43,10 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `handoff` | yes | yes |
 | `handover` | yes | yes |
 | `history` | yes | yes |
+| `i18n` | yes | yes |
 | `indexes` | yes | yes |
 | `keys` | yes | yes |
+| `kitchen` | yes | yes |
 | `ledger` | yes | yes |
 | `letter` | yes | yes |
 | `lock` | yes | **no test imports it** |
@@ -50,6 +54,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `money` | yes | yes |
 | `net-count` | yes | yes |
 | `network` | yes | yes |
+| `nudge` | yes | yes |
 | `orders` | yes | yes |
 | `pair` | yes | yes |
 | `persist` | yes | yes |
@@ -62,6 +67,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 | `refund` | yes | yes |
 | `refunds` | yes | yes |
 | `report-range` | yes | yes |
+| `reports` | yes | yes |
 | `requests` | yes | yes |
 | `resume-sale` | yes | yes |
 | `roles` | yes | yes |

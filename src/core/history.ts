@@ -46,6 +46,17 @@ export interface SaleRow {
   readonly receivedAtoms: bigint | null;
   /** How much MORE arrived than was asked for, past tolerance. 0n is the ordinary case. */
   readonly overpaidAtoms: bigint;
+  /** What was in the basket, when the sale has item lines. Optional for older stored rows. */
+  readonly items?: readonly {
+    readonly quantity: number;
+    readonly name: string;
+    readonly options: readonly string[];
+    readonly note?: string;
+    readonly ageChecked?: boolean;
+  }[];
+  readonly tableLabel?: string;
+  readonly orderNote?: string;
+  readonly receiptMessage?: string;
 }
 
 export interface CoinTotals {
@@ -111,6 +122,16 @@ export function toRow(invoice: Invoice, refunds: readonly RefundLike[], coin: Co
     note: invoice.note,
     receivedAtoms: invoice.receivedAtoms ?? null,
     overpaidAtoms: overpaidBy(invoice.amountAtoms, invoice.receivedAtoms),
+    items: invoice.lines.map((line) => ({
+      quantity: line.quantity,
+      name: line.name,
+      options: line.options ?? [],
+      ...(line.note ? { note: line.note } : {}),
+      ...(line.ageChecked ? { ageChecked: true } : {}),
+    })),
+    ...(invoice.tableLabel ? { tableLabel: invoice.tableLabel } : {}),
+    ...(invoice.orderNote ? { orderNote: invoice.orderNote } : {}),
+    ...(invoice.receiptMessage ? { receiptMessage: invoice.receiptMessage } : {}),
   };
 }
 

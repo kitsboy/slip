@@ -41,6 +41,7 @@ export const PANEL_IDS: readonly string[] = [
   'assist',
   'settings',
   'backup',
+  'archive',
   'verify',
   'cannot',
   'selftest',
@@ -80,6 +81,7 @@ export const LEGACY_ALIASES: Readonly<Record<string, Section>> = {
   assist: 'setup',
   settings: 'setup',
   backup: 'setup',
+  archive: 'setup',
   // More
   verify: 'more',
   selftest: 'more',
