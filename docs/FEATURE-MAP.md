@@ -135,6 +135,12 @@ Paths are relative to the repo root, but older rows were written against `/root/
 | Refund by item | Ticking lines suggests the refund share and records which lines came back | live | `src/core/refunds.ts`, `src/ui/History.tsx` |
 | Manager PIN | Gates line price changes, discounts, menu import, bulk edits and wipe | live | `src/core/lock.ts`, `src/ui/ManagerGate.tsx`, `src/ui/Settings.tsx` |
 | Bulk menu edits | Raise or lower every price by %, set a category, hide or show, set stock | live | `src/ui/Settings.tsx` |
+| Menu CSV preview | A pasted CSV is shown as added, changed and removed items before anything is written | live | `src/core/catalog-csv.ts`, `src/ui/Settings.tsx` |
+| Cash count by denomination | Count notes and coins per value, copy the total into counted cash, and carry it to tomorrow's opening float without overwriting one already set | live | `src/core/float.ts`, `src/ui/History.tsx` |
+| Refunds by reason | One day's refunds grouped by reason and coin | live | `src/core/reports.ts`, `src/ui/History.tsx` |
+| Double-entry journal CSV | Every sale and refund as balanced debit/credit rows in atoms | live | `src/core/reports.ts`, `src/ui/History.tsx` |
+| Cash drawer kick | Opens a USB cash drawer behind the manager PIN, with an audit entry | live | `src/ui/Till.tsx`, `src/core/escpos.ts` |
+| Below-stock flag | A sale that takes counted stock below zero still completes; the receipt is flagged in Books and on the day close | live | `src/core/orders.ts`, `src/core/ledger.ts`, `src/ui/History.tsx` |
 | Closing nudge and daily target | A nudge past closing time while the day is open, and a sats-today bar against a target | live | `src/core/nudge.ts`, `src/ui/Till.tsx` |
 | Old-day archive | Pack old days into one encrypted file, trim after saving, restore by merging | live | `src/core/archive.ts`, `src/ui/Archive.tsx` |
 | Save to a chosen folder | Backups can be saved through the browser's folder picker | live | `src/ui/Backup.tsx` |

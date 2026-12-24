@@ -70,6 +70,58 @@ export function itemsToCsv(items: readonly CatalogItem[]): string {
   return [header, ...rows].join('\n');
 }
 
+export interface MenuDiff {
+  readonly added: string[];
+  readonly changed: string[];
+  readonly removed: string[];
+  readonly unchanged: number;
+}
+
+function optionKey(options: readonly { name: string; deltaMinor: bigint }[] | undefined): string {
+  return (options ?? []).map((o) => `${o.name}=${o.deltaMinor.toString()}`).join('|');
+}
+
+function sameItem(a: CatalogItem, b: CatalogItemInput): boolean {
+  return (
+    a.priceMinor === b.priceMinor &&
+    a.priceCurrency === b.priceCurrency &&
+    a.category === b.category &&
+    (a.emoji ?? '') === (b.emoji ?? '') &&
+    (a.taxBps ?? -1) === (b.taxBps ?? -1) &&
+    (a.barcode ?? '') === (b.barcode ?? '') &&
+    (a.stock ?? -1) === (b.stock ?? -1) &&
+    (a.ageRestricted === true) === (b.ageRestricted === true) &&
+    optionKey(a.options) === optionKey(b.options)
+  );
+}
+
+/**
+ * What a CSV import would change, by item name. Shown BEFORE the import button arms so a shop
+ * can see it is replacing three items and adding forty, not the other way round.
+ */
+export function diffMenu(
+  existing: readonly CatalogItem[],
+  incoming: readonly CatalogItemInput[],
+): MenuDiff {
+  const key = (name: string) => name.trim().toLowerCase();
+  const current = new Map(existing.map((item) => [key(item.name), item]));
+  const next = new Map(incoming.map((item) => [key(item.name), item]));
+  const added: string[] = [];
+  const changed: string[] = [];
+  const removed: string[] = [];
+  let unchanged = 0;
+  for (const [k, item] of next) {
+    const old = current.get(k);
+    if (!old) added.push(item.name);
+    else if (!sameItem(old, item)) changed.push(item.name);
+    else unchanged += 1;
+  }
+  for (const [k, item] of current) {
+    if (!next.has(k)) removed.push(item.name);
+  }
+  return { added, changed, removed, unchanged };
+}
+
 export function parseItemsCsv(text: string): CsvParseResult {
   const items: CatalogItemInput[] = [];
   const errors: { line: number; text: string }[] = [];

@@ -259,12 +259,18 @@ function applyStock(ledger: Ledger): Ledger {
   if (completed.length === 0) return ledger;
   const stock = new Map<string, number>();
   for (const item of ledger.items) if (item.stock !== undefined) stock.set(item.id, item.stock);
+  const shortByInvoice = new Map<string, Set<string>>();
   for (const invoice of completed) {
     applied.add(invoice.id);
     for (const line of invoice.lines) {
       if (!line.itemId) continue;
       const left = stock.get(line.itemId);
       if (left === undefined) continue;
+      if (left - line.quantity < 0) {
+        const set = shortByInvoice.get(invoice.id) ?? new Set<string>();
+        set.add(line.name);
+        shortByInvoice.set(invoice.id, set);
+      }
       stock.set(line.itemId, Math.max(0, left - line.quantity));
     }
   }
@@ -275,6 +281,11 @@ function applyStock(ledger: Ledger): Ledger {
         ? { ...item, stock: stock.get(item.id) ?? item.stock }
         : item,
     ),
+    invoices: ledger.invoices.map((invoice) => {
+      const short = shortByInvoice.get(invoice.id);
+      if (!short) return invoice;
+      return { ...invoice, stockShort: [...short] };
+    }),
     stockApplied: [...applied],
   };
 }

@@ -248,6 +248,12 @@ export default defineConfig(({ command }) => ({
     cssCodeSplit: false,
     assetsInlineLimit: 100_000_000,
     reportCompressedSize: true,
-    rollupOptions: { output: { inlineDynamicImports: true } },
+    minify: 'terser',
+    terserOptions: {
+      compress: { passes: 2, toplevel: true, pure_getters: true, unsafe_arrows: true },
+      mangle: { toplevel: true },
+      format: { comments: false },
+    },
+
   },
 }));

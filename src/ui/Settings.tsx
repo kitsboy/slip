@@ -30,7 +30,7 @@ import { createRepository, STORAGE_KEY } from '../core/accounts';
 import { SETTINGS_KEY } from '../core/settings';
 import { store as appStore, replaceShiftLog, replaceLedger } from '../core/storage';
 import { createLedger } from '../core/ledger';
-import { itemsToCsv, parseItemsCsv } from '../core/catalog-csv';
+import { diffMenu, itemsToCsv, parseItemsCsv, type MenuDiff } from '../core/catalog-csv';
 import { LANGUAGES, type Lang } from '../core/i18n';
 import { validateItem, type CatalogItem } from '../core/catalog';
 import { logAudit } from '../core/audit';
@@ -165,6 +165,7 @@ export default function Settings() {
   const [persist, setPersist] = useState(() => persistState(appStore()));
   const [csvText, setCsvText] = useState('');
   const [csvNote, setCsvNote] = useState<string | null>(null);
+  const [csvPreview, setCsvPreview] = useState<MenuDiff | null>(null);
   const [menuVersion, setMenuVersion] = useState(0);
   const [bulkAction, setBulkAction] = useState('raise');
   const [bulkValue, setBulkValue] = useState('');
@@ -225,11 +226,33 @@ export default function Settings() {
     await ledger.transaction((draft) => {
       draft.replaceItems(next);
     });
+    logAudit(appStore(), 'stock', `${what}.`);
     setCsvNote(`${what}. ${next.length} item(s) changed.`);
     setMenuVersion((v) => v + 1);
     window.dispatchEvent(new Event('slip:data-changed'));
   }
+  function previewMenuCsv() {
+    const parsed = parseItemsCsv(csvText);
+    if (parsed.errors.length > 0) {
+      setCsvPreview(null);
+      setCsvNote(`Line ${parsed.errors[0]!.line}: ${parsed.errors[0]!.text}`);
+      return;
+    }
+    if (parsed.items.length === 0) {
+      setCsvPreview(null);
+      setCsvNote('No item rows found.');
+      return;
+    }
+    const existing = createLedger(store).load().items;
+    const diff = diffMenu(existing, parsed.items);
+    setCsvPreview(appendCsv ? { ...diff, removed: [] } : diff);
+    setCsvNote(
+      `Preview: ${diff.added.length} added, ${diff.changed.length} changed, ${diff.removed.length} removed` +
+        `${appendCsv ? ' (the existing menu is kept)' : ''}. Nothing has changed yet.`,
+    );
+  }
   function exportMenuCsv() {
+    setCsvPreview(null);
     const items = createLedger(store).load().items;
     const csv = itemsToCsv(items);
     setCsvText(csv);
@@ -260,6 +283,8 @@ export default function Settings() {
     setCsvNote(
       `Imported ${parsed.items.length} item${parsed.items.length === 1 ? '' : 's'}${appendCsv ? ' and kept the old menu' : '. The menu on Sell is replaced'}.`,
     );
+    logAudit(appStore(), 'menu', `Imported ${parsed.items.length} menu item(s) from CSV.`);
+    setCsvPreview(null);
     setMenuVersion((v) => v + 1);
     window.dispatchEvent(new Event('slip:data-changed'));
   }
@@ -1637,25 +1662,61 @@ p { margin: 3px 0 } .small { font-size: 12px }
           <button type="button" onClick={exportMenuCsv} className="btn btn-secondary text-xs">
             Export my menu as CSV
           </button>
-          <button type="button" onClick={() => askManager('Replace the menu from this CSV', () => void importMenuCsv())} className="btn btn-primary text-xs" data-menu-import>
-            Import this menu
+          <button
+            type="button"
+            onClick={() => {
+              if (!csvPreview) {
+                previewMenuCsv();
+                return;
+              }
+              askManager('Replace the menu from this CSV', () => void importMenuCsv());
+            }}
+            className="btn btn-primary text-xs"
+            data-menu-import
+          >
+            {csvPreview
+              ? `Import ${csvPreview.added.length + csvPreview.changed.length + csvPreview.unchanged} item${csvPreview.added.length + csvPreview.changed.length + csvPreview.unchanged === 1 ? '' : 's'}`
+              : 'Preview this menu'}
           </button>
           <label className="flex items-center gap-1 text-[11px] text-muted" htmlFor="st-menu-append">
             <input
               id="st-menu-append"
               type="checkbox"
               checked={appendCsv}
-              onChange={(e) => setAppendCsv(e.target.checked)}
+              onChange={(e) => {
+                setAppendCsv(e.target.checked);
+                setCsvPreview(null);
+              }}
             />
             Add to the existing menu instead of replacing it
           </label>
         </div>
+        {csvPreview && (
+          <div className="mt-2 rounded-lg border border-line p-2 text-[11px] text-muted" data-menu-diff>
+            <p className="font-medium text-ink">
+              What will change: {csvPreview.added.length} added · {csvPreview.changed.length} changed ·{' '}
+              {csvPreview.removed.length} removed · {csvPreview.unchanged} unchanged
+            </p>
+            {csvPreview.added.length > 0 && (
+              <p data-menu-diff-added>Added: {csvPreview.added.slice(0, 12).join(', ')}{csvPreview.added.length > 12 ? ` … +${csvPreview.added.length - 12} more` : ''}</p>
+            )}
+            {csvPreview.changed.length > 0 && (
+              <p data-menu-diff-changed>Changed: {csvPreview.changed.slice(0, 12).join(', ')}{csvPreview.changed.length > 12 ? ` … +${csvPreview.changed.length - 12} more` : ''}</p>
+            )}
+            {csvPreview.removed.length > 0 && (
+              <p data-menu-diff-removed>Removed: {csvPreview.removed.slice(0, 12).join(', ')}{csvPreview.removed.length > 12 ? ` … +${csvPreview.removed.length - 12} more` : ''}</p>
+            )}
+          </div>
+        )}
         <label className="mt-2 block text-[11px] text-muted" htmlFor="st-menu-csv">
           Menu CSV
           <textarea
             id="st-menu-csv"
             value={csvText}
-            onChange={(e) => setCsvText(e.target.value)}
+            onChange={(e) => {
+              setCsvText(e.target.value);
+              setCsvPreview(null);
+            }}
             rows={4}
             placeholder="name,price,category,emoji,tax_percent,currency"
             className="mt-1 w-full rounded-lg border border-line bg-bg p-2 font-mono text-xs outline-none focus:border-accent"
@@ -1872,6 +1933,15 @@ function ItemRuleRow({ item, onMessage }: { item: CatalogItem; onMessage: (text:
         ),
       );
     });
+    if (checked.item.stock !== item.stock) {
+      logAudit(
+        appStore(),
+        'stock',
+        `Stock for ${item.name}: ${item.stock === undefined ? 'not counted' : item.stock} → ${
+          checked.item.stock === undefined ? 'not counted' : checked.item.stock
+        }.`,
+      );
+    }
     setNote('saved');
     onMessage(`Saved ${item.name}.`);
   }

@@ -78,6 +78,46 @@ export function addFloatMovement(
   return next;
 }
 
+/**
+ * Note and coin values in minor units for the currencies shops most often count by hand.
+ * Anything unknown falls back to the dollar-style set — the merchant can still type the total.
+ */
+export function denominationsFor(currency: string): number[] {
+  switch (currency.toUpperCase()) {
+    case 'EUR':
+      return [10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+    case 'GBP':
+      return [5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+    case 'CAD':
+      return [10000, 5000, 2000, 1000, 500, 200, 100, 25, 10, 5];
+    default:
+      return [10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1];
+  }
+}
+
+/** Add up a hand count: per-denomination counts (in minor units) times their value. */
+export function countCashMinor(
+  counts: Readonly<Record<string, string | number>>,
+  currency: string,
+): number {
+  let total = 0;
+  for (const value of denominationsFor(currency)) {
+    const raw = counts[String(value)];
+    const n = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim() || '0');
+    if (!Number.isFinite(n) || n <= 0) continue;
+    total += value * Math.floor(n);
+  }
+  return total;
+}
+
+/** The UTC calendar day after an ISO date (YYYY-MM-DD). */
+export function nextDate(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return date;
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Parse a plain fiat amount like "12.50" to cents without floats leaking into arithmetic. */
 export function parseMoneyToMinor(text: string): number | null {
   const trimmed = text.trim();

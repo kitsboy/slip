@@ -75,6 +75,12 @@ export interface Invoice {
   readonly orderNote?: string;
   /** One saved receipt message picked for this sale. */
   readonly receiptMessage?: string;
+  /**
+   * Item names whose counted shelf stock was driven below zero by this sale. The sale still
+   * completes — the shelf count is a record, not a lock — but the flag stays visible in Books
+   * and the day close names it instead of hiding the shortfall behind a clamped count.
+   */
+  readonly stockShort?: readonly string[];
 }
 
 export interface CreateInvoiceRequest {

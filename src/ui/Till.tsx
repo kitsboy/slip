@@ -28,6 +28,7 @@ import { receiptLink } from '../core/digital-receipt';
 import { createLedger, type LedgerRepository } from '../core/ledger';
 import { toRow } from '../core/history';
 import { escposReceipt, ESCPOS_DRAWER_KICK } from '../core/escpos';
+import { logAudit } from '../core/audit';
 import { logoRasterFromDataUrl } from './logo-image';
 import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import {
@@ -826,6 +827,32 @@ export default function Till() {
   function printKitchen(invoice: Invoice) {
     const html = kitchenTicketHtml(invoice, settings.businessName);
     openPrintable(html, 'slip-kitchen', 'width=380,height=620');
+  }
+
+  /** Open the drawer wired to the USB printer's DK port, behind the manager PIN, and log it. */
+  function openCashDrawer() {
+    withManager('Open the cash drawer', () => {
+      if (!usbSerialSupported()) {
+        setThermalNote('This browser cannot open a USB printer. Use Print on thermal instead.');
+        return;
+      }
+      void (async () => {
+        try {
+          setThermalNote('Sending the drawer pulse…');
+          await sendEscposBytes(ESCPOS_DRAWER_KICK);
+          logAudit(
+            appStore(),
+            'drawer',
+            `Opened the cash drawer${receipt ? ` for receipt ${receipt.receiptNumber ?? receipt.id}` : ''}.`,
+          );
+          setThermalNote('Drawer pulse sent over USB.');
+        } catch (e) {
+          setThermalNote(
+            e instanceof Error ? `Drawer did not open: ${e.message}` : 'Drawer did not open.',
+          );
+        }
+      })();
+    });
   }
 
   function saveTabs(next: ParkedTab[]) {
@@ -1977,6 +2004,16 @@ export default function Till() {
               className="btn btn-secondary"
             >
               Print on thermal
+            </button>
+          )}
+          {usbSerialSupported() && receipt.note !== 'rehearsal' && (
+            <button
+              type="button"
+              data-drawer-kick
+              onClick={openCashDrawer}
+              className="btn btn-secondary"
+            >
+              Open cash drawer
             </button>
           )}
           {receipt.note !== 'rehearsal' && (

@@ -225,6 +225,23 @@ const shown = await page.evaluate(() => {
 });
 check('bulk show brings them all back', shown);
 
+await page.locator('[data-menu-csv-text]').fill('name,price,category,emoji,tax_percent,currency\nE2E Toast,3.50,Snacks,,0,CAD');
+await page.locator('[data-menu-import]').click();
+await page.waitForTimeout(300);
+check('menu CSV import previews the change before writing', (await page.locator('[data-menu-diff-added]').count()) === 1);
+const beforeImport = await page.evaluate(() => {
+  const raw = JSON.parse(localStorage.getItem('slip.ledger.v1') ?? '{}');
+  return (raw.items ?? []).some((i) => i.name === 'E2E Toast');
+});
+check('preview alone writes nothing to the menu', !beforeImport);
+await page.locator('[data-menu-import]').click();
+await page.waitForTimeout(400);
+const afterImport = await page.evaluate(() => {
+  const raw = JSON.parse(localStorage.getItem('slip.ledger.v1') ?? '{}');
+  return (raw.items ?? []).some((i) => i.name === 'E2E Toast');
+});
+check('confirming the preview imports the item', afterImport);
+
 await page.goto(`${BASE}#archive`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('h1');
 await page.waitForTimeout(400);

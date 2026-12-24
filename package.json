@@ -1,7 +1,7 @@
 {
   "name": "slip",
   "private": true,
-  "version": "0.38.1",
+  "version": "0.38.2",
   "type": "module",
   "description": "slip — a non-custodial, serverless, watch-only point-of-sale terminal. Sells pay straight into the merchant's own wallet.",
   "license": "MIT",
@@ -42,8 +42,7 @@
     "preact": "10.25.4",
     "preact-render-to-string": "6.5.13",
     "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "uqr": "0.1.2"
+    "react-dom": "18.3.1"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",
@@ -62,14 +61,17 @@
     "postcss": "8.4.49",
     "prettier": "3.4.2",
     "tailwindcss": "3.4.17",
+    "terser": "^5.51.4",
     "typescript": "5.6.3",
     "typescript-eslint": "8.18.2",
     "vite": "5.4.11",
     "vite-plugin-singlefile": "2.0.3",
-    "vitest": "2.1.8"
+    "vitest": "2.1.8",
+    "uqr": "0.1.2"
   },
   "overrides": {
     "@noble/curves": "1.7.0",
-    "@noble/hashes": "1.6.1"
+    "@noble/hashes": "1.6.1",
+    "@scure/base": "1.2.1"
   }
 }

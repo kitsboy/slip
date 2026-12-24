@@ -4,7 +4,7 @@
  */
 
 import type { Invoice } from './orders';
-import type { Refund } from './refunds';
+import { METHOD_LABEL, type Refund } from './refunds';
 import type { DayFloat } from './float';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -165,6 +165,70 @@ export function xReportLines(input: XReportInput): string[] {
   }
   lines.push('The day is still open. Nothing has been closed or changed.');
   return lines;
+}
+
+export interface JournalRow {
+  readonly date: string;
+  readonly entry: string;
+  readonly account: string;
+  readonly debitAtoms: bigint;
+  readonly creditAtoms: bigint;
+  readonly coin: string;
+  readonly note: string;
+}
+
+/**
+ * Double-entry journal rows: a sale debits cash clearing and credits sales; a refund reverses it.
+ * Every entry has one debit row and one credit row of the same amount, so each entry sums to zero.
+ * Volumes are in atoms (what slip observed); slip never invents a fiat conversion or a tax split.
+ */
+export function journalRows(
+  invoices: readonly Invoice[],
+  refunds: readonly Refund[],
+  coinOf: (walletId: string) => string,
+): JournalRow[] {
+  const rows: JournalRow[] = [];
+  const byId = new Map<string, Invoice>();
+  for (const invoice of completed(invoices)) {
+    byId.set(invoice.id, invoice);
+    const date = invoice.createdAt.slice(0, 10);
+    const ref = invoice.receiptNumber ?? invoice.id;
+    const coin = coinOf(invoice.walletId);
+    rows.push(
+      { date, entry: `sale:${ref}`, account: 'cash clearing', debitAtoms: invoice.amountAtoms, creditAtoms: 0n, coin, note: 'sale' },
+      { date, entry: `sale:${ref}`, account: 'sales', debitAtoms: 0n, creditAtoms: invoice.amountAtoms, coin, note: invoice.walletLabel },
+    );
+  }
+  for (const refund of refunds) {
+    const invoice = byId.get(refund.invoiceId);
+    if (!invoice) continue;
+    const date = refund.at.slice(0, 10);
+    const ref = invoice.receiptNumber ?? invoice.id;
+    const coin = coinOf(invoice.walletId);
+    const reason = refund.reason.trim() || 'no reason given';
+    rows.push(
+      { date, entry: `refund:${refund.id}`, account: 'refunds', debitAtoms: refund.atoms, creditAtoms: 0n, coin, note: `${METHOD_LABEL[refund.method]}: ${reason}` },
+      { date, entry: `refund:${refund.id}`, account: 'cash clearing', debitAtoms: 0n, creditAtoms: refund.atoms, coin, note: `sale ${ref}` },
+    );
+  }
+  return rows;
+}
+
+/** A journal CSV for accounting software; one debit and one credit row per event. */
+export function journalCsv(
+  invoices: readonly Invoice[],
+  refunds: readonly Refund[],
+  coinOf: (walletId: string) => string,
+): string {
+  const rows = ['date_utc,entry,account,debit_atoms,credit_atoms,coin,note'];
+  for (const row of journalRows(invoices, refunds, coinOf)) {
+    rows.push(
+      [row.date, row.entry, row.account, row.debitAtoms.toString(), row.creditAtoms.toString(), row.coin, row.note]
+        .map(cell)
+        .join(','),
+    );
+  }
+  return rows.join('\n');
 }
 
 /** Refund totals per reason for a date range (amount in atoms). */

@@ -15,7 +15,7 @@
  *    `data:` URL.
  */
 
-import { encode } from 'uqr';
+import { encodeQR } from '@paulmillr/qr';
 
 /** BIP-21 `lno` / lightning: URIs must carry a real invoice, not free text. */
 const INVOICE_PREFIX = /^(lnbc|lntb|lnbcrt|lnuri|lnurl)/i;
@@ -161,12 +161,13 @@ export function paymentUri(kind: PaymentKind, payload: PaymentPayload): string {
 // QR matrix
 // ---------------------------------------------------------------------------
 
-/** Raw module matrix from uqr, borderless: `true` is a dark module. */
+/** Raw module matrix, borderless: `true` is a dark module. */
 export function qrMatrix(text: string): boolean[][] {
   if (text.length === 0) fail('refusing to encode an empty payload');
   // border: 0 keeps the quiet zone out of the matrix so callers (SVG, raster)
-  // decide their own margin instead of double-padding it.
-  return encode(text, { border: 0, ecc: 'M' }).data.map((row) => row.slice());
+  // decide their own margin instead of double-padding it. The encoder is the
+  // same package the camera decoder comes from — one QR library, not two.
+  return encodeQR(text, 'raw', { ecc: 'medium', border: 0 }).map((row) => row.slice());
 }
 
 /** Modules per side, quiet zone excluded. */

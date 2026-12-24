@@ -40,8 +40,8 @@ import { refundRequest } from '../core/refund';
 import { rangeClose, rangeCsv, rollUpMonths, summaryCsv } from '../core/report-range';
 import { loadSettings } from '../core/settings';
 import { escposReceipt, escposSummary } from '../core/escpos';
-import { floatVarianceMinor, parseMoneyToMinor, readFloat, saveFloat, addFloatMovement, floatMovementNetMinor } from '../core/float';
-import { bestSellers, busyHours } from '../core/reports';
+import { floatVarianceMinor, parseMoneyToMinor, readFloat, saveFloat, addFloatMovement, floatMovementNetMinor, denominationsFor, countCashMinor, nextDate } from '../core/float';
+import { bestSellers, busyHours, journalCsv, refundsByReason } from '../core/reports';
 import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import { lastBackupAt } from '../core/backup';
 import { formatCoinAmount } from '../core/money';
@@ -146,6 +146,7 @@ export default function History() {
     typeof savedFloat.expectedMinor === 'number' ? (savedFloat.expectedMinor / 100).toFixed(2) : '',
   );
   const [floatNote, setFloatNote] = useState<string | null>(null);
+  const [cashCounts, setCashCounts] = useState<Record<string, string>>({});
   const [floatVersion, setFloatVersion] = useState(0);
   const [payKind, setPayKind] = useState<'pay-in' | 'pay-out'>('pay-in');
   const [payAmount, setPayAmount] = useState('');
@@ -885,6 +886,17 @@ export default function History() {
           I checked that a current encrypted backup finished downloading
         </label>
         <div className="mt-3 border border-line rounded-lg p-3" data-float-box>
+          {(() => {
+            const short = data.invoices.filter(
+              (i) => i.createdAt.slice(0, 10) === date && i.stockShort && i.stockShort.length > 0,
+            );
+            if (short.length === 0) return null;
+            return (
+              <p className="mb-3 rounded-lg border border-line p-2 text-xs text-bad" data-below-stock>
+                Below stock on {date}: {short.map((i) => `${i.receiptNumber ?? i.id} (${(i.stockShort ?? []).join(', ')})`).join('; ')}. The sales completed; the shelf count was driven below zero.
+              </p>
+            );
+          })()}
           <h4 className="text-sm font-semibold">Cash float desk — {date}</h4>
           <p className="text-xs text-muted">
             Optional. Write down what was in the drawer at open, then count it at close. slip does the subtraction and
@@ -969,6 +981,85 @@ export default function History() {
               </span>
             )}
           </div>
+          <details className="mt-2 text-xs" data-cash-count>
+            <summary className="cursor-pointer text-muted">
+              Count notes and coins by denomination
+            </summary>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {denominationsFor(settings.currency).map((value) => (
+                <label key={value} className="text-[11px] text-muted">
+                  {settings.currency} {(value / 100).toFixed(2)}
+                  <input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={cashCounts[String(value)] ?? ''}
+                    onChange={(e) => {
+                      const next = e.target.value.replace(/[^\d]/g, '');
+                      setCashCounts((prev) => ({ ...prev, [String(value)]: next }));
+                    }}
+                    className="input mt-0.5 w-full"
+                    data-denom={value}
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="mt-2 text-xs" data-cash-count-total>
+              Count adds up to <span className="figure">{settings.currency} {(countCashMinor(cashCounts, settings.currency) / 100).toFixed(2)}</span>
+            </p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="chip"
+                data-use-cash-count
+                onClick={() => {
+                  const total = countCashMinor(cashCounts, settings.currency);
+                  setFloatCounted((total / 100).toFixed(2));
+                  setFloatNote(`Counted total ${settings.currency} ${(total / 100).toFixed(2)} copied into Counted cash — save it to keep it.`);
+                }}
+              >
+                Use this count as counted cash
+              </button>
+              <button
+                type="button"
+                className="chip"
+                data-clear-cash-count
+                onClick={() => setCashCounts({})}
+              >
+                Clear the count
+              </button>
+            </div>
+          </details>
+          {(() => {
+            const counted = readFloat(appStore(), date).countedMinor;
+            if (typeof counted !== 'number') return null;
+            const tomorrow = nextDate(date);
+            return (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" data-carry-over>
+                <button
+                  type="button"
+                  className="chip"
+                  data-carry-float
+                  onClick={() => {
+                    const next = readFloat(appStore(), tomorrow);
+                    if (typeof next.openingMinor === 'number') {
+                      setFloatNote(`${tomorrow} already has an opening float of ${settings.currency} ${(next.openingMinor / 100).toFixed(2)} — left unchanged.`);
+                      return;
+                    }
+                    saveFloat(appStore(), tomorrow, { ...next, openingMinor: counted });
+                    setFloatVersion((v) => v + 1);
+                    setFloatNote(`Opening float for ${tomorrow} set to ${settings.currency} ${(counted / 100).toFixed(2)}. Day ${date} was not changed.`);
+                    logAudit(appStore(), 'float', `Carried ${settings.currency} ${(counted / 100).toFixed(2)} counted on ${date} to ${tomorrow}'s opening float.`);
+                  }}
+                >
+                  Use today's counted cash as {tomorrow}'s opening float
+                </button>
+                <span className="text-muted">
+                  One tap. An already-set opening float is never overwritten.
+                </span>
+              </div>
+            );
+          })()}
 
           <div className="mt-3 border-t border-line pt-3" data-payinout>
             <h5 className="text-xs font-semibold">Pay in / pay out — {date}</h5>
@@ -1167,6 +1258,38 @@ export default function History() {
                   ))}
                 </ul>
               </div>
+              {(() => {
+                const dayIds = new Set(dayInvoices.map((i) => i.id));
+                const dayRefunds = data.refunds.filter((r) => dayIds.has(r.invoiceId));
+                if (dayRefunds.length === 0) {
+                  return (
+                    <p className="text-xs text-muted sm:col-span-2" data-refund-reasons>
+                      No recorded refunds on {date}.
+                    </p>
+                  );
+                }
+                const coins = new Map<'btc' | 'ltc', typeof dayRefunds>();
+                for (const r of dayRefunds) {
+                  const inv = data.invoices.find((i) => i.id === r.invoiceId);
+                  const coin: 'btc' | 'ltc' = inv && coinOf(inv.walletId) === 'ltc' ? 'ltc' : 'btc';
+                  coins.set(coin, [...(coins.get(coin) ?? []), r]);
+                }
+                return (
+                  <div className="sm:col-span-2" data-refund-reasons>
+                    <h5 className="text-xs font-semibold">Refunds by reason — {date}</h5>
+                    {[...coins.entries()].map(([coin, list]) => (
+                      <ul key={coin} className="mt-1 space-y-0.5 text-xs">
+                        {refundsByReason(list).map((r) => (
+                          <li key={r.reason} className="flex justify-between gap-2">
+                            <span>{r.reason}</span>
+                            <span className="figure">{formatCoinAmount(r.atoms, coin)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
@@ -1253,6 +1376,26 @@ export default function History() {
           data-x-report
         >
           Save mid-day X report
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const dayInvoices = data.invoices.filter((i) => i.createdAt.slice(0, 10) === date);
+            const dayRefunds = data.refunds.filter((r) => r.at.slice(0, 10) === date);
+            const csv = journalCsv(dayInvoices, dayRefunds, coinOf);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `slip-journal-${date}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+          aria-disabled={close.count === 0 || undefined}
+          className={`rounded-lg border border-line px-3 py-2 text-xs text-muted hover:text-ink${close.count === 0 ? ' v2-blocked' : ''}`}
+          data-journal-csv
+        >
+          Journal CSV (double-entry)
         </button>
         {usbSerialSupported() && (
           <button
@@ -1621,6 +1764,17 @@ export default function History() {
                     : ''}
                   {row.receiptNumber ?? row.id}
                   {row.price && ` · Asked: ${priceText(row.price, row.coin)}`}
+                  {(() => {
+                    const short = data.invoices.find((i) => i.id === row.id)?.stockShort;
+                    return short && short.length > 0 ? (
+                      <>
+                        {' '}
+                        <span className="chip v2-badge-bad" data-stock-short>
+                          below stock: {short.join(', ')}
+                        </span>
+                      </>
+                    ) : null;
+                  })()}
                 </p>
                 {row.refundedAtoms < row.atoms && (
                   <button
