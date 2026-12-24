@@ -65,8 +65,8 @@ try {
   // Mixed split: primary BTC and second LTC, both compact and enlarged codes.
   const c=await browser.newContext({viewport:{width:1440,height:1100}});
   await c.route(/https:\/\/(mempool\.space|litecoinspace\.org)\//,r=>r.fulfill({status:200,contentType:'application/json',body:'{"chain_stats":{},"mempool_stats":{}}'}));
-  const p=await c.newPage();await p.goto(base);await add(p,'BTC split',zpub,'btc-mainnet');await add(p,'LTC split',xpub,'ltc-mainnet');
-  await showPanel(p,'till');await p.locator('#tl-custom').fill('10');await p.locator('#tl-rate').fill('100');await p.locator('#tl-split').check();
+  const p=await c.newPage();await p.goto(base);await p.waitForFunction(()=>!!window.slip);await add(p,'BTC split',zpub,'btc-mainnet');await add(p,'LTC split',xpub,'ltc-mainnet');
+  await showPanel(p,'till');await p.locator('#tl-custom').waitFor({state:'visible'});await p.locator('#tl-custom').fill('10');await p.locator('#tl-rate').fill('100');await p.locator('#tl-split').check();await p.locator('#tl-split-wallet').waitFor({state:'visible'});
   // Select BTC as second if the most recently added LTC became primary: test both actual coin identities.
   const option=p.locator('#tl-split-wallet option[value]:not([value=""])').first();await p.locator('#tl-split-wallet').selectOption(await option.getAttribute('value'));await p.locator('#tl-second-rate').fill('50');await p.locator('#tl-split-pct').fill('40');await p.locator('#tl-charge').click();await p.locator('.v2-split-codes').waitFor();
   const state=await p.evaluate(()=>({invoices:JSON.parse(localStorage.getItem('slip.ledger.v1')).invoices,accounts:JSON.parse(localStorage.getItem('slip.accounts.v1')).accounts}));
