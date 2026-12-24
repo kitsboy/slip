@@ -985,10 +985,12 @@ export default function History() {
             <summary className="cursor-pointer text-muted">
               Count notes and coins by denomination
             </summary>
-            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            <div className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
               {denominationsFor(settings.currency).map((value) => (
-                <label key={value} className="text-[11px] text-muted">
-                  {settings.currency} {(value / 100).toFixed(2)}
+                <label key={value} className="flex items-center justify-between gap-2 text-[11px] text-muted">
+                  <span>
+                    {settings.currency} {(value / 100).toFixed(2)}
+                  </span>
                   <input
                     type="number"
                     min={0}
@@ -998,7 +1000,7 @@ export default function History() {
                       const next = e.target.value.replace(/[^\d]/g, '');
                       setCashCounts((prev) => ({ ...prev, [String(value)]: next }));
                     }}
-                    className="input mt-0.5 w-full"
+                    className="input w-24 shrink-0 text-center"
                     data-denom={value}
                   />
                 </label>

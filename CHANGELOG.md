@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.38.3** — 2026-12-24T16:25:24Z — `050332c7e4b4` — pos: readable cash count inputs
+
 - **v0.38.2** — 2026-12-24T15:24:11Z — `a290ce64e6f0` — pos: next batch + bundle trim
 
 - **v0.38.1** — 2026-12-24T01:51:20Z — `4e7d5d3c2637` — Shop floor: table service, kitchen tickets, stock, options, age prompt, per-line discounts, manager PIN, bulk menu edits, best sellers, X report, float movements, refund by item, five languages, closing nudge, daily target, old-day archive, 30-more list
