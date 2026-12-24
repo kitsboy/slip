@@ -97,6 +97,7 @@ try {
   });
   await successor.locator('#tl-charge').click();
   await successor.locator('#tl-pay').waitFor();
+  await b.waitForFunction(() => window.slip.invoices().length === 5, null, { timeout: 15000 });
   rows = await b.evaluate(() => window.slip.invoices());
   assert.equal(rows.length, 5);
   assert.equal(new Set(rows.map((i) => i.index)).size, 5);
