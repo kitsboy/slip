@@ -5,11 +5,11 @@
 
 | measured | value |
 | --- | --- |
-| version | v0.38.0 |
+| version | v0.38.1 |
 | measured | 2026-12-24 |
 | build, raw | 803,677 bytes (784.8 KB) |
-| build, gzip | 271,456 bytes (265.1 KB) |
-| git | fb3e3e1, 310 commits |
+| build, gzip | 271,453 bytes (265.1 KB) |
+| git | d07af35, 311 commits |
 | unit tests | 948 passed, 1 skipped, 79 files |
 | browser suites | 41/41 suites passed |
 <!-- evidence:end -->

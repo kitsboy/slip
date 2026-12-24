@@ -90,7 +90,7 @@ The test column checks direct imports, not coverage. See [release evidence](../L
 
 Every core module has a runtime import path.
 
-## Browser suites on disk (51)
+## Browser suites on disk (52)
 
 - `tests/e2e/a11y.mjs`
 - `tests/e2e/assist.mjs`
@@ -132,6 +132,7 @@ Every core module has a runtime import path.
 - `tests/e2e/round2-polish.mjs`
 - `tests/e2e/scan-camera.mjs`
 - `tests/e2e/shifts.mjs`
+- `tests/e2e/shopfloor.mjs`
 - `tests/e2e/shot.mjs`
 - `tests/e2e/site-polish.mjs`
 - `tests/e2e/states.mjs`
