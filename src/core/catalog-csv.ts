@@ -122,6 +122,33 @@ export function diffMenu(
   return { added, changed, removed, unchanged };
 }
 
+/**
+ * Merge a CSV into an existing menu: an item with the same name is updated in place (keeping
+ * its id and sort order), a new name is appended, and existing items the CSV does not mention
+ * stay untouched. This is what the preview's "changed" count promises; plain concatenation
+ * would silently create two croissants instead.
+ */
+export function mergeMenu(
+  existing: readonly CatalogItem[],
+  incoming: readonly CatalogItemInput[],
+  idFor: (item: CatalogItemInput, index: number) => string,
+): CatalogItem[] {
+  const next: CatalogItem[] = existing.map((item) => ({ ...item }));
+  const byName = new Map(next.map((item, index) => [item.name.trim().toLowerCase(), index]));
+  incoming.forEach((item, index) => {
+    const key = item.name.trim().toLowerCase();
+    const at = byName.get(key);
+    if (at !== undefined) {
+      const old = next[at]!;
+      next[at] = { ...item, id: old.id, sort: old.sort, active: item.active !== false };
+    } else {
+      next.push({ ...item, id: idFor(item, index), sort: next.length, active: item.active !== false });
+      byName.set(key, next.length - 1);
+    }
+  });
+  return next;
+}
+
 export function parseItemsCsv(text: string): CsvParseResult {
   const items: CatalogItemInput[] = [];
   const errors: { line: number; text: string }[] = [];

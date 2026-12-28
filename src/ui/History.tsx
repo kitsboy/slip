@@ -40,7 +40,7 @@ import { refundRequest } from '../core/refund';
 import { rangeClose, rangeCsv, rollUpMonths, summaryCsv } from '../core/report-range';
 import { loadSettings } from '../core/settings';
 import { escposReceipt, escposSummary } from '../core/escpos';
-import { floatVarianceMinor, parseMoneyToMinor, readFloat, saveFloat, addFloatMovement, floatMovementNetMinor, denominationsFor, countCashMinor, nextDate } from '../core/float';
+import { floatVarianceMinor, formatMinorMoney, parseMoneyToMinor, readFloat, saveFloat, addFloatMovement, floatMovementNetMinor, denominationsFor, countCashMinor, nextDate, fiatDecimals } from '../core/float';
 import { bestSellers, busyHours, journalCsv, refundsByReason } from '../core/reports';
 import { sendEscposBytes, usbSerialSupported } from '../core/escpos-serial';
 import { lastBackupAt } from '../core/backup';
@@ -137,13 +137,13 @@ export default function History() {
   const [date, setDate] = useState(todayIso);
   const savedFloat = readFloat(appStore(), date);
   const [floatOpening, setFloatOpening] = useState(
-    typeof savedFloat.openingMinor === 'number' ? (savedFloat.openingMinor / 100).toFixed(2) : '',
+    typeof savedFloat.openingMinor === 'number' ? formatMinorMoney(savedFloat.openingMinor, settings.currency) : '',
   );
   const [floatCounted, setFloatCounted] = useState(
-    typeof savedFloat.countedMinor === 'number' ? (savedFloat.countedMinor / 100).toFixed(2) : '',
+    typeof savedFloat.countedMinor === 'number' ? formatMinorMoney(savedFloat.countedMinor, settings.currency) : '',
   );
   const [floatExpected, setFloatExpected] = useState(
-    typeof savedFloat.expectedMinor === 'number' ? (savedFloat.expectedMinor / 100).toFixed(2) : '',
+    typeof savedFloat.expectedMinor === 'number' ? formatMinorMoney(savedFloat.expectedMinor, settings.currency) : '',
   );
   const [floatNote, setFloatNote] = useState<string | null>(null);
   const [cashCounts, setCashCounts] = useState<Record<string, string>>({});
@@ -159,7 +159,15 @@ export default function History() {
     setDayLocked(isDayLocked(appStore(), date));
     setUnlockPin('');
     setLockNote(null);
-  }, [date]);
+    const f = readFloat(appStore(), date);
+    setFloatOpening(typeof f.openingMinor === 'number' ? formatMinorMoney(f.openingMinor, settings.currency) : '');
+    setFloatExpected(typeof f.expectedMinor === 'number' ? formatMinorMoney(f.expectedMinor, settings.currency) : '');
+    setFloatCounted(typeof f.countedMinor === 'number' ? formatMinorMoney(f.countedMinor, settings.currency) : '');
+    setFloatNote(null);
+    setCashCounts({});
+    setPayAmount('');
+    setPayReason('');
+  }, [date, settings.currency]);
   function lockThisDay() {
     lockDay(appStore(), date);
     setDayLocked(true);
@@ -888,7 +896,11 @@ export default function History() {
         <div className="mt-3 border border-line rounded-lg p-3" data-float-box>
           {(() => {
             const short = data.invoices.filter(
-              (i) => i.createdAt.slice(0, 10) === date && i.stockShort && i.stockShort.length > 0,
+              (i) =>
+                i.createdAt.slice(0, 10) === date &&
+                i.status === 'complete' &&
+                i.stockShort &&
+                i.stockShort.length > 0,
             );
             if (short.length === 0) return null;
             return (
@@ -945,14 +957,16 @@ export default function History() {
               onClick={() => {
                 const parseOr = (text: string) => {
                   if (text.trim() === '') return undefined;
-                  const minor = parseMoneyToMinor(text);
+                  const minor = parseMoneyToMinor(text, settings.currency);
                   return minor === null ? null : minor;
                 };
                 const opening = parseOr(floatOpening);
                 const expected = parseOr(floatExpected);
                 const counted = parseOr(floatCounted);
                 if (opening === null || expected === null || counted === null) {
-                  setFloatNote('Use plain amounts like 12.50 (two decimals at most).');
+                  setFloatNote(
+                    `Use a plain amount with a dot and at most ${fiatDecimals(settings.currency)} decimal(s).`,
+                  );
                   return;
                 }
                 const current = readFloat(appStore(), date);
@@ -969,7 +983,7 @@ export default function History() {
                     ? 'Float note saved on this device.'
                     : variance === 0
                       ? 'Saved. Counted cash matches expected exactly.'
-                      : `Saved. Counted is ${variance > 0 ? 'over' : 'short'} by ${settings.currency} ${(Math.abs(variance) / 100).toFixed(2)}.`,
+                      : `Saved. Counted is ${variance > 0 ? 'over' : 'short'} by ${settings.currency} ${formatMinorMoney(Math.abs(variance), settings.currency)}.`,
                 );
               }}
             >
@@ -985,29 +999,44 @@ export default function History() {
             <summary className="cursor-pointer text-muted">
               Count notes and coins by denomination
             </summary>
-            <div className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {denominationsFor(settings.currency).map((value) => (
-                <label key={value} className="flex items-center justify-between gap-2 text-[11px] text-muted">
-                  <span>
-                    {settings.currency} {(value / 100).toFixed(2)}
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    inputMode="numeric"
-                    value={cashCounts[String(value)] ?? ''}
-                    onChange={(e) => {
-                      const next = e.target.value.replace(/[^\d]/g, '');
-                      setCashCounts((prev) => ({ ...prev, [String(value)]: next }));
-                    }}
-                    className="input w-24 shrink-0 text-center"
-                    data-denom={value}
-                  />
-                </label>
-              ))}
-            </div>
+            {(() => {
+              const denoms = denominationsFor(settings.currency);
+              if (denoms.length === 0) {
+                return (
+                  <p className="mt-2 text-xs text-muted" data-cash-count-unlisted>
+                    Notes and coins are not listed for {settings.currency}. Type the counted cash above.
+                  </p>
+                );
+              }
+              return (
+                <div className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
+                  {denoms.map((value) => (
+                    <label key={value} className="flex items-center justify-between gap-2 text-[11px] text-muted">
+                      <span>
+                        {settings.currency} {formatMinorMoney(value, settings.currency)}
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        inputMode="numeric"
+                        value={cashCounts[String(value)] ?? ''}
+                        onChange={(e) => {
+                          const next = e.target.value.replace(/[^\d]/g, '');
+                          setCashCounts((prev) => ({ ...prev, [String(value)]: next }));
+                        }}
+                        className="input w-24 shrink-0 text-center"
+                        data-denom={value}
+                      />
+                    </label>
+                  ))}
+                </div>
+              );
+            })()}
             <p className="mt-2 text-xs" data-cash-count-total>
-              Count adds up to <span className="figure">{settings.currency} {(countCashMinor(cashCounts, settings.currency) / 100).toFixed(2)}</span>
+              Count adds up to{' '}
+              <span className="figure">
+                {settings.currency} {formatMinorMoney(countCashMinor(cashCounts, settings.currency), settings.currency)}
+              </span>
             </p>
             <div className="mt-1 flex flex-wrap gap-2">
               <button
@@ -1016,8 +1045,10 @@ export default function History() {
                 data-use-cash-count
                 onClick={() => {
                   const total = countCashMinor(cashCounts, settings.currency);
-                  setFloatCounted((total / 100).toFixed(2));
-                  setFloatNote(`Counted total ${settings.currency} ${(total / 100).toFixed(2)} copied into Counted cash — save it to keep it.`);
+                  setFloatCounted(formatMinorMoney(total, settings.currency));
+                  setFloatNote(
+                    `Counted total ${settings.currency} ${formatMinorMoney(total, settings.currency)} copied into Counted cash — save it to keep it.`,
+                  );
                 }}
               >
                 Use this count as counted cash
@@ -1045,13 +1076,13 @@ export default function History() {
                   onClick={() => {
                     const next = readFloat(appStore(), tomorrow);
                     if (typeof next.openingMinor === 'number') {
-                      setFloatNote(`${tomorrow} already has an opening float of ${settings.currency} ${(next.openingMinor / 100).toFixed(2)} — left unchanged.`);
+                      setFloatNote(`${tomorrow} already has an opening float of ${settings.currency} ${formatMinorMoney(next.openingMinor, settings.currency)} — left unchanged.`);
                       return;
                     }
                     saveFloat(appStore(), tomorrow, { ...next, openingMinor: counted });
                     setFloatVersion((v) => v + 1);
-                    setFloatNote(`Opening float for ${tomorrow} set to ${settings.currency} ${(counted / 100).toFixed(2)}. Day ${date} was not changed.`);
-                    logAudit(appStore(), 'float', `Carried ${settings.currency} ${(counted / 100).toFixed(2)} counted on ${date} to ${tomorrow}'s opening float.`);
+                    setFloatNote(`Opening float for ${tomorrow} set to ${settings.currency} ${formatMinorMoney(counted, settings.currency)}. Day ${date} was not changed.`);
+                    logAudit(appStore(), 'float', `Carried ${settings.currency} ${formatMinorMoney(counted, settings.currency)} counted on ${date} to ${tomorrow}'s opening float.`);
                   }}
                 >
                   Use today's counted cash as {tomorrow}'s opening float
@@ -1106,9 +1137,9 @@ export default function History() {
                 className="chip"
                 data-add-movement
                 onClick={() => {
-                  const minor = parseMoneyToMinor(payAmount);
+                  const minor = parseMoneyToMinor(payAmount, settings.currency);
                   if (minor === null || minor <= 0) {
-                    setFloatNote('Enter a pay in/out amount like 12.50.');
+                    setFloatNote('Enter a pay in/out amount with a dot and no other symbols.');
                     return;
                   }
                   if (!payReason.trim()) {
@@ -1125,8 +1156,8 @@ export default function History() {
                   setFloatVersion((v) => v + 1);
                   setFloatNote(
                     payKind === 'pay-in'
-                      ? `Pay in recorded: ${settings.currency} ${(minor / 100).toFixed(2)}.`
-                      : `Pay out recorded: ${settings.currency} ${(minor / 100).toFixed(2)}.`,
+                      ? `Pay in recorded: ${settings.currency} ${formatMinorMoney(minor, settings.currency)}.`
+                      : `Pay out recorded: ${settings.currency} ${formatMinorMoney(minor, settings.currency)}.`,
                   );
                 }}
               >
@@ -1151,14 +1182,14 @@ export default function History() {
                             </span>
                             <span className="figure">
                               {m.kind === 'pay-in' ? '+' : '−'}
-                              {settings.currency} {(m.amountMinor / 100).toFixed(2)}
+                              {settings.currency} {formatMinorMoney(m.amountMinor, settings.currency)}
                             </span>
                           </li>
                         ))}
                       </ul>
                       <p className="mt-1 text-muted">
                         Net movement: {net >= 0 ? '+' : '−'}
-                        {settings.currency} {(Math.abs(net) / 100).toFixed(2)}
+                        {settings.currency} {formatMinorMoney(Math.abs(net), settings.currency)}
                       </p>
                     </>
                   )}
@@ -1261,8 +1292,7 @@ export default function History() {
                 </ul>
               </div>
               {(() => {
-                const dayIds = new Set(dayInvoices.map((i) => i.id));
-                const dayRefunds = data.refunds.filter((r) => dayIds.has(r.invoiceId));
+                const dayRefunds = data.refunds.filter((r) => r.at.slice(0, 10) === date);
                 if (dayRefunds.length === 0) {
                   return (
                     <p className="text-xs text-muted sm:col-span-2" data-refund-reasons>
@@ -1384,7 +1414,7 @@ export default function History() {
           onClick={() => {
             const dayInvoices = data.invoices.filter((i) => i.createdAt.slice(0, 10) === date);
             const dayRefunds = data.refunds.filter((r) => r.at.slice(0, 10) === date);
-            const csv = journalCsv(dayInvoices, dayRefunds, coinOf);
+            const csv = journalCsv(dayInvoices, dayRefunds, coinOf, data.invoices);
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');

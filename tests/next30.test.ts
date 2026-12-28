@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { Invoice } from '../src/core/orders';
 import type { CatalogItem } from '../src/core/catalog';
 import type { Refund } from '../src/core/refunds';
-import { diffMenu } from '../src/core/catalog-csv';
+import { diffMenu, mergeMenu } from '../src/core/catalog-csv';
 import { journalCsv, journalRows } from '../src/core/reports';
 import {
   countCashMinor,
   denominationsFor,
+  fiatDecimals,
+  formatMinorMoney,
   nextDate,
+  parseMoneyToMinor,
   readFloat,
   saveFloat,
 } from '../src/core/float';
@@ -51,6 +54,22 @@ const item = (over: Partial<CatalogItem> = {}): CatalogItem =>
   }) as CatalogItem;
 
 describe('csv menu preview', () => {
+  it('appending updates matching names in place instead of duplicating them', () => {
+    const existing = [
+      item({ id: 'a', name: 'Flat white', priceMinor: 500n, sort: 0 }),
+      item({ id: 'b', name: 'Muffin', priceMinor: 300n, sort: 1 }),
+    ];
+    const incoming = [
+      { name: 'flat white', priceMinor: 550n, priceCurrency: 'FIAT' as const, category: 'Drinks' },
+      { name: 'Bagel', priceMinor: 400n, priceCurrency: 'FIAT' as const, category: 'Bakery' },
+    ];
+    const merged = mergeMenu(existing, incoming, (_it, i) => `new-${i}`);
+    expect(merged).toHaveLength(3);
+    expect(merged[0]).toMatchObject({ id: 'a', name: 'flat white', priceMinor: 550n, sort: 0 });
+    expect(merged[1]).toMatchObject({ id: 'b', name: 'Muffin', priceMinor: 300n });
+    expect(merged[2]).toMatchObject({ id: 'new-1', name: 'Bagel', sort: 2 });
+  });
+
   it('names added, changed and removed items', () => {
     const existing = [
       item({ id: 'a', name: 'Flat white' }),
@@ -71,6 +90,25 @@ describe('csv menu preview', () => {
 });
 
 describe('double-entry journal', () => {
+  it('keeps a refund from an earlier day in that day’s journal', () => {
+    const sale = invoice({ id: 'sale-1', createdAt: '2026-12-01T10:00:00.000Z' });
+    const refund: Refund = {
+      id: 'rf-2',
+      invoiceId: 'sale-1',
+      atoms: 400n,
+      method: 'cash',
+      reason: 'returned',
+      at: '2026-12-02T09:00:00.000Z',
+      reference: '',
+    };
+    // 2026-12-02 has no sales of its own; the refund of the day before must still appear.
+    const rows = journalRows([], [refund], () => 'btc', [sale]);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.date === '2026-12-02')).toBe(true);
+    expect(rows.reduce((sum, r) => sum + r.debitAtoms, 0n)).toBe(400n);
+    expect(rows.reduce((sum, r) => sum + r.creditAtoms, 0n)).toBe(400n);
+  });
+
   it('balances every entry to zero and reverses refunds', () => {
     const sale = invoice({ id: 'sale-1', amountAtoms: 2500n });
     const rehearsal = invoice({ id: 'reh', amountAtoms: 999n, note: 'rehearsal' });
@@ -108,6 +146,19 @@ describe('cash count helper', () => {
     expect(countCashMinor({ '2000': '2', '500': '1', '25': '4' }, 'CAD')).toBe(4600);
     expect(countCashMinor({ '10000': 3, '1': '7' }, 'USD')).toBe(30007);
     expect(countCashMinor({}, 'EUR')).toBe(0);
+  });
+
+  it('lists only currencies whose notes and coins slip knows, and honours their decimals', () => {
+    expect(denominationsFor('JPY')).toEqual([]);
+    expect(countCashMinor({ '1000': '3' }, 'JPY')).toBe(0);
+    expect(parseMoneyToMinor('1250', 'JPY')).toBe(1250);
+    expect(parseMoneyToMinor('12.50', 'JPY')).toBeNull();
+    expect(parseMoneyToMinor('1.234', 'KWD')).toBe(1234);
+    expect(parseMoneyToMinor('12.5', 'USD')).toBe(1250);
+    expect(formatMinorMoney(1234, 'KWD')).toBe('1.234');
+    expect(formatMinorMoney(-50, 'USD')).toBe('-0.50');
+    expect(formatMinorMoney(1250, 'JPY')).toBe('1250');
+    expect(fiatDecimals('USD')).toBe(2);
   });
 
   it('does not mutate an existing day when carrying a float forward', () => {

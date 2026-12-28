@@ -2,6 +2,8 @@
  * Opening float and cash count for a day. Both are optional records the merchant writes
  * down; slip does not count coins and never suggests that a variance is a mistake.
  */
+import { minorUnitsOf, type CurrencyCode } from './money';
+
 const KEY = 'slip.float.v1';
 
 export interface FloatMovement {
@@ -80,7 +82,9 @@ export function addFloatMovement(
 
 /**
  * Note and coin values in minor units for the currencies shops most often count by hand.
- * Anything unknown falls back to the dollar-style set — the merchant can still type the total.
+ * An unknown currency returns an empty list: slip does not know its notes and coins, and
+ * guessing a dollar-style table would print wrong denominations for a zero- or three-decimal
+ * currency. The merchant can still type the counted total above.
  */
 export function denominationsFor(currency: string): number[] {
   switch (currency.toUpperCase()) {
@@ -90,8 +94,10 @@ export function denominationsFor(currency: string): number[] {
       return [5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
     case 'CAD':
       return [10000, 5000, 2000, 1000, 500, 200, 100, 25, 10, 5];
-    default:
+    case 'USD':
       return [10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1];
+    default:
+      return [];
   }
 }
 
@@ -118,10 +124,34 @@ export function nextDate(date: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Parse a plain fiat amount like "12.50" to cents without floats leaking into arithmetic. */
-export function parseMoneyToMinor(text: string): number | null {
+/** Decimal places for a shop currency; 2 when the code is unknown. */
+export function fiatDecimals(currency: string): number {
+  try {
+    return minorUnitsOf(currency as CurrencyCode);
+  } catch {
+    return 2;
+  }
+}
+
+/** Parse a plain fiat amount like "12.50" to minor units without floats in the arithmetic. */
+export function parseMoneyToMinor(text: string, currency = 'USD'): number | null {
+  const decimals = fiatDecimals(currency);
   const trimmed = text.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
+  const pattern = decimals === 0 ? /^\d+$/ : new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`);
+  if (!pattern.test(trimmed)) return null;
   const [whole, frac = ''] = trimmed.split('.');
-  return Number(whole) * 100 + Number((frac + '00').slice(0, 2));
+  const scale = 10 ** decimals;
+  return Number(whole) * scale + Number((frac + '0'.repeat(decimals)).slice(0, decimals) || '0');
+}
+
+/** Format minor units for display in the shop's own currency (respects zero/three-decimal currencies). */
+export function formatMinorMoney(minor: number, currency = 'USD'): string {
+  const decimals = fiatDecimals(currency);
+  const negative = minor < 0;
+  const abs = Math.abs(minor);
+  const scale = 10 ** decimals;
+  const whole = Math.floor(abs / scale);
+  const frac = abs % scale;
+  const body = decimals === 0 ? String(whole) : `${whole}.${String(frac).padStart(decimals, '0')}`;
+  return `${negative ? '-' : ''}${body}`;
 }

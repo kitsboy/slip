@@ -30,7 +30,7 @@ import { createRepository, STORAGE_KEY } from '../core/accounts';
 import { SETTINGS_KEY } from '../core/settings';
 import { store as appStore, replaceShiftLog, replaceLedger } from '../core/storage';
 import { createLedger } from '../core/ledger';
-import { diffMenu, itemsToCsv, parseItemsCsv, type MenuDiff } from '../core/catalog-csv';
+import { diffMenu, itemsToCsv, mergeMenu, parseItemsCsv, type MenuDiff } from '../core/catalog-csv';
 import { LANGUAGES, type Lang } from '../core/i18n';
 import { validateItem, type CatalogItem } from '../core/catalog';
 import { logAudit } from '../core/audit';
@@ -248,7 +248,7 @@ export default function Settings() {
     setCsvPreview(appendCsv ? { ...diff, removed: [] } : diff);
     setCsvNote(
       `Preview: ${diff.added.length} added, ${diff.changed.length} changed, ${diff.removed.length} removed` +
-        `${appendCsv ? ' (the existing menu is kept)' : ''}. Nothing has changed yet.`,
+        `${appendCsv ? ' (matching names will be updated, the rest of the existing menu is kept)' : ''}. Nothing has changed yet.`,
     );
   }
   function exportMenuCsv() {
@@ -271,17 +271,22 @@ export default function Settings() {
     const ledger = createLedger(store);
     const stamp = Date.now();
     await ledger.transaction((draft) => {
-      const existing = appendCsv ? draft.load().items : [];
-      const next = parsed.items.map((item, index) => ({
-        ...item,
-        id: `csv-${stamp}-${index}`,
-        sort: existing.length + index,
-        active: item.active !== false,
-      }));
-      draft.replaceItems([...existing, ...next]);
+      if (appendCsv) {
+        const existing = draft.load().items;
+        draft.replaceItems(mergeMenu(existing, parsed.items, (_item, index) => `csv-${stamp}-${index}`));
+        return;
+      }
+      draft.replaceItems(
+        parsed.items.map((item, index) => ({
+          ...item,
+          id: `csv-${stamp}-${index}`,
+          sort: index,
+          active: item.active !== false,
+        })),
+      );
     });
     setCsvNote(
-      `Imported ${parsed.items.length} item${parsed.items.length === 1 ? '' : 's'}${appendCsv ? ' and kept the old menu' : '. The menu on Sell is replaced'}.`,
+      `Imported ${parsed.items.length} item${parsed.items.length === 1 ? '' : 's'}${appendCsv ? '; matching names updated, the rest of the menu kept' : '. The menu on Sell is replaced'}.`,
     );
     logAudit(appStore(), 'menu', `Imported ${parsed.items.length} menu item(s) from CSV.`);
     setCsvPreview(null);
@@ -1656,7 +1661,8 @@ p { margin: 3px 0 } .small { font-size: 12px }
           stock, age_restricted, options. Price 12.50 means twelve dollars and fifty cents; for SATS
           write whole sats. Options look like <code>Oat milk:+0.50|Extra shot:+0.80</code> and are
           added to the item price. Leave stock empty to stop counting that item. Importing replaces
-          the whole menu unless you tick “Add to the existing menu”.
+          the whole menu unless you tick “Add to the existing menu” — then a row with the same name
+          updates that item in place and the rest of the menu is kept.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
           <button type="button" onClick={exportMenuCsv} className="btn btn-secondary text-xs">

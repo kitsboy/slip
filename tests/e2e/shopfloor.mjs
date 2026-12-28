@@ -242,6 +242,27 @@ const afterImport = await page.evaluate(() => {
 });
 check('confirming the preview imports the item', afterImport);
 
+await page.locator('#st-menu-append').check();
+await page.locator('[data-menu-csv-text]').fill(
+  'name,price,category,emoji,tax_percent,currency\nE2E Toast,4.25,Snacks,,0,CAD\nE2E Bagel,2.75,Bakery,,0,CAD',
+);
+await page.locator('[data-menu-import]').click();
+await page.waitForTimeout(300);
+check('append preview reports the changed item', (await page.locator('[data-menu-diff-changed]').count()) === 1);
+await page.locator('[data-menu-import]').click();
+await page.waitForTimeout(400);
+const merged = await page.evaluate(() => {
+  const raw = JSON.parse(localStorage.getItem('slip.ledger.v1') ?? '{}');
+  const items = raw.items ?? [];
+  return {
+    toasts: items.filter((i) => i.name === 'E2E Toast').length,
+    toastPrice: items.find((i) => i.name === 'E2E Toast')?.priceMinor,
+    bagel: items.some((i) => i.name === 'E2E Bagel'),
+  };
+});
+check('appending updates a matching name in place instead of duplicating it', merged.toasts === 1 && merged.toastPrice === '425');
+check('appending still adds the new item', merged.bagel);
+
 await page.goto(`${BASE}#archive`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('h1');
 await page.waitForTimeout(400);

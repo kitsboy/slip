@@ -186,11 +186,14 @@ export function journalRows(
   invoices: readonly Invoice[],
   refunds: readonly Refund[],
   coinOf: (walletId: string) => string,
+  lookup: readonly Invoice[] = invoices,
 ): JournalRow[] {
   const rows: JournalRow[] = [];
   const byId = new Map<string, Invoice>();
-  for (const invoice of completed(invoices)) {
+  for (const invoice of completed(lookup)) {
     byId.set(invoice.id, invoice);
+  }
+  for (const invoice of completed(invoices)) {
     const date = invoice.createdAt.slice(0, 10);
     const ref = invoice.receiptNumber ?? invoice.id;
     const coin = coinOf(invoice.walletId);
@@ -219,9 +222,10 @@ export function journalCsv(
   invoices: readonly Invoice[],
   refunds: readonly Refund[],
   coinOf: (walletId: string) => string,
+  lookup: readonly Invoice[] = invoices,
 ): string {
   const rows = ['date_utc,entry,account,debit_atoms,credit_atoms,coin,note'];
-  for (const row of journalRows(invoices, refunds, coinOf)) {
+  for (const row of journalRows(invoices, refunds, coinOf, lookup)) {
     rows.push(
       [row.date, row.entry, row.account, row.debitAtoms.toString(), row.creditAtoms.toString(), row.coin, row.note]
         .map(cell)
