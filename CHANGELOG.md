@@ -1,5 +1,7 @@
 # Changelog
 
+- **v0.38.4** — 2026-12-28T14:45:39Z — `f392c03ba077` — pos: debug sweep — currency-aware cash desk, cross-day refunds, append merge
+
 - **v0.38.3** — 2026-12-24T16:25:24Z — `050332c7e4b4` — pos: readable cash count inputs
 
 - **v0.38.2** — 2026-12-24T15:24:11Z — `a290ce64e6f0` — pos: next batch + bundle trim
