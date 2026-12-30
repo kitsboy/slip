@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 /** Shared modal boundary: contain focus and scrolling, then return to the opener. */
-export function useModalFocus(ref: RefObject<HTMLElement>, open: boolean, onClose: () => void) {
+export function useModalFocus(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
